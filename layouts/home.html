@@ -47,6 +47,7 @@
 <link rel="stylesheet" href="{{ "scrollcraft/scrollcraft.css" | relURL }}">
 <link rel="stylesheet" href="{{ "css/bar.css" | relURL }}">
 <link rel="stylesheet" href="{{ "scrollcraft/home.css" | relURL }}">
+<link rel="stylesheet" href="{{ "css/subscribe.css" | relURL }}">
 </head>
 <body class="home">
 
@@ -184,6 +185,9 @@
       </div>
     </div>
   </section>
+
+  {{- /* Email subscription (hidden until params.buttondown.username is set). */}}
+  <div class="sc-wrap">{{ partial "subscribe.html" . }}</div>
 
   {{- /* 4 · RESOLVE. The author, set as one more label. The smallest type on the page. */}}
   <section class="plate" data-sc-act="flow" aria-label="Sorin Platon">

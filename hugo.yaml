@@ -89,6 +89,10 @@ params:
   env: production
   images: ["/images/share-default.jpg"]
   goatcounter: "sorinplaton"   # stats at https://sorinplaton.goatcounter.com
+  # Email subscription (Buttondown). The Subscribe box (layouts/_partials/subscribe.html) shows only once
+  # username is set: the Buttondown newsletter's username, as in https://buttondown.com/<username>.
+  buttondown:
+    username: ""
   analytics:
     google:
       SiteVerificationTag: "E99iaS6Ozyezzb4hK7x17204TqhuZ-GA0m0Md4j6TsU"   # Google Search Console; PaperMod renders <meta name="google-site-verification">

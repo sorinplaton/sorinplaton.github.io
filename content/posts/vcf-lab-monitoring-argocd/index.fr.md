@@ -160,7 +160,7 @@ Grafana n'en montre rien.
 
 ![Chronologie du 2 décembre (heure de l'Est) : idrac_exporter et vmware_exporter en panne dès 00 h 21, les cibles Kubernetes actives ; rien d'enregistré de 13 h 41 à 18 h 17, tout revenu à 18 h 17 ; les pertes de groupes de disques à 10 h 53 et 11 h 17 et le blocage de VCF Operations vers 11 h 45 tombent pendant la panne des exporters](/images/lab-monitoring/blind-spot.svg)
 
-Les deux exporters du labo étaient déjà en panne à 00 h 21, plus de dix heures avant la chute du premier groupe de disques. Les cibles Kubernetes autour d'eux sont restées actives : la pile elle-même tournait, et la coupure se situait sur le chemin entre les exporters et les iDRAC et vCenter. À partir de 13 h 41, Prometheus n'a plus rien enregistré du tout, et à 18 h 17 tout était revenu. La cause de la panne des exporters reste à trouver.
+Les deux exporters du labo étaient déjà en panne à 00 h 21, plus de dix heures avant la chute du premier groupe de disques. Les cibles Kubernetes autour d'eux sont restées actives : la pile elle-même tournait, et la coupure se situait sur le chemin entre les exporters et les iDRAC et vCenter. À partir de 13 h 41, Prometheus n'a plus rien enregistré du tout, et à 18 h 17 tout était revenu. La panne des exporters venait de problèmes d'alimentation électrique dans le labo cette nuit-là, sans lien avec la surcharge.
 
 La pile, elle, a remarqué le problème. kube-prometheus-stack fournit une alerte `TargetDown`, et Prometheus l'enregistre comme active pour les deux exporters toute la matinée. Personne ne l'a reçue : la configuration Alertmanager par défaut du chart envoie toutes les alertes vers un récepteur nommé `"null"`.
 

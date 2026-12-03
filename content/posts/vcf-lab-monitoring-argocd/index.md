@@ -160,7 +160,7 @@ Grafana shows none of it.
 
 ![Timeline of 2 December (EST): idrac_exporter and vmware_exporter down from 00:21, the Kubernetes targets up; nothing stored from 13:41 to 18:17, all up again at 18:17; the disk-group losses at 10:53 and 11:17 and the VCF Operations hang around 11:45 fall inside the exporters' downtime](/images/lab-monitoring/blind-spot.svg)
 
-Both lab exporters were already down at 00:21, more than ten hours before the first disk group dropped. The Kubernetes targets around them stayed up, so the stack itself was running and the break was on the path from the exporters to the iDRACs and vCenters. From 13:41 Prometheus stored nothing at all, and at 18:17 everything was back. The cause of the exporters' outage is still open.
+Both lab exporters were already down at 00:21, more than ten hours before the first disk group dropped. The Kubernetes targets around them stayed up, so the stack itself was running and the break was on the path from the exporters to the iDRACs and vCenters. From 13:41 Prometheus stored nothing at all, and at 18:17 everything was back. The exporters' outage came from power problems in the lab that night, separate from the overload.
 
 The stack did notice. kube-prometheus-stack ships a `TargetDown` alert, and Prometheus records it firing for both exporters through the morning. Nobody received it: the chart's default Alertmanager configuration routes every alert to a receiver named `"null"`.
 

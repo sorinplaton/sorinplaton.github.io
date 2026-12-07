@@ -16,7 +16,7 @@ params:
 
 - `holodeck-startup-shutdown` arrête et démarre un lab Holodeck VCF 9.1 dans l'ordre de la documentation VCF 9.1 *Shutdown and Startup*, avec la méthode documentée pour chaque composant.
 - Depuis une configuration vide, la configuration et la découverte ont pris 3,5 minutes. L'arrêt a pris 80 minutes et le démarrage 111 minutes, et seuls les vSphere Pods ont été arrêtés de force.
-- Avant l'arrêt et après le démarrage, une vérification interroge chaque appliance, les deux runtimes VCF et chaque cluster VKS.
+- Avant l'arrêt et après le démarrage, une vérification interroge chaque appliance, les deux runtimes VCF, chaque service qu'ils contiennent et chaque cluster VKS.
 - L'outil n'est pas officiel, n'est ni affilié à Broadcom ni supporté par Broadcom, et sert uniquement au lab. Le code source est sur GitHub : [sorinplaton/holodeck-startup-shutdown](https://github.com/sorinplaton/holodeck-startup-shutdown).
 
 Un lab Holodeck est une instance VCF complète sur quelques serveurs physiques. L'arrêter à la main demande des dizaines d'étapes dans un ordre strict, entre vCenter, NSX, vSAN, les Supervisor et les runtimes VCF, et le redémarrer en demande davantage. `holodeck-startup-shutdown` fait les deux depuis un menu.
@@ -68,6 +68,27 @@ Le résultat est enregistré comme inventaire. La configuration affiche ensuite 
 L'entrée 5 du menu lance `status`, puis `health`, qui envoie à chaque appliance une requête à laquelle elle doit répondre : une connexion vCenter, l'état de configuration et Kubernetes du Supervisor, l'état du cluster NSX, l'état du cluster VCF Operations et un appel à l'API de SDDC Manager. Pour chaque runtime VCF, elle appelle l'API du runtime et vérifie qu'il s'est rétabli après son dernier démarrage : nodes Ready, aucun cordonné, pas de power-off marker. Pour chaque cluster VKS, elle vérifie le cluster et chaque node.
 
 ![La vérification avant l'arrêt : les VM externes allumées, puis vCenter, Supervisor et NSX ok pour les deux domaines, VCF Operations ONLINE, SDDC Manager qui répond, les deux runtimes VCF rétablis, les trois clusters VKS Provisioned avec chaque node Ready, et All answering](/images/holodeck-power/health-before.webp)
+
+### Les services des runtimes VCF
+
+`health` liste aussi chaque service du runtime des services de gestion VCF et de VCF Automation, et la commande `services` (entrée `s` du menu, ou le bouton Check services de la page web) les détaille. Elle lit l'API du runtime sur le port 5480 avec le même compte que l'arrêt du runtime, sans SSH. Pour chaque service, elle donne l'état et la version, ainsi que le résultat des vérifications que le runtime fait sur lui-même. Elle liste aussi les nodes avec leurs conditions : Ready, pression disque, mémoire ou PID, erreurs d'E/S, arrêt XFS et blocage du noyau.
+
+Un service qui n'est pas Running, une vérification critique en échec ou un node en difficulté compte comme en panne. Une vérification non critique en échec est un avertissement : elle est affichée, ne bloque jamais un arrêt et ne fait jamais échouer un démarrage. Sur ce lab en VCF 9.1.2, la vérification a trouvé les onze services Running et 42 vérifications sur 43 réussies. Le seul échec était une vérification non critique de fluentd. VCF Automation était éteint pendant cette vérification :
+
+```text
+VCF management services (vsp-01a): WARN  11/11 services Running, 42/43 checks pass (0 critical, 1 noncritical failing), 8/8 nodes healthy
+  API on 10.1.1.141
+  vsp                      warn   Running, 9.1.2.0.25927683, 27 check(s); noncritical check platform-statefulsets-fluentd-core failing (601x): ...
+  ops-logs                 ok     Running, 9.1.2.0.25946738, 0 check(s)
+  ...
+  vcf-fleet-lcm            ok     Running, 9.1.2.0.25936692, 1 check(s)
+  vcf-obs-data-platform    ok     Running, 9.1.2.0.25946711, 12 check(s)
+  vcf-sddc-lcm             ok     Running, 9.1.2.0.25936689, 1 check(s)
+  vidb                     ok     Running, 9.1.2.0.25924814, 2 check(s)
+  nodes                    ok     8 node(s) Ready, no problem condition
+
+VCF Automation (auto-platform-a): OFF  no node VM powered on
+```
 
 ## L'arrêt
 
@@ -219,7 +240,7 @@ python3 -I ./holodeck-startup-shutdown shutdown --execute
 python3 -I ./holodeck-startup-shutdown start --execute
 ```
 
-Chaque entrée du menu existe aussi en commande, par exemple `init`, `plan`, `status`, `health` et `web`. Sans `--execute`, `shutdown` et `start` affichent seulement le plan. Chaque étape et le document ou la KB Broadcom qu'elle suit sont listés dans [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
+Chaque entrée du menu existe aussi en commande, par exemple `init`, `plan`, `status`, `health`, `services` et `web`. Sans `--execute`, `shutdown` et `start` affichent seulement le plan. Chaque étape et le document ou la KB Broadcom qu'elle suit sont listés dans [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
 
 Pour mettre l'outil à jour, lancez `git pull` dans le clone. Pour le retirer, supprimez le clone et les deux répertoires ci-dessus.
 

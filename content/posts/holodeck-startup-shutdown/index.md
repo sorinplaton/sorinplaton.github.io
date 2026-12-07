@@ -17,9 +17,9 @@ params:
 - `holodeck-startup-shutdown` shuts down and starts a VCF 9.1 Holodeck lab in the order of the VCF 9.1 *Shutdown and Startup* documentation, with the documented method for each component.
 - From an empty configuration, the setup and the discovery took 3.5 minutes. The shutdown took 80 minutes and the start 111 minutes, and nothing but the vSphere Pods was forced off.
 - Before the shutdown and after the start, a health check asks every appliance, both VCF runtimes and every VKS cluster to answer.
-- The tool is unofficial and is not affiliated with or supported by Broadcom. It is for lab use only, and it will be published on GitHub after review.
+- The tool is unofficial and is not affiliated with or supported by Broadcom. It is for lab use only. The source is on GitHub: [sorinplaton/holodeck-startup-shutdown](https://github.com/sorinplaton/holodeck-startup-shutdown).
 
-A Holodeck lab is a full VCF instance on a few physical servers. Shutting it down by hand means dozens of steps in a strict order across vCenter, NSX, vSAN, the Supervisors and the VCF runtimes. Starting it again has more of them, and more places where the order matters. `holodeck-startup-shutdown` does both from a menu.
+A Holodeck lab is a full VCF instance on a few physical servers. Shutting it down by hand takes dozens of steps in a strict order across vCenter, NSX, vSAN, the Supervisors and the VCF runtimes, and starting it again takes more. `holodeck-startup-shutdown` does both from a menu.
 
 ## The lab
 
@@ -47,35 +47,35 @@ Started with no arguments at a terminal, the tool shows a menu. On the first run
 
 ![The first run of holodeck-startup-shutdown: a disclaimer, a note that the setup asks where the Holodeck VMs run and for the VCF passwords file, and the question Run the setup now](/images/holodeck-power/first-run.webp)
 
-The setup asks where the Holodeck VMs run (an ESXi host or a vCenter), its address, the user and the password. The password is typed at a hidden prompt and is never stored. The setup logs in once to check it. Next it asks for the VCF passwords JSON export and, if needed, a second file with the passwords changed since that export. The second file is read first. In this lab the second file holds a vCenter root password.
+The setup asks where the Holodeck VMs run (an ESXi host or a vCenter), its address, the user and the password. The password is typed at a hidden prompt and is not stored; the setup logs in once to check it. Next it asks for the VCF passwords JSON export and, if needed, a second file with the passwords changed since that export. The second file is read first. In this lab the second file holds a vCenter root password.
 
-The last three questions set the behaviour: start VCF Automation at start, allow automatic repairs (a vpxd, spherelet or Supervisor VM restart), and allow forced power-offs. The answers in this run were yes, yes and no.
+The last three questions set the behaviour: whether to start VCF Automation at start, whether to allow automatic repairs (a vpxd, spherelet or Supervisor VM restart), and whether to allow forced power-offs. This run answered yes, yes and no.
 
 ![The setup questions: outer target vcenter at 10.0.6.21, the administrator login checked, nested hosts kept on their DRS rule host, the passwords export and a second passwords file, the holorouter address, the SDDC Manager FQDN, then VCF Automation yes, repairs yes, forced power-offs no](/images/holodeck-power/setup.webp)
 
 ## Discovery
 
-Discovery only reads. It asks SDDC Manager for the domains, clusters, hosts and NSX Managers, each vCenter for its Supervisor and VKS clusters, and the outer vCenter for the Holodeck VMs. It also lists what it does not manage: nested hosts in no domain, which it leaves as they are, and an NSX Federation Global Manager, which it stops and starts as a plain VM.
+Discovery is read-only. It asks SDDC Manager for the domains, clusters, hosts and NSX Managers, each vCenter for its Supervisor and VKS clusters, and the outer vCenter for the Holodeck VMs. It also lists what it does not manage: nested hosts in no domain, which it leaves as they are, and an NSX Federation Global Manager, which it stops and starts as a plain VM.
 
 ![The discovery result: the management domain with 4 hosts and a Supervisor RUNNING/READY with one VKS cluster, wld01-a with 3 hosts and two VKS clusters, wld03-a with its vCenter off, the VCF services runtime with 7 nodes, VCF Automation with 1 node, VCF Operations, and the hosts and NSX appliances left alone](/images/holodeck-power/discovery.webp)
 
-The result is saved as an inventory. The setup then prints the shutdown plan, which is read-only, and opens the menu.
+The result is saved as an inventory. The setup then prints the shutdown plan (read-only) and opens the menu.
 
 ![The menu: plan, shut down, start, start after a power cut, status and health check, Supervisor check and fixes, VKS reactivation, discovery, setup, web page and quit](/images/holodeck-power/menu.webp)
 
 ## Health check before the shutdown
 
-Menu entry 5 shows the status and sends each appliance a request it has to answer: a vCenter login, the Supervisor's config and Kubernetes status, the NSX cluster status, the VCF Operations cluster state and an SDDC Manager API call. For each VCF runtime it calls the runtime's own API and checks that the runtime has recovered from its last start: nodes Ready, none cordoned, no power-off marker. For each VKS cluster it checks the cluster and every node.
+Menu entry 5 runs `status`, then `health`, which sends each appliance a request it has to answer: a vCenter login, the Supervisor's config and Kubernetes status, the NSX cluster status, the VCF Operations cluster state and an SDDC Manager API call. For each VCF runtime it calls the runtime's own API and checks that the runtime has recovered from its last start: nodes Ready, none cordoned, no power-off marker. For each VKS cluster it checks the cluster and every node.
 
 ![The health check before the shutdown: the outer VMs on, then vCenter, Supervisor and NSX ok for both domains, VCF Operations ONLINE, SDDC Manager answering, both VCF runtimes recovered, the three VKS clusters Provisioned with every node Ready, and All answering](/images/holodeck-power/health-before.webp)
 
 ## Shutdown
 
-The shutdown shows its plan first, then asks three questions: check health first and refuse if something is not healthy (default yes), force a VM off when its clean shutdown does not finish (no), and back up the NSX Managers and SDDC Manager first (yes). It ends with a typed confirmation.
+The shutdown shows its plan first, then asks three questions: check health first and refuse if something is not healthy (default yes), force a VM off when its clean shutdown does not finish (default no), and back up the NSX Managers and SDDC Manager first (default yes). A typed confirmation comes last.
 
 ![The shutdown questions: health check first, no forced power-off, NSX and SDDC Manager backups, the health check reporting all healthy, and the confirmation typed as shutdown](/images/holodeck-power/shutdown-questions.webp)
 
-The workload domain goes first, then the management domain, as the VCF 9.1 documentation lays out.
+The workload domain goes first, then the management domain, in the order of the VCF 9.1 documentation.
 
 ### VKS and the Supervisors
 
@@ -85,7 +85,7 @@ Every VKS node is cordoned, the Supervisor service (wcp) stops on the vCenter, a
 
 ### The workload domain
 
-The Supervisor control plane, the VKS workers and control planes, the vSphere Pods (forced off: they have no guest OS), the NSX edges and the domain's NSX Manager stop in that order. For a workload domain with a Supervisor, the VCF 9.1 documentation parks vSAN with `reboot_helper.py prepare` and maintenance mode, and the tool follows that method. The hosts power off once the vSAN cache has destaged, and the domain's vCenter stops last.
+The Supervisor control plane, the VKS workers and control planes, the vSphere Pods (forced off: they have no guest OS), the NSX edges and the domain's NSX Manager stop in that order. For a workload domain with a Supervisor, the VCF 9.1 documentation parks vSAN with `reboot_helper.py prepare` and maintenance mode, and the tool uses that method. The hosts power off once the vSAN cache has destaged, and the domain's vCenter stops last.
 
 ![The wld01-a shutdown: VKS workers and control planes, 21 vSphere Pods, the NSX edges and NSX Manager, vSAN prepared, the cache destaged, the hosts powered off, and the vCenter stopped last](/images/holodeck-power/shutdown-wld01.webp)
 
@@ -97,9 +97,9 @@ VCF 9.1 documents the power-off of VCF Automation only in the VCF Operations UI.
 
 ### The management domain
 
-The management domain's own Supervisor control plane, its VKS cluster and its 9 vSphere Pods stop first, in the same order as in the workload domain. Then the VCF Operations collector and the license server stop. The VCF services runtime scales its services down through its API, then its nodes stop. VCF Operations goes offline before its node stops, and the NSX edges, the NSX Manager and SDDC Manager follow.
+The management domain's own Supervisor control plane, its VKS cluster and its 9 vSphere Pods stop before VCF Automation, in the same order as in the workload domain. After VCF Automation, the VCF Operations collector and the license server stop. The VCF services runtime shuts its services down through its API, then its nodes stop. VCF Operations goes offline before its node stops, and the NSX edges, the NSX Manager and SDDC Manager follow.
 
-Just before the vSAN shutdown, the tool stops any VM still running. In this run, it found a runtime node that the runtime's Cluster API had created during the shutdown. Then the vSAN Shutdown Cluster wizard, called through its API, stops vSAN, the management vCenter and the hosts. The router stops last, and the tool checks that every lab VM is off.
+Just before the vSAN shutdown, the tool stops any VM still running. In this run it found a runtime node that the runtime's Cluster API had created during the shutdown. The vSAN Shutdown Cluster wizard, called through its API, stops vSAN, the management vCenter and the hosts. The router stops last, and the tool checks that every lab VM is off.
 
 ![The management domain shutdown: the VCF services runtime shutdown task succeeded, its nodes stopped, VCF Operations taken offline and stopped, edges, NSX Manager and SDDC Manager stopped, a stray runtime node stopped, the vSAN Shutdown Cluster with vc-mgmt-a, the router, and shutdown finished in 80.3 minutes](/images/holodeck-power/shutdown-mgmt.webp)
 
@@ -113,13 +113,13 @@ The start replays the shutdown record in reverse and starts only what was runnin
 
 The hosts power on, and each nested host stays on the physical server that its DRS VM-to-host rule names. The management vCenter starts by itself on its host, as the vSAN wizard arranged. Once the vCenter's vSAN health service answers, Restart Cluster brings vSAN back and turns HA on.
 
-SDDC Manager starts next, then NSX Manager (the tool waits for the cluster to be STABLE), the edges, VCF Operations (brought back ONLINE) and the VCF services runtime: its control plane node first, its workers a few minutes later. A runtime node created after the shutdown record was taken is started too. If it stayed off, the runtime would wait for it forever (Broadcom KB 440862). VCF Automation gets the same VCF Operations UI step as at shutdown.
+SDDC Manager starts next, then NSX Manager (the tool waits for the cluster to be STABLE), the edges, VCF Operations (brought back ONLINE) and the VCF services runtime: its control plane node first, its workers a few minutes later. A runtime node created after the shutdown record was taken is started too; left off, it would keep the runtime waiting forever (Broadcom KB 440862). VCF Automation gets the same VCF Operations UI step as at shutdown.
 
 ![The management domain start: hosts on, the management vCenter starting by itself, the vSAN Restart Cluster, SDDC Manager, NSX STABLE, edges, VCF Operations online, the runtime control plane then workers, and the VCF Automation UI step](/images/holodeck-power/start-mgmt.webp)
 
 ### The workload domain
 
-The domain's vCenter starts first, then its hosts, each moved to the server its DRS rule names. vSAN comes back with `reboot_helper.py recover`. The hosts leave maintenance-mode tasks behind at boot that cannot be cancelled, so the tool restarts vpxd (an allowed repair) before it turns HA on. NSX Manager and the edges start next.
+The domain's vCenter starts first, then its hosts, each moved to the server its DRS rule names. vSAN comes back with `reboot_helper.py recover`. At boot the hosts start maintenance-mode tasks that cannot be cancelled, so the tool restarts vpxd (an allowed repair) before it turns HA on. NSX Manager and the edges start next.
 
 Before the Supervisor starts, every powered-off VM on an NSX segment gets its NSX port on its host. Then wcp starts, and the Supervisor control plane is powered on from its host, as the VCF 9.1 documentation describes. The VKS clusters are unpaused and their nodes uncordoned.
 
@@ -127,7 +127,7 @@ Before the Supervisor starts, every powered-off VM on an NSX segment gets its NS
 
 ### Checks
 
-The start ends with a series of checks: clocks, vSAN (no congestion, cache destaged, nothing inaccessible), the repair timer back to 60 minutes, every appliance answering, both runtimes recovered, and a final health check of everything, VKS clusters included. The two warnings at the end come from a placement check: a Supervisor control plane VM on a busy nested host.
+The start ends with checks: clocks, vSAN (no congestion, cache destaged, nothing inaccessible), the repair timer back to 60 minutes, every appliance answering, both runtimes recovered, and a final health check of everything, VKS clusters included. The two warnings at the end come from a placement check: a Supervisor control plane VM on a busy nested host.
 
 ![The checks at the end of the start: clock skew, vSAN after the start, the repair timer restored, every appliance answering, both VCF runtimes recovered, the final health check, two placement warnings and start finished in 111 minutes](/images/holodeck-power/start-checks.webp)
 
@@ -137,7 +137,7 @@ The start ends with a series of checks: clocks, vSAN (no congestion, cache desta
 
 ## Following the run on the web page
 
-Menu entry `w`, or `holodeck-startup-shutdown web`, serves a page on the jump host with the job, its current step, the shutdown record, the hosts of each domain and the live log. The page also has Shut down and Start buttons and the Supervisor diagnosis and fixes.
+Menu entry `w`, or `holodeck-startup-shutdown web`, serves a page on the jump host (on 127.0.0.1 by default) with the job, its current step, the shutdown record, the hosts of each domain and the live log. The page also has Shut down and Start buttons and the Supervisor diagnosis and fixes.
 
 During the shutdown:
 
@@ -147,8 +147,20 @@ During the start:
 
 ![The web page during the start: job start running, waiting for the wld01-a Supervisor control plane, both domains' hosts on, and the live log of the start](/images/holodeck-power/web-start.webp)
 
+## Getting the tool
+
+The tool needs Python 3.11 or newer (standard library only), [`govc`](https://github.com/vmware/govmomi/releases) and the OpenSSH client. `pyVmomi` is optional: without it the vSAN repair timer and the stuck-task checks are skipped. It needs a machine that reaches the Holodeck networks through the holorouter (`10.1.1.0/24` for site A), and the VCF passwords JSON export.
+
+```sh
+git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
+cd holodeck-startup-shutdown
+python3 -I ./holodeck-startup-shutdown    # the menu; the first run starts the setup
+```
+
+Every menu entry is also a plain command, for example `init`, `plan`, `shutdown --execute`, `start --execute`, `status`, `health` and `web`. Without `--execute`, `shutdown` and `start` only print the plan. The steps and the Broadcom document or KB behind each one are in [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
+
 ## What the run shows
 
-- **The documented order and methods work on a Holodeck lab:** the vSAN Shutdown and Restart Cluster wizard for the management domain, `reboot_helper.py` for a workload domain with a Supervisor, the runtimes' own shutdown API, and the Supervisor control plane powered on from its host.
-- **The whole cycle ran without forcing anything but the vSphere Pods,** which have no guest OS.
-- **Some lab behaviour needs extra handling:** a runtime that creates a node while it shuts down, hosts that leave maintenance-mode tasks behind after every boot, and a Supervisor that reports a warning for a few minutes while its system pods restart. The tool handles each one and says so in the log.
+- The documented order and methods work on a Holodeck lab: the vSAN Shutdown and Restart Cluster wizard for the management domain, `reboot_helper.py` for a workload domain with a Supervisor, the runtimes' own shutdown API, and the Supervisor control plane powered on from its host.
+- Over the whole cycle, only the vSphere Pods were forced off, because they have no guest OS.
+- Some lab behaviour needs extra handling: a runtime that creates a node while it shuts down, hosts that start uncancellable maintenance-mode tasks after every boot, and powered-off VMs on NSX segments that need their NSX port before the Supervisor starts. A Supervisor can also report WARNING for a few minutes while its system pods restart, so before a shutdown the health check repeats for up to 10 minutes before it refuses. The tool handles each case and logs it.

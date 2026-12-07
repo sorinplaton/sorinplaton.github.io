@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="640" viewBox="0 0 1400 640" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1d2733">
+<rect width="1400" height="640" fill="#ffffff"/>
+<defs><marker id="arr" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1d2733"/></marker><marker id="arrb" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1f4e9c"/></marker></defs>
+<text x="700" y="30" font-size="21" fill="#1d2733" text-anchor="middle" font-weight="bold">A friendly name that redirects to the real VCF Automation FQDN</text>
+<text x="700" y="54" font-size="13" fill="#6b7785" text-anchor="middle">The redirect runs on its own NSX VIP; VCF Automation, its certificate and its login flow stay as they are</text>
+<rect x="40" y="90" width="236" height="90" rx="6" fill="#f4f7fb" stroke="#1f4e9c" stroke-width="1.4"/>
+<circle cx="58" cy="110" r="11" fill="#1f4e9c"/>
+<text x="58" y="114.5" font-size="13.2" fill="#ffffff" text-anchor="middle" font-weight="bold">1</text>
+<text x="76" y="115" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">User opens</text>
+<text x="54" y="136.0" font-size="12.1" fill="#6b7785" text-anchor="start">https://automation</text>
+<text x="54" y="152.5" font-size="12.1" fill="#6b7785" text-anchor="start">.site-a.vcf.lab</text>
+<rect x="308" y="90" width="236" height="90" rx="6" fill="#f4f7fb" stroke="#6b7785" stroke-width="1.4"/>
+<circle cx="326" cy="110" r="11" fill="#6b7785"/>
+<text x="326" y="114.5" font-size="13.2" fill="#ffffff" text-anchor="middle" font-weight="bold">2</text>
+<text x="344" y="115" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">DNS answers</text>
+<text x="322" y="136.0" font-size="12.1" fill="#6b7785" text-anchor="start">A record 10.1.240.10:</text>
+<text x="322" y="152.5" font-size="12.1" fill="#6b7785" text-anchor="start">the redirect VIP, not a CNAME</text>
+<path d="M276,135 L306,135" fill="none" stroke="#1d2733" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="576" y="90" width="236" height="90" rx="6" fill="#f4f7fb" stroke="#0b7a75" stroke-width="1.4"/>
+<circle cx="594" cy="110" r="11" fill="#0b7a75"/>
+<text x="594" y="114.5" font-size="13.2" fill="#ffffff" text-anchor="middle" font-weight="bold">3</text>
+<text x="612" y="115" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">NSX L7 virtual server</text>
+<text x="590" y="136.0" font-size="12.1" fill="#6b7785" text-anchor="start">TLS with the friendly-name cert;</text>
+<text x="590" y="152.5" font-size="12.1" fill="#6b7785" text-anchor="start">rule: Host = friendly → 302</text>
+<path d="M544,135 L574,135" fill="none" stroke="#1d2733" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="844" y="90" width="236" height="90" rx="6" fill="#f4f7fb" stroke="#1f4e9c" stroke-width="1.4"/>
+<circle cx="862" cy="110" r="11" fill="#1f4e9c"/>
+<text x="862" y="114.5" font-size="13.2" fill="#ffffff" text-anchor="middle" font-weight="bold">4</text>
+<text x="880" y="115" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">Browser follows 302</text>
+<text x="858" y="136.0" font-size="12.1" fill="#6b7785" text-anchor="start">Location:</text>
+<text x="858" y="152.5" font-size="12.1" fill="#6b7785" text-anchor="start">https://auto-a.site-a.vcf.lab/</text>
+<path d="M812,135 L842,135" fill="none" stroke="#1d2733" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="1112" y="90" width="236" height="90" rx="6" fill="#f4f7fb" stroke="#5b3fa0" stroke-width="1.4"/>
+<circle cx="1130" cy="110" r="11" fill="#5b3fa0"/>
+<text x="1130" y="114.5" font-size="13.2" fill="#ffffff" text-anchor="middle" font-weight="bold">5</text>
+<text x="1148" y="115" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">VCF Automation</text>
+<text x="1126" y="136.0" font-size="12.1" fill="#6b7785" text-anchor="start">login on the real FQDN,</text>
+<text x="1126" y="152.5" font-size="12.1" fill="#6b7785" text-anchor="start">trusted certificate</text>
+<path d="M1080,135 L1110,135" fill="none" stroke="#1d2733" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="40" y="198" width="16" height="11" rx="2" fill="#f4f7fb" stroke="#1f4e9c" stroke-width="1.4"/>
+<text x="64" y="208" font-size="12.1" fill="#6b7785" text-anchor="start">user's browser</text>
+<rect x="250" y="198" width="16" height="11" rx="2" fill="#f4f7fb" stroke="#6b7785" stroke-width="1.4"/>
+<text x="274" y="208" font-size="12.1" fill="#6b7785" text-anchor="start">DNS</text>
+<rect x="360" y="198" width="16" height="11" rx="2" fill="#f4f7fb" stroke="#0b7a75" stroke-width="1.4"/>
+<text x="384" y="208" font-size="12.1" fill="#6b7785" text-anchor="start">NSX, new objects</text>
+<rect x="560" y="198" width="16" height="11" rx="2" fill="#f4f7fb" stroke="#5b3fa0" stroke-width="1.4"/>
+<text x="584" y="208" font-size="12.1" fill="#6b7785" text-anchor="start">VCF Automation, unchanged</text>
+<text x="1360" y="208" font-size="12.1" fill="#6b7785" text-anchor="end" font-style="italic">Steps 1 to 4 take one round trip; from step 5 on, the session lives on the real FQDN.</text>
+<rect x="40" y="252" width="700" height="236" rx="8" fill="none" stroke="#0b7a75" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="56" y="276" font-size="13.5" fill="#0b7a75" text-anchor="start" font-weight="bold">New: redirect service in NSX 9.1.1</text>
+<rect x="760" y="252" width="600" height="236" rx="8" fill="none" stroke="#5b3fa0" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="776" y="276" font-size="13.5" fill="#5b3fa0" text-anchor="start" font-weight="bold">Unchanged: VCF Automation 9.1</text>
+<rect x="56" y="292" width="214" height="84" rx="6" fill="#f4f7fb" stroke="#6b7785" stroke-width="1.3"/>
+<text x="68" y="313" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">DNS</text>
+<text x="68" y="332" font-size="11.8" fill="#6b7785" text-anchor="start">automation.site-a.vcf.lab</text>
+<text x="68" y="348" font-size="11.8" fill="#6b7785" text-anchor="start">A → 10.1.240.10</text>
+<rect x="286" y="292" width="214" height="84" rx="6" fill="#f4f7fb" stroke="#0b7a75" stroke-width="1.3"/>
+<text x="298" y="313" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">Certificate</text>
+<text x="298" y="332" font-size="11.8" fill="#6b7785" text-anchor="start">CN/SAN = friendly name,</text>
+<text x="298" y="348" font-size="11.8" fill="#6b7785" text-anchor="start">lab CA, imported into NSX</text>
+<rect x="516" y="292" width="208" height="84" rx="6" fill="#f4f7fb" stroke="#0b7a75" stroke-width="1.3"/>
+<text x="528" y="313" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">t1-lb-automation</text>
+<text x="528" y="332" font-size="11.8" fill="#6b7785" text-anchor="start">Small LB on a Medium edge;</text>
+<text x="528" y="348" font-size="11.8" fill="#6b7785" text-anchor="start">VIP in 10.1.240.0/28</text>
+<rect x="56" y="388" width="668" height="84" rx="6" fill="#f4f7fb" stroke="#0b7a75" stroke-width="1.3"/>
+<text x="68" y="409" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">Virtual servers on 10.1.240.10 (no server pool)</text>
+<text x="68" y="428" font-size="11.8" fill="#6b7785" text-anchor="start">L7 HTTP :443, client SSL = friendly-name cert   ·   L7 HTTP :80, same rule</text>
+<text x="68" y="444" font-size="11.8" fill="#6b7785" text-anchor="start">Rule, HTTP Forwarding phase: if Host starts with automation.site-a.vcf.lab</text>
+<text x="68" y="460" font-size="11.8" fill="#6b7785" text-anchor="start">then HTTP Redirect 302 → https://auto-a.site-a.vcf.lab/   (301 once final)</text>
+<rect x="776" y="292" width="278" height="84" rx="6" fill="#f4f7fb" stroke="#6b7785" stroke-width="1.3"/>
+<text x="788" y="313" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">DNS</text>
+<text x="788" y="332" font-size="11.8" fill="#6b7785" text-anchor="start">auto-a.site-a.vcf.lab</text>
+<text x="788" y="348" font-size="11.8" fill="#6b7785" text-anchor="start">A → 10.1.1.70</text>
+<rect x="1070" y="292" width="274" height="84" rx="6" fill="#f4f7fb" stroke="#5b3fa0" stroke-width="1.3"/>
+<text x="1082" y="313" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">Ingress</text>
+<text x="1082" y="332" font-size="11.8" fill="#6b7785" text-anchor="start">routes on the Host header,</text>
+<text x="1082" y="348" font-size="11.8" fill="#6b7785" text-anchor="start">serves auto-a only</text>
+<rect x="776" y="388" width="568" height="84" rx="6" fill="#f4f7fb" stroke="#5b3fa0" stroke-width="1.3"/>
+<text x="788" y="409" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">What stays bound to the real FQDN</text>
+<text x="788" y="428" font-size="11.8" fill="#6b7785" text-anchor="start">Certificate SAN: auto-a.site-a.vcf.lab and 10.1.1.70</text>
+<text x="788" y="444" font-size="11.8" fill="#6b7785" text-anchor="start">OAuth redirect_uri and issuer on auto-a.site-a.vcf.lab</text>
+<text x="788" y="460" font-size="11.8" fill="#6b7785" text-anchor="start">Ingress routing: any other name, or the bare IP, gets HTTP 404</text>
+<path d="M740,334 L774,334" fill="none" stroke="#1f4e9c" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrb)"/>
+<text x="750" y="316" font-size="11.5" fill="#1f4e9c" text-anchor="middle" font-weight="bold">302</text>
+<rect x="60" y="510" width="1280" height="98" rx="6" fill="#fff7e6" stroke="none"/>
+<text x="80" y="532" font-size="11" fill="#8a6d00" text-anchor="start" font-weight="bold" letter-spacing="1.5">WHAT THE LAB SHOWED</text>
+<text x="80" y="552" font-size="12.1" fill="#1d2733" text-anchor="start">Redirect VIP: 302 to the real FQDN on :80 and :443, login works, every certificate trusted, nothing changed in VCF Automation.</text>
+<text x="80" y="570" font-size="12.1" fill="#1d2733" text-anchor="start">CNAME to the Automation VIP: certificate error first (the SAN lists auto-a only), then HTTP 404 on every path once past the warning.</text>
+<text x="80" y="588" font-size="12.1" fill="#1d2733" text-anchor="start">Expected on Aria Automation 8.x as well (not tested here): one load-balancer FQDN in the certificate and in the vIDM redirect URIs.</text>
+</svg>

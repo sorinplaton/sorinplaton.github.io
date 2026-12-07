@@ -174,14 +174,14 @@ L'outil tourne sur une machine Linux. L'exécution de cet article a utilisé un 
 
 | Besoin | Détail |
 | --- | --- |
-| Réseau | La machine atteint les réseaux Holodeck par le holorouter (`10.1.1.0/24` pour le site A) ainsi que l'hôte ESXi ou le vCenter externe. La VM console Holodeck convient, tout comme un jumphost avec une route vers le holorouter. |
+| Réseau | La machine atteint les réseaux Holodeck par le holorouter (`10.1.1.0/24` pour le site A) ainsi que l'hôte ESXi ou le vCenter externe. La VM console Holodeck convient, tout comme un jumphost avec une route vers le holorouter, et le holorouter lui-même aussi. |
 | Python | 3.11 ou plus récent, bibliothèque standard seulement. Ubuntu 22.04 fournit la 3.10, trop ancienne ; Ubuntu 24.04 et les versions suivantes conviennent. |
 | Client OpenSSH | 8.4 ou plus récent. L'outil se connecte aux appliances avec leurs mots de passe par `SSH_ASKPASS`, et n'a donc besoin ni de clé SSH ni de `sshpass`. |
 | `govc` | La CLI [govmomi](https://github.com/vmware/govmomi/releases), dans le `PATH` ou dans `~/.local/bin`. L'outil passe par elle pour parler à l'hôte ESXi ou au vCenter externe. |
 | `pyVmomi` | Facultatif. Sans lui, le délai de réparation des objets vSAN et la vérification des tâches bloquées sont ignorés. |
 | `git` | Pour cloner le dépôt. |
 | Compte externe | Un utilisateur de l'hôte ESXi ou du vCenter externe qui peut allumer et éteindre les VM Holodeck et, sur un vCenter, les migrer. L'exécution de cet article a utilisé l'administrateur du vCenter. |
-| Mots de passe VCF | L'export JSON des mots de passe VCF (`components[].FQDN`, `credentials[].user` et `password`). Un mot de passe changé depuis l'export, par exemple un mot de passe root de vCenter, va dans un second fichier au même format. |
+| Mots de passe VCF | Un fichier JSON avec les mots de passe du lab : l'export des mots de passe VCF (`components[].FQDN`, `credentials[].user` et `password`) ou la réponse de `/v1/credentials` de SDDC Manager. L'outil peut l'écrire lui-même (étape 4). |
 
 Un vCenter 9.1 verrouille son compte root après trois échecs de connexion, et le verrou reste jusqu'à ce qu'on le lève à la main. La découverte essaie un seul mot de passe root par vCenter : le fichier des mots de passe doit donc être correct avant le premier lancement.
 
@@ -217,10 +217,10 @@ cd holodeck-startup-shutdown
 ./tools/check.sh      # se termine par OK
 ```
 
-**4. Copier l'export des mots de passe VCF sur la machine** et le rendre lisible par votre seul utilisateur :
+**4. Obtenir le fichier des mots de passe.** Une fois le lab installé, l'outil lit le magasin d'identifiants de SDDC Manager et écrit le fichier avec le mode 600. Il demande le mot de passe de `admin@local`, ou le lit dans `HSS_SDDC_PASSWORD` :
 
 ```sh
-chmod 600 ~/vcf-passwords.json
+python3 -I ./holodeck-startup-shutdown passwords-export --sddc sddcmanager-a.site-a.vcf.lab --out ~/vcf-passwords.json
 ```
 
 **5. Lancer la configuration.** Sans argument, l'outil ouvre le menu, qui propose au premier lancement la configuration décrite plus haut. Elle se termine par une découverte en lecture seule et un essai à blanc, donc rien n'est encore éteint.
@@ -240,9 +240,46 @@ python3 -I ./holodeck-startup-shutdown shutdown --execute
 python3 -I ./holodeck-startup-shutdown start --execute
 ```
 
-Chaque entrée du menu existe aussi en commande, par exemple `init`, `plan`, `status`, `health`, `services` et `web`. Sans `--execute`, `shutdown` et `start` affichent seulement le plan. Chaque étape et le document ou la KB Broadcom qu'elle suit sont listés dans [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
+Chaque entrée du menu existe aussi en commande, par exemple `init`, `plan`, `status`, `health`, `services`, `passwords-export` et `web`. Sans `--execute`, `shutdown` et `start` affichent seulement le plan. Chaque étape et le document ou la KB Broadcom qu'elle suit sont listés dans [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
 
 Pour mettre l'outil à jour, lancez `git pull` dans le clone. Pour le retirer, supprimez le clone et les deux répertoires ci-dessus.
+
+### Le fichier des mots de passe
+
+`passwords-export` fait deux appels à l'API de SDDC Manager : une demande de jeton en tant que `admin@local`, puis `GET /v1/credentials`. Les mêmes appels avec curl donnent un fichier que l'outil lit tel quel :
+
+```sh
+SDDC=sddcmanager-a.site-a.vcf.lab
+TOKEN=$(curl -sk -X POST "https://$SDDC/v1/tokens" -H 'Content-Type: application/json' \
+  -d '{"username":"admin@local","password":"..."}' | jq -r .accessToken)
+(umask 077; curl -sk "https://$SDDC/v1/credentials" -H "Authorization: Bearer $TOKEN" > ~/vcf-passwords.json)
+```
+
+Sur ce lab, la réponse liste 60 comptes : les hôtes ESXi, les vCenter (root et l'administrateur SSO), les NSX Manager et les NSX Edge. Les comptes de service reviennent sans mot de passe et sont ignorés. SDDC Manager ne stocke ni ses propres comptes `root` et `vcf`, ni le compte `admin` de VCF Operations, ni `vmware-system-user` sur les nodes des runtimes VCF. Pour ceux-là, l'outil utilise le mot de passe par défaut de Holodeck, `VMware123!VMware123!`. S'ils diffèrent, ils vont dans un second fichier au même format, que l'outil lit en premier. La configuration le demande après le fichier principal (`init --passwords extra.json --passwords export.json` en ligne de commande).
+
+Dans un navigateur, le VCF Installer affiche chaque mot de passe généré pendant le déploiement, avec un bouton de copie et une note indiquant qu'il ne sera plus visible ensuite. Après le déploiement, Broadcom ne documente aucune page qui les affiche : en VCF 9.0, la page des mots de passe de Fleet Management dans VCF Operations liste les comptes sans leurs valeurs (KB 410920) : l'API est donc le moyen de reconstituer le fichier. Dans un lab Holodeck, chaque composant démarre avec le mot de passe de la configuration Holodeck, `VMware123!VMware123!` par défaut.
+
+### Laisser le holorouter tranquille
+
+Par défaut, un arrêt éteint le holorouter en dernier et un démarrage l'allume en premier. Avec `leave_router = true` dans la configuration, un oui à la question de la configuration, ou `--leave-router` sur `shutdown` et `start`, l'outil n'éteint ni n'allume jamais le routeur. Un démarrage demande alors que le routeur tourne déjà et refuse s'il ne répond pas au DNS.
+
+### Lancer l'outil sur le holorouter
+
+Le holorouter tourne sous Photon OS 5 avec Python 3.11, OpenSSH 9.1, git et curl, et il atteint à la fois les réseaux du lab et l'hôte ESXi ou le vCenter externe : l'outil peut donc y tourner sans jumphost. Sur le holorouter, l'outil laisse toujours le routeur tranquille, car il trouve l'adresse du routeur parmi celles de la machine. En root sur le holorouter :
+
+```sh
+mkdir -p ~/.local/bin
+curl -L "https://github.com/vmware/govmomi/releases/latest/download/govc_$(uname -s)_$(uname -m).tar.gz" \
+  | tar -C ~/.local/bin -xzf - govc
+export PATH=~/.local/bin:$PATH
+pip3 install pyvmomi                 # facultatif
+git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
+cd holodeck-startup-shutdown && ./tools/check.sh
+python3 -I ./holodeck-startup-shutdown passwords-export --sddc sddcmanager-a.site-a.vcf.lab   # écrit ~/vcf-passwords.json
+python3 -I ./holodeck-startup-shutdown
+```
+
+La page web écoute sur 127.0.0.1 ; depuis une autre machine, on l'atteint par un tunnel SSH : `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, puis `http://127.0.0.1:8765/`. Une exécution lancée depuis la page web est un processus à part et survit à une session SSH coupée. Une exécution lancée à l'invite SSH s'arrête avec la session, sauf si elle est lancée avec `nohup`.
 
 ## Ce que montre l'exécution
 

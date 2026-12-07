@@ -174,14 +174,14 @@ The tool runs on a Linux machine. The run in this post used an Ubuntu jump host.
 
 | Need | Detail |
 | --- | --- |
-| Network | The machine reaches the Holodeck networks through the holorouter (`10.1.1.0/24` for site A) and the outer ESXi host or vCenter. Either the Holodeck console VM or a jump host with a route to the holorouter will do. |
+| Network | The machine reaches the Holodeck networks through the holorouter (`10.1.1.0/24` for site A) and the outer ESXi host or vCenter. The Holodeck console VM or a jump host with a route to the holorouter will do, and so will the holorouter itself. |
 | Python | 3.11 or newer, standard library only. Ubuntu 22.04 ships 3.10, which is too old; Ubuntu 24.04 and later are fine. |
 | OpenSSH client | 8.4 or newer. The tool logs in to the appliances with their passwords through `SSH_ASKPASS`, so it needs no SSH keys and no `sshpass`. |
 | `govc` | The [govmomi](https://github.com/vmware/govmomi/releases) CLI, on the `PATH` or in `~/.local/bin`. The tool talks to the outer ESXi host or vCenter through it. |
 | `pyVmomi` | Optional. Without it, the vSAN object repair timer and the stuck-task checks are skipped. |
 | `git` | To clone the repository. |
 | Outer account | A user on the outer ESXi host or vCenter that can power the Holodeck VMs on and off and, on a vCenter, migrate them. The run in this post used the vCenter administrator. |
-| VCF passwords | The JSON export of the VCF passwords (`components[].FQDN`, `credentials[].user` and `password`). A password changed since the export, such as a vCenter root password, goes in a second file with the same layout. |
+| VCF passwords | A JSON file with the lab passwords: the VCF passwords export (`components[].FQDN`, `credentials[].user` and `password`) or SDDC Manager's `/v1/credentials` answer. The tool can write it itself (step 4). |
 
 A vCenter 9.1 locks its root account after three failed logins, and the lock stays until it is cleared by hand. Discovery tries one root password per vCenter, so the passwords file must be right before the first run.
 
@@ -217,10 +217,10 @@ cd holodeck-startup-shutdown
 ./tools/check.sh      # ends with OK
 ```
 
-**4. Copy the VCF passwords export to the machine** and make it readable by your user only:
+**4. Get the passwords file.** Once the lab is installed, the tool reads SDDC Manager's credential store and writes the file with mode 600. It asks for the `admin@local` password, or reads it from `HSS_SDDC_PASSWORD`:
 
 ```sh
-chmod 600 ~/vcf-passwords.json
+python3 -I ./holodeck-startup-shutdown passwords-export --sddc sddcmanager-a.site-a.vcf.lab --out ~/vcf-passwords.json
 ```
 
 **5. Run the setup.** Started with no arguments, the tool opens the menu, and on the first run the menu offers the setup described above. The setup ends with a read-only discovery and a dry run, so nothing is powered off yet.
@@ -240,9 +240,46 @@ python3 -I ./holodeck-startup-shutdown shutdown --execute
 python3 -I ./holodeck-startup-shutdown start --execute
 ```
 
-Every menu entry is also a plain command, for example `init`, `plan`, `status`, `health`, `services` and `web`. Without `--execute`, `shutdown` and `start` only print the plan. The steps and the Broadcom document or KB behind each one are in [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
+Every menu entry is also a plain command, for example `init`, `plan`, `status`, `health`, `services`, `passwords-export` and `web`. Without `--execute`, `shutdown` and `start` only print the plan. The steps and the Broadcom document or KB behind each one are in [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
 
 To update the tool, run `git pull` in the clone. To remove it, delete the clone and the two directories above.
+
+### The passwords file
+
+`passwords-export` makes two SDDC Manager API calls: a token request as `admin@local`, then `GET /v1/credentials`. The same calls with curl give a file the tool reads as is:
+
+```sh
+SDDC=sddcmanager-a.site-a.vcf.lab
+TOKEN=$(curl -sk -X POST "https://$SDDC/v1/tokens" -H 'Content-Type: application/json' \
+  -d '{"username":"admin@local","password":"..."}' | jq -r .accessToken)
+(umask 077; curl -sk "https://$SDDC/v1/credentials" -H "Authorization: Bearer $TOKEN" > ~/vcf-passwords.json)
+```
+
+On this lab the answer lists 60 accounts: the ESXi hosts, the vCenters (root and the SSO administrator), the NSX Managers and the NSX Edges. Service accounts come back without a password and are ignored. SDDC Manager does not store its own `root` and `vcf` accounts, VCF Operations `admin`, or `vmware-system-user` on the VCF runtime nodes. For those the tool uses the Holodeck default password, `VMware123!VMware123!`. If yours differ, they go in a second file with the same layout, which the tool reads first. The setup asks for it after the main file (`init --passwords extra.json --passwords export.json` on the command line).
+
+In a browser, the VCF Installer shows each generated password during the deployment, with a copy button and a note that it cannot be seen again afterwards. After the deployment Broadcom documents no page that shows them: in VCF 9.0 the VCF Operations Fleet Management passwords page lists the accounts without their values (KB 410920), so the API is the way to rebuild the file. In a Holodeck lab every component starts with the password from the Holodeck configuration, `VMware123!VMware123!` by default.
+
+### Leaving the holorouter alone
+
+By default a shutdown powers the holorouter off last and a start powers it on first. With `leave_router = true` in the config, a yes to the setup question, or `--leave-router` on `shutdown` and `start`, the tool never powers the router off or on. A start then needs the router running and refuses if it does not answer DNS.
+
+### Running the tool on the holorouter
+
+The holorouter runs Photon OS 5 with Python 3.11, OpenSSH 9.1, git and curl, and it reaches both the lab networks and the outer ESXi host or vCenter, so the tool can run there without a jump host. On the holorouter the tool always leaves the router alone: it finds the router's address among the machine's own. As root on the holorouter:
+
+```sh
+mkdir -p ~/.local/bin
+curl -L "https://github.com/vmware/govmomi/releases/latest/download/govc_$(uname -s)_$(uname -m).tar.gz" \
+  | tar -C ~/.local/bin -xzf - govc
+export PATH=~/.local/bin:$PATH
+pip3 install pyvmomi                 # optional
+git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
+cd holodeck-startup-shutdown && ./tools/check.sh
+python3 -I ./holodeck-startup-shutdown passwords-export --sddc sddcmanager-a.site-a.vcf.lab   # writes ~/vcf-passwords.json
+python3 -I ./holodeck-startup-shutdown
+```
+
+The web page listens on 127.0.0.1, so from another machine it is reached through an SSH tunnel: `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, then `http://127.0.0.1:8765/`. A run started from the web page is its own process and survives a dropped SSH session. A run started at the SSH prompt stops with the session unless it is started with `nohup`.
 
 ## What the run shows
 

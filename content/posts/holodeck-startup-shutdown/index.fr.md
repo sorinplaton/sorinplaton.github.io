@@ -147,17 +147,81 @@ Pendant le démarrage :
 
 ![La page web pendant le démarrage : tâche start en cours, en attente du control plane du Supervisor de wld01-a, les hôtes des deux domaines allumés, et les logs du démarrage](/images/holodeck-power/web-start.webp)
 
-## Obtenir l'outil
+## Prérequis
 
-L'outil demande Python 3.11 ou plus récent (bibliothèque standard seulement), [`govc`](https://github.com/vmware/govmomi/releases) et le client OpenSSH. `pyVmomi` est facultatif : sans lui, le délai de réparation vSAN et la vérification des tâches bloquées sont ignorés. Il lui faut une machine qui atteint les réseaux Holodeck par le holorouter (`10.1.1.0/24` pour le site A) et l'export JSON des mots de passe VCF.
+L'outil tourne sur une machine Linux. L'exécution de cet article a utilisé un jumphost Ubuntu.
+
+| Besoin | Détail |
+| --- | --- |
+| Réseau | La machine atteint les réseaux Holodeck par le holorouter (`10.1.1.0/24` pour le site A) ainsi que l'hôte ESXi ou le vCenter externe. La VM console Holodeck convient, tout comme un jumphost avec une route vers le holorouter. |
+| Python | 3.11 ou plus récent, bibliothèque standard seulement. Ubuntu 22.04 fournit la 3.10, trop ancienne ; Ubuntu 24.04 et les versions suivantes conviennent. |
+| Client OpenSSH | 8.4 ou plus récent. L'outil se connecte aux appliances avec leurs mots de passe par `SSH_ASKPASS`, et n'a donc besoin ni de clé SSH ni de `sshpass`. |
+| `govc` | La CLI [govmomi](https://github.com/vmware/govmomi/releases), dans le `PATH` ou dans `~/.local/bin`. L'outil passe par elle pour parler à l'hôte ESXi ou au vCenter externe. |
+| `pyVmomi` | Facultatif. Sans lui, le délai de réparation des objets vSAN et la vérification des tâches bloquées sont ignorés. |
+| `git` | Pour cloner le dépôt. |
+| Compte externe | Un utilisateur de l'hôte ESXi ou du vCenter externe qui peut allumer et éteindre les VM Holodeck et, sur un vCenter, les migrer. L'exécution de cet article a utilisé l'administrateur du vCenter. |
+| Mots de passe VCF | L'export JSON des mots de passe VCF (`components[].FQDN`, `credentials[].user` et `password`). Un mot de passe changé depuis l'export, par exemple un mot de passe root de vCenter, va dans un second fichier au même format. |
+
+Un vCenter 9.1 verrouille son compte root après trois échecs de connexion, et le verrou reste jusqu'à ce qu'on le lève à la main. La découverte essaie un seul mot de passe root par vCenter : le fichier des mots de passe doit donc être correct avant le premier lancement.
+
+## Installation
+
+Ces étapes valent pour Ubuntu 24.04 ou plus récent. Sur une autre distribution, installez les mêmes paquets avec son gestionnaire de paquets.
+
+**1. Installer les paquets.** `python3-pyvmomi` est le paquet facultatif.
+
+```sh
+sudo apt update
+sudo apt install -y git python3 openssh-client python3-pyvmomi
+python3 --version     # 3.11 ou plus récent
+ssh -V                # OpenSSH 8.4 ou plus récent
+```
+
+L'outil lance Python avec `-I`, qui ignore les paquets installés par `pip install --user`. Installez `pyVmomi` avec apt, comme ci-dessus, pour que l'outil le trouve.
+
+**2. Installer `govc`** dans `~/.local/bin` :
+
+```sh
+mkdir -p ~/.local/bin
+curl -L "https://github.com/vmware/govmomi/releases/latest/download/govc_$(uname -s)_$(uname -m).tar.gz" \
+  | tar -C ~/.local/bin -xzf - govc
+~/.local/bin/govc version
+```
+
+**3. Cloner le dépôt et lancer les tests hors ligne.** Les tests rejouent des réponses d'API enregistrées et n'ont donc besoin d'aucun lab.
 
 ```sh
 git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
 cd holodeck-startup-shutdown
-python3 -I ./holodeck-startup-shutdown    # le menu ; le premier lancement ouvre la configuration
+./tools/check.sh      # se termine par OK
 ```
 
-Chaque entrée du menu existe aussi en commande, par exemple `init`, `plan`, `shutdown --execute`, `start --execute`, `status`, `health` et `web`. Sans `--execute`, `shutdown` et `start` affichent seulement le plan. Chaque étape et le document ou la KB Broadcom qu'elle suit sont listés dans [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
+**4. Copier l'export des mots de passe VCF sur la machine** et le rendre lisible par votre seul utilisateur :
+
+```sh
+chmod 600 ~/vcf-passwords.json
+```
+
+**5. Lancer la configuration.** Sans argument, l'outil ouvre le menu, qui propose au premier lancement la configuration décrite plus haut. Elle se termine par une découverte en lecture seule et un essai à blanc, donc rien n'est encore éteint.
+
+```sh
+python3 -I ./holodeck-startup-shutdown
+```
+
+La configuration est écrite dans `~/.config/holodeck-startup-shutdown/config.toml` et ne contient aucun mot de passe. L'inventaire, l'enregistrement de l'arrêt et le journal vont dans `~/.local/state/holodeck-startup-shutdown/`.
+
+Pour lancer les commandes sans le menu, donnez le mot de passe externe dans `HSS_OUTER_PASSWORD`, ou dans un fichier lisible par votre seul utilisateur, indiqué par `outer.password_file` dans la configuration :
+
+```sh
+export HSS_OUTER_PASSWORD='...'
+python3 -I ./holodeck-startup-shutdown plan                 # lecture seule
+python3 -I ./holodeck-startup-shutdown shutdown --execute
+python3 -I ./holodeck-startup-shutdown start --execute
+```
+
+Chaque entrée du menu existe aussi en commande, par exemple `init`, `plan`, `status`, `health` et `web`. Sans `--execute`, `shutdown` et `start` affichent seulement le plan. Chaque étape et le document ou la KB Broadcom qu'elle suit sont listés dans [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
+
+Pour mettre l'outil à jour, lancez `git pull` dans le clone. Pour le retirer, supprimez le clone et les deux répertoires ci-dessus.
 
 ## Ce que montre l'exécution
 

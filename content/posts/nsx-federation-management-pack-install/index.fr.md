@@ -21,13 +21,17 @@ params:
 
 La [partie 1](/fr/posts/nsx-federation-management-pack-design/) s'achevait sur une conception, sans une ligne de code. Le pack tourne désormais dans VCF Operations 9.1.1, et l'écriture de l'adaptateur a pris moins de temps que son installation.
 
-Le pack décrit ici est la version 1.13.0. Son code source est sur GitHub : [sorinplaton/vcf-ops-nsx-federation-mp](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp). Trois fichiers du dépôt constituent la référence complète :
+Cet article suit la [dernière version publiée](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/releases/latest) du pack. Son code source est sur GitHub : [sorinplaton/vcf-ops-nsx-federation-mp](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp). Trois fichiers du dépôt constituent la référence complète :
 
 | Fichier | Contenu |
 | --- | --- |
-| [docs/FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md) | Chaque type d'objet, métrique, propriété et alerte, avec la condition, le seuil et la recommandation de chaque alerte |
-| [docs/INSTALL.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/INSTALL.fr.md) | L'installation sous forme de liste de contrôle, avec chaque commande et la machine où elle s'exécute |
-| [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/OPERATIONS.md) (en anglais) | Réglages du compte, approbation des certificats, dimensionnement, mise à niveau, dépannage et tests |
+| [docs/FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md) | Chaque type d'objet, métrique, propriété et alerte, avec la condition, le seuil et la recommandation de chaque alerte |
+| [docs/INSTALL.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.fr.md) | L'installation sous forme de liste de contrôle, avec chaque commande et la machine où elle s'exécute |
+| [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md) (en anglais) | Réglages du compte, approbation des certificats, dimensionnement, mise à niveau, dépannage et tests |
+
+### Ce qu'apportent les versions 1.14.x
+
+Les versions 1.14.x changent la façon dont le pack lit NSX et dont il s'installe, sans toucher aux clés des objets ni aux noms des métriques : une mise à niveau depuis 1.13.x conserve donc chaque objet et son historique. Les données intersite (RTEP) viennent désormais de l'API Policy de NSX, et l'état de la réplication des détails de flux du Global Manager, deux appels de la référence publique de l'API ; les appels précédents restent en solution de repli. L'installation ne pilote plus de navigateur headless : l'administrateur téléverse le pack dans l'interface, et les scripts activent puis désactivent le réglage du pack non signé par l'API CaSA de VCF Operations. L'adaptateur arrête chaque cycle de collecte à une limite de temps, si bien qu'un manager lent produit un cycle partiel et une alerte au lieu d'un dépassement. La construction s'arrête sur toute vulnérabilité HIGH ou CRITICAL qui a un correctif, et les versions sont signées en mode keyless. Le pack porte aussi une icône, un texte de licence et une version minimale de VCF Operations, la 9.1.1. Le [CHANGELOG](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/CHANGELOG.md) (en anglais) détaille chaque changement.
 
 ## Le lab
 
@@ -55,19 +59,19 @@ Le pack fournit :
 | Vues de type liste | 13 |
 | Rapports | 2 |
 
-La liste complète des objets, des métriques et des alertes se trouve dans [FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md).
+La liste complète des objets, des métriques et des alertes se trouve dans [FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md).
 
 ### Objets
 
-Dans le lab, le pack crée 76 objets de 15 types, dont 8 tunnels RTEP, 16 voisins BGP du Tier-0 et 14 réalisations d'objets étendus sur un emplacement. Le seizième type, la règle de pare-feu globale, s'active stratégie par stratégie et est resté désactivé pour cette installation. Les nœuds Edge, les tunnels, les canaux de synchronisation et les service routers du Tier-0 sont identifiés par des ID NSX : un nœud Edge renommé ou redéployé conserve donc ses objets et leur historique. Le pack fournit aussi une arborescence d'inventaire, sous « Inventory > Detailed View », dernier onglet, « NSX Federation ». Les données collectées pour chaque type d'objet figurent dans [les types d'objet de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md#types-dobjet).
+Dans le lab, le pack crée 76 objets de 15 types, dont 8 tunnels RTEP, 16 voisins BGP du Tier-0 et 14 réalisations d'objets étendus sur un emplacement. Le seizième type, la règle de pare-feu globale, s'active stratégie par stratégie et est resté désactivé pour cette installation. Les nœuds Edge, les tunnels, les canaux de synchronisation et les service routers du Tier-0 sont identifiés par des ID NSX : un nœud Edge renommé ou redéployé conserve donc ses objets et leur historique. Le pack fournit aussi une arborescence d'inventaire, sous « Inventory > Detailed View », dernier onglet, « NSX Federation ». Les données collectées pour chaque type d'objet figurent dans [les types d'objet de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md#types-dobjet).
 
 ### Groupes personnalisés
 
-Le pack fournit quatre groupes personnalisés, sous « Inventory > Custom Groups > Environment » : tous les objets du pack (76 membres dans le lab), managers et emplacements (9), connectivité intersite (43) et objets étendus (24). L'appartenance dépend du type d'objet : un nouvel emplacement ou un nouveau tunnel rejoint donc son groupe sans modification. Le script `install/federation_groups.py` ajoute un groupe par fédération, « NSX Federation - <fédération> », qui s'appuie sur l'ID de fédération que porte chaque objet du pack. Les groupes sont listés dans [la section des groupes de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md#tableaux-de-bord-vues-rapports-et-groupes).
+Le pack fournit quatre groupes personnalisés, sous « Inventory > Custom Groups > Environment » : tous les objets du pack (76 membres dans le lab), managers et emplacements (9), connectivité intersite (43) et objets étendus (24). L'appartenance dépend du type d'objet : un nouvel emplacement ou un nouveau tunnel rejoint donc son groupe sans modification. Le script `install/federation_groups.py` ajoute un groupe par fédération, « NSX Federation - <fédération> », qui s'appuie sur l'ID de fédération que porte chaque objet du pack. Les groupes sont listés dans [la section des groupes de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md#tableaux-de-bord-vues-rapports-et-groupes).
 
 ### Métriques
 
-Les 586 métriques du lab sont rangées en 25 groupes, comme dans les intégrations natives, et la clé d'une métrique contient son groupe, par exemple `sync|standby_in_sync`. Vingt-six d'entre elles sont des indicateurs clés, affichés en premier dans le résumé d'un objet. L'adaptateur convertit en taux les totaux cumulés que renvoie NSX, comme les rejets par minute sur un tunnel RTEP, et calcule la part des paquets rejetés par un tunnel dès qu'au moins 50 paquets sont passés depuis le cycle précédent. Chaque emplacement expose aussi ce que la page « Location Manager » de NSX affiche pour lui : flux de réplication, latence et files de synchronisation, la latence étant comparée au RTT maximal défini dans NSX (250 ms par défaut). Chaque métrique et chaque propriété figurent dans [les métriques de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md#métriques-et-propriétés).
+Les 586 métriques du lab sont rangées en 25 groupes, comme dans les intégrations natives, et la clé d'une métrique contient son groupe, par exemple `sync|standby_in_sync`. Vingt-six d'entre elles sont des indicateurs clés, affichés en premier dans le résumé d'un objet. L'adaptateur convertit en taux les totaux cumulés que renvoie NSX, comme les rejets par minute sur un tunnel RTEP, et calcule la part des paquets rejetés par un tunnel dès qu'au moins 50 paquets sont passés depuis le cycle précédent. Chaque emplacement expose aussi ce que la page « Location Manager » de NSX affiche pour lui : flux de réplication, latence et files de synchronisation, la latence étant comparée au RTT maximal défini dans NSX (250 ms par défaut). Chaque métrique et chaque propriété figurent dans [les métriques de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md#métriques-et-propriétés).
 
 L'objet fédération porte aussi des valeurs qui couvrent toute la fédération. Le 22 novembre, elles indiquent :
 
@@ -99,15 +103,15 @@ Les 87 définitions d'alerte couvrent chaque type d'objet, d'une fédération sa
 </SymptomDefinition>
 ```
 
-Vingt et une alertes font baisser le badge « Risk » au lieu du badge « Health », entre autres pour les sauvegardes, l'expiration des certificats et les limites de configuration. Les symptômes susceptibles d'osciller exigent deux cycles de collecte (10 minutes) pour déclencher une alerte et deux pour l'effacer, et trois alertes utilisent un seuil dynamique qui demande plusieurs jours d'historique. Une politique VCF Operations peut remplacer un seuil fixe sous « Override Symptoms » sans reconstruire le pack. Dans le lab, quatre alertes se déclenchent, issues de trois définitions : l'absence de sauvegarde sur les deux Global Managers, une mise à niveau NSX en pause sur le Local Manager de site-a-wld01 et une limite de configuration à 97,6 % sur site-a-wld03. Les seuils fixes figurent dans le [tableau des seuils de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md#seuils), et chaque définition, avec sa condition et sa recommandation, dans [les alertes de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md#alertes).
+Vingt et une alertes font baisser le badge « Risk » au lieu du badge « Health », entre autres pour les sauvegardes, l'expiration des certificats et les limites de configuration. Les symptômes susceptibles d'osciller exigent deux cycles de collecte (10 minutes) pour déclencher une alerte et deux pour l'effacer, et trois alertes utilisent un seuil dynamique qui demande plusieurs jours d'historique. Une politique VCF Operations peut remplacer un seuil fixe sous « Override Symptoms » sans reconstruire le pack. Dans le lab, quatre alertes se déclenchent, issues de trois définitions : l'absence de sauvegarde sur les deux Global Managers, une mise à niveau NSX en pause sur le Local Manager de site-a-wld01 et une limite de configuration à 97,6 % sur site-a-wld03. Les seuils fixes figurent dans le [tableau des seuils de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md#seuils), et chaque définition, avec sa condition et sa recommandation, dans [les alertes de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md#alertes).
 
 ### Les alarmes NSX et l'intégration NSX native
 
-L'adaptateur relaie les alarmes de fédération du Global Manager et de chaque Local Manager sous forme d'événements, au même format que l'intégration NSX native, et donne aux 15 types d'alarme de fédération de NSX 9.1.1 une alerte et une recommandation propres. L'intégration native ne couvre que les managers qui y sont ajoutés comme comptes NSX : les alarmes du Global Manager n'arrivent donc dans VCF Operations que par ce pack. Pour un Local Manager que l'intégration native supervise déjà, l'adaptateur lui laisse les alarmes, les alertes de nœud Edge et l'alerte de limite de configuration, et relie les objets Edge aux siens. Dans le lab, c'est le cas de site-a-wld01, et le pack déclenche ces alertes pour site-a-wld03. Une alarme de fédération sans définition, ainsi que chaque alarme critique du Global Manager, arrive sous la forme d'une alerte « Notification event », sans recommandation. Les règles sont décrites dans [le résumé de la collecte de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md#ce-que-fait-la-collecte).
+L'adaptateur relaie les alarmes de fédération du Global Manager et de chaque Local Manager sous forme d'événements, au même format que l'intégration NSX native, et donne aux 15 types d'alarme de fédération de NSX 9.1.1 une alerte et une recommandation propres. L'intégration native ne couvre que les managers qui y sont ajoutés comme comptes NSX : les alarmes du Global Manager n'arrivent donc dans VCF Operations que par ce pack. Pour un Local Manager que l'intégration native supervise déjà, l'adaptateur lui laisse les alarmes, les alertes de nœud Edge et l'alerte de limite de configuration, et relie les objets Edge aux siens. Dans le lab, c'est le cas de site-a-wld01, et le pack déclenche ces alertes pour site-a-wld03. Une alarme de fédération sans définition, ainsi que chaque alarme critique du Global Manager, arrive sous la forme d'une alerte « Notification event », sans recommandation. Les règles sont décrites dans [le résumé de la collecte de FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md#ce-que-fait-la-collecte).
 
 ### Tableaux de bord
 
-Cinq tableaux de bord sont regroupés dans un dossier nommé « NSX Federation » : Federation Overview, Location Matrix, Switchover Readiness, Inter-site Connectivity et Stretched Objects. Dans chaque tableau de bord, une liste alimente un widget « Scoreboard », et dans tous sauf Stretched Objects, un clic sur l'une de ses valeurs en affiche la courbe de tendance. La liste des tableaux de bord figure dans [FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md#tableaux-de-bord-vues-rapports-et-groupes).
+Cinq tableaux de bord sont regroupés dans un dossier nommé « NSX Federation » : Federation Overview, Location Matrix, Switchover Readiness, Inter-site Connectivity et Stretched Objects. Dans chaque tableau de bord, une liste alimente un widget « Scoreboard », et dans tous sauf Stretched Objects, un clic sur l'une de ses valeurs en affiche la courbe de tendance. La liste des tableaux de bord figure dans [FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md#tableaux-de-bord-vues-rapports-et-groupes).
 
 Federation Overview avec gm-site-a sélectionné. Les alertes ouvertes sont celles de la sauvegarde et de la mise à niveau en pause :
 
@@ -135,7 +139,7 @@ Stretched Objects, avec le segment fed-stretched sélectionné :
 
 ### Vues et rapports
 
-Neuf vues de type liste portent sur les emplacements, les canaux de synchronisation, les tunnels RTEP, les voisins BGP du Tier-0, la capacité des nœuds Edge, les service routers du Tier-0, la revue des règles de pare-feu, les changements récents et la réalisation des objets étendus, et quatre autres montrent la disponibilité sur les 30 derniers jours. Deux rapports les réunissent en PDF : « NSX Federation - Health report », avec les neuf premières vues, et « NSX Federation - Availability report », avec les quatre autres, à planifier chaque mois sur l'objet fédération. Les noms des vues figurent dans [FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md#tableaux-de-bord-vues-rapports-et-groupes).
+Neuf vues de type liste portent sur les emplacements, les canaux de synchronisation, les tunnels RTEP, les voisins BGP du Tier-0, la capacité des nœuds Edge, les service routers du Tier-0, la revue des règles de pare-feu, les changements récents et la réalisation des objets étendus, et quatre autres montrent la disponibilité sur les 30 derniers jours. Deux rapports les réunissent en PDF : « NSX Federation - Health report », avec les neuf premières vues, et « NSX Federation - Availability report », avec les quatre autres, à planifier chaque mois sur l'objet fédération. Les noms des vues figurent dans [FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md#tableaux-de-bord-vues-rapports-et-groupes).
 
 ## Installer le pack
 
@@ -209,7 +213,7 @@ Le fichier définit entre autres les valeurs suivantes. `IP` est l'adresse que l
 
 ```bash
 IP=10.x.x.x                        # adresse du jumphost
-VERSION=1.13.0                     # version du pack, comme dans pack/manifest.txt
+VERSION=<version>                  # version du pack, comme dans pack/manifest.txt
 GOVC_URL=vcenter.example.com       # vCenter qui héberge la VM du proxy cloud
 GOVC_USERNAME='administrator@vsphere.local'
 GOVC_PASSWORD='<mot de passe>'
@@ -431,7 +435,7 @@ Le dépôt contient aussi une version scriptée de ces étapes : `install/upi.s
 
 Après l'installation, le type d'adaptateur `NSXFederation` et la solution `iSDK_NSXFederation` apparaissent dans VCF Operations. Le pack figure, avec sa version, sous « Administration > Integrations > Repository » :
 
-![Administration > Integrations > Repository : le pack NSX Federation, en version 1.13.0, avec un compte](/images/nsx-federation-mp/ops-repository-pack.webp?v=9)
+![Administration > Integrations > Repository : le pack NSX Federation, avec sa version et un compte](/images/nsx-federation-mp/ops-repository-pack.webp?v=9)
 
 ### Étape 5 : créer le compte
 
@@ -441,7 +445,7 @@ L'interface de VCF Operations appelle l'instance d'adaptateur un compte. Le comp
 
 Il reçoit une ou deux adresses de Global Manager et un jeu d'identifiants, plus un second, facultatif, pour les Local Managers. Avec les deux adresses, le pack suit le rôle actif lors d'un switchover des Global Managers. Un compte supervise une seule fédération.
 
-Les autres réglages sont facultatifs : les stratégies de sécurité dont les règles deviennent des objets, la façon dont le pack fonctionne avec l'intégration NSX native, et la suppression des objets qui ont quitté NSX (désactivée par défaut). [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/OPERATIONS.md) (en anglais) décrit chaque réglage.
+Les autres réglages sont facultatifs : les stratégies de sécurité dont les règles deviennent des objets, la façon dont le pack fonctionne avec l'intégration NSX native, et la suppression des objets qui ont quitté NSX (désactivée par défaut). [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md) (en anglais) décrit chaque réglage.
 
 Lors de l'enregistrement du compte, il faut valider la connexion et accepter les certificats des Global Managers. L'adaptateur découvre les Local Managers à partir du Global Manager et compare le certificat de chacun d'eux à l'empreinte que le Global Manager a déjà enregistrée pour lui. Une fois un certificat vérifié, chaque connexion du cycle est liée à son empreinte : les identifiants ne sont donc pas envoyés à un serveur qui présente un autre certificat.
 
@@ -542,7 +546,7 @@ Chaque message contient l'objet, son type, le nom de l'alerte, la criticité, le
 
 ## Comportement de la collecte
 
-Les comportements ci-dessous changent la façon de lire une alerte. [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/OPERATIONS.md) (en anglais) les décrit en détail.
+Les comportements ci-dessous changent la façon de lire une alerte. [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md) (en anglais) les décrit en détail.
 
 ### Un appel en échec laisse la valeur inconnue
 
@@ -639,7 +643,7 @@ Chaque cycle envoie aussi une valeur de disponibilité, 100 ou 0, pour la fédé
 
 La réalisation est la seule partie de la collecte qui coûte un appel par objet. Jusqu'à 200 objets étendus, chacun est lu à chaque cycle. Au-delà, l'adaptateur relit un objet lorsqu'il est nouveau, modifié, incomplètement réalisé, ou lorsque vient son tour dans un balayage qui couvre tous les objets en six cycles.
 
-Sur le simulateur NSX, une fédération de 610 objets étendus coûte 610 appels de réalisation au premier cycle et environ 100 à chacun des suivants. Les chiffres de dimensionnement des fédérations plus grandes figurent dans [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/OPERATIONS.md) (en anglais).
+Sur le simulateur NSX, une fédération de 610 objets étendus coûte 610 appels de réalisation au premier cycle et environ 100 à chacun des suivants. Les chiffres de dimensionnement des fédérations plus grandes figurent dans [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md) (en anglais).
 
 ### Diagnostic
 
@@ -663,7 +667,7 @@ Le pack ne fait que lire dans NSX, et aucun test n'y fait donc passer de trafic.
 
 ### Suite de tests et exécution locale
 
-La suite de tests se passe du lab. Ses 162 tests couvrent la collecte, le contenu des alertes et les scripts ; la liste figure dans la section Tests de [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/OPERATIONS.md) (en anglais).
+La suite de tests se passe du lab. Ses tests couvrent la collecte, le contenu des alertes et les scripts ; la liste figure dans la section Tests de [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md) (en anglais).
 
 Sur le simulateur, une grande fédération (1 000 segments de plus, 200 passerelles Tier-1 de plus et 100 stratégies de plus, de 50 règles chacune) demande 1 440 appels sur le Global Manager actif au premier cycle après un démarrage, dans la limite du quota de 2 000 appels par manager, puis 233 aux cycles suivants.
 
@@ -758,9 +762,9 @@ Dans le lab, un cycle de collecte a couvert 76 objets en 25 à 45 secondes. La c
 ## Sources
 
 - Lab : VCF 9.1.1, NSX 9.1.1 (Local Managers et Global Managers), VCF Operations 9.1.1. Construction, installation et tests du 17 au 22 novembre 2026.
-- Code source du pack : [github.com/sorinplaton/vcf-ops-nsx-federation-mp](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp), tag [v1.13.0](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/tree/v1.13.0)
-- Guide d'installation avec liste de contrôle : [docs/INSTALL.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/INSTALL.fr.md)
-- Objets, métriques et alertes de la version 1.13.0 : [docs/FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/FEATURES.fr.md) ; réglages du compte et dimensionnement : [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/v1.13.0/docs/OPERATIONS.md) (en anglais)
+- Code source du pack : [github.com/sorinplaton/vcf-ops-nsx-federation-mp](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp), [dernière version publiée](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/releases/latest)
+- Guide d'installation avec liste de contrôle : [docs/INSTALL.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.fr.md)
+- Objets, métriques et alertes : [docs/FEATURES.fr.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.fr.md) ; réglages du compte et dimensionnement : [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md) (en anglais)
 - [VCF Operations Integration SDK](https://vmware.github.io/vmware-vcf-operations-integration-sdk/introduction)
 - KB Broadcom [415279](https://knowledge.broadcom.com/external/article/415279/error-no-signature-found-on-pak-file-wh.html) : « No signature found on PAK file » lors de l'installation d'un management pack
 - [Docker : verify repository client with certificates](https://docs.docker.com/engine/security/certificates/)

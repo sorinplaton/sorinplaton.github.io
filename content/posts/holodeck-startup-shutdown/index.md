@@ -47,11 +47,31 @@ Started with no arguments at a terminal, the tool shows a menu. On the first run
 
 ![The first run of holodeck-startup-shutdown: a disclaimer, a note that the setup asks where the Holodeck VMs run and for SDDC Manager's admin@local password, and the question Run the setup now](/images/holodeck-power/first-run.webp)
 
-The setup asks where the Holodeck VMs run (an ESXi host or a vCenter), its address, the user and the password. The password is typed at a hidden prompt and is not stored; the setup logs in once to check it. Next it asks for the holorouter address and SDDC Manager's `admin@local` password, and it reads every other lab password from SDDC Manager's credential store into `~/vcf-passwords.json` (mode 600). There is no passwords file to prepare. A file kept from an earlier setup with passwords changed since then, such as a vCenter root password, stays and is read first.
+The setup asks where the Holodeck VMs run (an ESXi host or a vCenter), its address, the user and the password. The password is typed at a hidden prompt and is not stored; the setup logs in once to check it. With a vCenter as the outer target, it also asks whether a start keeps each nested host on its physical host. Next come the holorouter address, the offer to get the passwords from SDDC Manager, the SDDC Manager FQDN and its `admin@local` password. What the setup does with that login is described [below](#how-the-setup-retrieves-the-passwords). An extra passwords file already listed in the config, holding a password changed since the export such as a vCenter root password, is kept and read first.
 
 The last four questions set the behaviour: whether to start VCF Automation at start, whether to allow automatic repairs (a vpxd, spherelet or Supervisor VM restart), whether to allow forced power-offs, and whether to leave the holorouter alone. This run answered yes, yes, no and no.
 
 ![The setup questions: outer target vcenter at 10.0.6.21, the administrator login checked, nested hosts kept on their DRS rule host, the holorouter address, the passwords fetched from SDDC Manager (42 credentials of 24 components written to ~/vcf-passwords.json), then VCF Automation yes, repairs yes, forced power-offs no, holorouter not left alone](/images/holodeck-power/setup.webp)
+
+### How the setup retrieves the passwords
+
+Besides the outer target's password, the setup needs one password from the user: SDDC Manager's `admin@local`. It asks for it at a hidden prompt, then does four things:
+
+1. It resolves the SDDC Manager FQDN through the lab DNS on the holorouter.
+2. It asks SDDC Manager for a token as `admin@local` (`POST /v1/tokens`).
+3. It reads SDDC Manager's credential store (`GET /v1/credentials`), every page.
+4. It writes the accounts that have a password, and the `admin@local` login it used, to `~/vcf-passwords.json`, readable by the user only (mode 600).
+
+On this lab the file holds 42 credentials for 24 components. Every command then reads the passwords from that file at run time. The tool keeps no other copy.
+
+The setup can also run without prompts. With the outer password in `HSS_OUTER_PASSWORD` and the `admin@local` password in `HSS_SDDC_PASSWORD`, `init --yes` fetches the passwords the same way. A first run also needs the outer address as an option, because it has no default:
+
+```sh
+export HSS_OUTER_PASSWORD='...' HSS_SDDC_PASSWORD='...'
+python3 -I ./holodeck-startup-shutdown init --yes --outer-url <address>
+```
+
+[The passwords file](#the-passwords-file) covers the rest: refreshing the file after a password rotation, the same two API calls with curl, and the few accounts SDDC Manager does not store.
 
 ## Discovery
 
@@ -170,7 +190,7 @@ During the start:
 
 ## Prerequisites
 
-The tool runs on a Linux machine. The run in this post used an Ubuntu jump host.
+The tool runs on a Linux machine, or on the holorouter itself. The holorouter already has everything the tool needs (Python 3.11, OpenSSH 9.1 and git), so nothing has to be installed there: see [Running the tool on the holorouter](#running-the-tool-on-the-holorouter). The run in this post used an Ubuntu jump host.
 
 | Need | Detail |
 | --- | --- |
@@ -185,7 +205,7 @@ A vCenter 9.1 locks its root account after three failed logins, and the lock sta
 
 ## Installation
 
-These steps are for Ubuntu 24.04 or later. On another distribution, install the same packages with its own package manager.
+These steps are for Ubuntu 24.04 or later. On another distribution, install the same packages with its own package manager. On the holorouter, skip step 1: its Python is already there.
 
 **1. Install the packages.**
 
@@ -204,7 +224,7 @@ cd holodeck-startup-shutdown
 ./tools/check.sh      # ends with OK
 ```
 
-**3. Run the setup** with the lab running. Started with no arguments, the tool opens the menu, and on the first run the menu offers the setup described above, which also writes the passwords file. The setup ends with a read-only discovery and a dry run, so nothing is powered off yet.
+**3. Run the setup** with the lab running. Started with no arguments, the tool opens the menu, and on the first run the menu offers the setup described above, which also writes the passwords file. The setup finishes with a read-only discovery and offers to print the shutdown plan. It powers nothing off.
 
 ```sh
 python3 -I ./holodeck-startup-shutdown
@@ -221,19 +241,19 @@ python3 -I ./holodeck-startup-shutdown shutdown --execute
 python3 -I ./holodeck-startup-shutdown start --execute
 ```
 
-Every menu entry is also a plain command, for example `init`, `plan`, `status`, `health`, `services`, `passwords-export` and `web`. Without `--execute`, `shutdown` and `start` only print the plan. The steps and the Broadcom document or KB behind each one are in [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
+Every menu entry is also a plain command, for example `init`, `plan`, `status`, `health`, `services` and `web`. Without `--execute`, `shutdown` and `start` only print the plan. The steps and the Broadcom document or KB behind each one are in [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
 
 To update the tool, run `git pull` in the clone. To remove it, delete the clone and the two directories above.
 
 ### The passwords file
 
-The setup writes the file. To refresh it later, after a password rotation, `passwords-export` does the same on its own:
+The setup writes the file. After a password rotation, `passwords-export` writes it again. It asks for the `admin@local` password, or takes it from `HSS_SDDC_PASSWORD`, and overwrites an existing file only with `--force`:
 
 ```sh
 python3 -I ./holodeck-startup-shutdown passwords-export --sddc sddcmanager-a.site-a.vcf.lab --out ~/vcf-passwords.json --force
 ```
 
-Both make two SDDC Manager API calls: a token request as `admin@local`, then `GET /v1/credentials`. The same calls with curl give a file the tool reads as is:
+The setup and `passwords-export` make the same two SDDC Manager API calls: a token request as `admin@local`, then `GET /v1/credentials`. The same calls with curl give a file the tool reads as is:
 
 ```sh
 SDDC=sddcmanager-a.site-a.vcf.lab
@@ -248,11 +268,11 @@ In a browser, the VCF Installer shows each generated password during the deploym
 
 ### Leaving the holorouter alone
 
-By default a shutdown powers the holorouter off last and a start powers it on first. With `leave_router = true` in the config, a yes to the setup question, or `--leave-router` on `shutdown` and `start`, the tool never powers the router off or on. A start then needs the router running and refuses if it does not answer DNS.
+By default a shutdown powers the holorouter off last and a start powers it on first. With `leave_router = true` under `[behaviour]` in the config, a yes to the setup question, or `--leave-router` on `shutdown` and `start`, the tool never powers the router off or on. A start then needs the router running and refuses if it does not answer DNS.
 
 ### Running the tool on the holorouter
 
-The holorouter runs Photon OS 5 with Python 3.11, OpenSSH 9.1 and git, which is all the tool needs, and it reaches both the lab networks and the outer ESXi host or vCenter, so the tool can run there without a jump host. On the holorouter the tool always leaves the router alone: it finds the router's address among the machine's own. As root on the holorouter:
+The holorouter runs Photon OS 5 and ships Python 3.11, OpenSSH 9.1 and git. The tool needs nothing else. It uses the Python standard library only, so there is no package to install and no `pip`. The holorouter also reaches both the lab networks and the outer ESXi host or vCenter, so the tool can run there without a jump host. The setup, the password retrieval, a shutdown, a start and the repairs all work from it. On the holorouter the tool always leaves the router alone: it finds the router's address among the machine's own. As root on the holorouter:
 
 ```sh
 git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
@@ -264,24 +284,26 @@ The web page listens on 127.0.0.1, so from another machine it is reached through
 
 ### Repairs from the holorouter
 
-`supervisor-fix` diagnoses a Supervisor and the vCenter around it (read-only), then applies the fixes it suggests with `--execute`. Restarts need `--allow-repairs`. Two cases on this lab, both handled from the holorouter while a start was in progress on another machine:
+`supervisor-fix` runs on the holorouter like the other commands. Given a domain, it checks the Supervisor and the vCenter around it and changes nothing. The checks cover the vCenter API, NSX Manager and the edges, the wcp service, hanging host tasks, the HA agents, the NSX ports and adapters, the control plane VMs and their key, the Supervisor status and the VKS clusters. Each check prints as ok, WARN, FAIL or BLOCK with the fix id that addresses it, and the output ends with the list of suggested fixes.
 
-**Host maintenance-mode tasks on a workload domain.** Hosts powered off in maintenance mode start a `HostPowerMode::maintenance` task at boot that can hang. vCenter then counts the host as not active, and the HA agents do not install. The tasks cannot be cancelled; a vpxd restart clears them:
+With `--execute` the command applies the suggested fixes in a fixed order. `--fix ID[,ID]` applies only the fixes named and `--list-fixes` prints the ids. A fix that restarts vpxd, spherelet or the control plane VM also needs `--allow-repairs`, and `--yes` skips the confirmation. The command refuses while a shutdown or start job is running, and it does not repair while a check is blocking. After the fixes it runs the diagnosis again and reports either that every check passes or which checks still fail.
+
+**Host maintenance-mode tasks.** Hosts powered off in maintenance mode start a `HostPowerMode::maintenance` task at boot that can hang. vCenter then counts the host as not active, and the HA agents do not install. The check fails when such a task has been running for more than five minutes. The `tasks` fix cancels the tasks that can be cancelled. If any remain, it runs `vmon-cli -r vpxd` in the vCenter shell and waits for the vCenter API:
 
 ```sh
 export HSS_OUTER_PASSWORD='...'
 python3 -I ./holodeck-startup-shutdown supervisor-fix wld01-a --execute --fix tasks --allow-repairs --yes
 ```
 
-The tool tries to cancel each task, then runs `vmon-cli -r vpxd` in the vCenter shell and waits for the vCenter API. On this lab it took under two minutes.
+Without `--allow-repairs` the tool leaves vpxd alone and reports that a vpxd restart would clear the tasks. On this lab the fix took under two minutes.
 
-**A Supervisor control plane waiting for its key.** After a vCenter upgrade, the Supervisor has to be upgraded too, before the next cold shutdown. On this lab the management vCenter ran 9.1.2 while its Supervisor was still on `vsc9.1.1.0`, a version missing from the vCenter's catalog. At the next start, wcp on the vCenter aborted every sync on that Supervisor before it uploaded the control plane's key. Inside the control plane VM, `hypercrypt` logs `Keys not present in /dev/shm/secret, will wait indefinitely`, kubelet and etcd never start, the Supervisor stays CONFIGURING and its address does not answer. The vCenter's `wcpsvc.log` repeats `supervisor version ... not found in catalog`. Restarting wcp, EAM or vpxd, or the control plane VM, does not change it. `supervisor-fix` reports the case as a blocking `control plane key` check, and the start reports it without waiting for a Supervisor that cannot come up:
+**A Supervisor control plane waiting for its key.** After a vCenter upgrade that leaves the Supervisor on a version missing from the vCenter's catalog, wcp aborts every sync on that Supervisor before it uploads the control plane's key. At the next cold start the control plane VM boots and waits for the key: kubelet and etcd never start, the Supervisor stays CONFIGURING, and no restart of wcp, EAM, vpxd or the VM changes that. The `control plane key` check logs in to each running control plane VM and looks for a kubelet that is not active together with `Keys not present` in the `hypercrypt` journal. When it finds one, it searches the vCenter's `wcpsvc.log` for `supervisor version ... not found in catalog`. With that line the check is blocking and names the missing version. Without it the check fails and points to `wcpsvc.log`. The check has no fix id.
 
 ```sh
 python3 -I ./holodeck-startup-shutdown supervisor-fix mgmt-a      # read-only diagnosis
 ```
 
-The way out is a Supervisor upgrade right after every vCenter upgrade, while the Supervisor still runs. Once it is stuck, the Supervisor has to be rebuilt.
+A start runs the same check once the control plane VMs are powered on. When the key is missing, the start records an error for that Supervisor, skips the wait for RUNNING and READY, and goes on with the remaining steps.
 
 ## What the run shows
 

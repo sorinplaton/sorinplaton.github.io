@@ -71,7 +71,7 @@ L'instance occupe son propre namespace et son propre VPC. VCF Automation décide
 
 ## L'installation, étape par étape
 
-Six étapes ont mené le labo de l'ancien Supervisor Service à une instance fonctionnelle avec SSO. Les étapes 1 et 2 sont des clics dans VCF Automation ; les étapes 3 à 5 sont du YAML dans Git, appliqué avec `platform/argocd-vcfa/apply.sh`.
+Six étapes ont mené le labo de l'ancien Supervisor Service à une instance fonctionnelle avec SSO. Les étapes 1 et 2 sont des clics dans VCF Automation ; les étapes 3 à 5 sont du YAML dans Git, appliqué avec `platform/argocd-vcfa/apply.sh`. Le script est lancé sur le jumphost, depuis le dossier `platform/argocd-vcfa/` du clone du repo : il se connecte à VCF Automation en tant qu'admin de l'org (mot de passe lu dans la variable d'environnement `VCFA_PASSWORD`) et pilote `kubectl` avec le token de session.
 
 1. **Retirer l'ancien service.** Sauvegarder les anciennes Applications, les secrets de cluster et les ManagedEntities (`kubectl get -o yaml`), supprimer l'ancienne instance `ArgoCD`, puis désinstaller l'Argo CD Supervisor Service installé depuis vCenter.
 2. **Faire entrer le package dans VCF Automation et l'installer.** Faire le download de `VCF_SERVICE_ARGOCD` avec VCF Download Tool 9.1.1 (`vcf-download-tool artifacts download … --component=VCF_SERVICE_ARGOCD` ; l'outil 9.1.0 n'a pas de commande `artifacts`). Faire l'upload du `.tar` du dossier `-images/` sous **Service Management → Partner Services → Upload**, puis cliquer sur **Install**. Il apparaît sous **VCF Services** et est poussé vers chaque Supervisor.
@@ -80,6 +80,8 @@ Six étapes ont mené le labo de l'ancien Supervisor Service à une instance fon
 
 3. **Réseau et namespace** (`./apply.sh network`, par l'API CCI de VCF Automation) : un VPC `vpc-argocd-gitops`, son attachement au transit gateway et son load balancer, puis un namespace de Supervisor de classe `medium`. Le namespace est créé à partir de `generateName: argocd-gitops-` ; il a été créé sous le nom `argocd-gitops-9xsrd`.
 4. **L'instance** (`./apply.sh instance`, par l'endpoint de namespace que renvoie VCF Automation) :
+
+   **Fichier `platform/argocd-vcfa/04-argocd-instance.yaml` dans le repo Git :**
 
    ```yaml
    apiVersion: argocd-service.vsphere.vmware.com/v1alpha1
@@ -96,9 +98,11 @@ Six étapes ont mené le labo de l'ancien Supervisor Service à une instance fon
          g, <VCF Automation user id>, role:admin
    ```
 
+   Chaque ligne `g` donne le rôle Argo CD `role:admin` à un utilisateur VCF Automation, désigné par son identifiant (le claim OIDC `sub`) ; `defaultPolicy: role:readonly` s'applique à tous les autres utilisateurs connectés.
+
    Environ deux minutes plus tard, elle était `Ready` à `https://10.200.200.5`, avec un client OIDC et un compte de service VCF Automation dans son statut.
 5. **Donner son rôle au compte de service.** Dans l'org holo-east, attribuer à `status.serviceAccounts.platform` le rôle **ArgoCD Instance** (un rôle global que VCF Automation publie dans l'org).
-6. **Se connecter.** Ouvrir l'interface et cliquer sur *Log in via VCF Automation*, ou lancer `vcf argocd login 10.200.200.5 --sso`.
+6. **Se connecter.** Ouvrir l'interface et cliquer sur *Log in via VCF Automation*, ou lancer `vcf argocd login 10.200.200.5 --sso` sur le jumphost.
 
 ![La page de connexion d'Argo CD propose Log in via VCF Automation](/images/argocd-tp/login-page.webp)
 
@@ -114,6 +118,8 @@ Trois objets `ManagedEntity` ont enregistré les deux clusters VKS et un namespa
 
 Sur le même Supervisor, un cluster se résume à un court objet (appliqué au Supervisor dans `argocd-gitops-9xsrd`) :
 
+**Fichier `platform/argocd-vcfa/05-managed-entities.yaml` dans le repo Git (le premier de ses trois objets) :**
+
 ```yaml
 apiVersion: argocd-service.vsphere.vmware.com/v1alpha1
 kind: ManagedEntity
@@ -124,13 +130,54 @@ spec:
   targetRef: {apiGroup: cluster.x-k8s.io, kind: Cluster, name: demo-vks-cluster, namespace: podinfo-demo-dx643}
 ```
 
-Le compte de service Supervisor de l'instance (`argocd-k8s-sa`) a d'abord besoin du rôle `edit` dans le namespace qui contient les clusters, par un RoleBinding. Une fois ce dernier en place, le service écrit un secret de cluster Argo CD par entité :
+`targetRef` pointe vers l'objet Cluster API `Cluster` du cluster VKS et vers le namespace de Supervisor qui le contient ; `clusterName` est le nom que la cible reçoit dans Argo CD.
+
+Le compte de service Supervisor de l'instance (`argocd-k8s-sa`) a d'abord besoin du rôle `edit` dans le namespace qui contient les clusters, par un RoleBinding.
+
+**Fichier `platform/argocd-vcfa/05-rbac-podinfo-demo.yaml` dans le repo Git, appliqué au Supervisor :**
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: argocd-gitops-k8s-sa-edit
+  namespace: podinfo-demo-dx643
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects:
+- {kind: ServiceAccount, name: argocd-k8s-sa, namespace: argocd-gitops-9xsrd}
+```
+
+Une fois ce dernier en place, le service écrit un secret de cluster Argo CD par entité :
 
 ![Settings → Clusters : demo-vks-cluster, overlay-public et le namespace podinfo-demo](/images/argocd-tp/settings-clusters.webp)
 
 *Settings → Clusters : `demo-vks-cluster`, `overlay-public` et le namespace `podinfo-demo`.*
 
-La première Application pointe vers `apps/podinfo` dans le repo, avec `demo-vks-cluster` comme destination, et la synchronisation automatique, le prune et le self-heal activés. Le workload tournait déjà depuis l'ancien Argo CD, donc la nouvelle instance l'a trouvé identique à Git et en a simplement pris possession : dans l'arbre, les pods ont 6 jours et 20 heures.
+La première Application pointe vers `apps/podinfo` dans le repo, avec `demo-vks-cluster` comme destination, et la synchronisation automatique, le prune et le self-heal activés.
+
+**Fichier `argocd-apps-vcfa/podinfo-vks.yaml` dans le repo Git :**
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: podinfo-vks
+  namespace: argocd-gitops-9xsrd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/sorinplaton/vcf-gitops.git
+    path: apps/podinfo
+    targetRevision: HEAD
+  destination:
+    name: demo-vks-cluster
+    namespace: podinfo
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]
+```
+
+Le workload tournait déjà depuis l'ancien Argo CD, donc la nouvelle instance l'a trouvé identique à Git et en a simplement pris possession : dans l'arbre, les pods ont 6 jours et 20 heures.
 
 ![podinfo-vks : Synced to HEAD, Healthy, le Service, le Deployment, le ReplicaSet et trois pods](/images/argocd-tp/podinfo-synced.webp)
 

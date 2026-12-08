@@ -54,6 +54,15 @@ L'ingress placé devant VCF Automation route selon le header HTTP `Host` et ne s
 | `/tenant/` | 302 | 404 |
 | `/oidc/` | 302 | 404 |
 
+Chaque code du tableau vient d'un appel `curl` de cette forme. **Saisi sur le jumphost :**
+
+```text
+$ curl -sk -o /dev/null -w "%{http_code}" https://automation-cname.site-a.vcf.lab/automation
+404
+```
+
+`-s` masque la progression, `-k` ignore la vérification du certificat (l'alias n'est pas dans le certificat), `-o /dev/null` jette le corps de la page et `-w "%{http_code}"` n'affiche que le code HTTP.
+
 Ajouter l'alias au certificat supprimerait l'avertissement, mais la 404 resterait. La connexion est elle aussi liée à ce seul FQDN : la requête OAuth envoyée par le portail porte `redirect_uri=https://auto-a.site-a.vcf.lab/automation` et l'émetteur (issuer) `auto-a.site-a.vcf.lab`.
 
 ## Test 2 : une redirection sur sa propre VIP NSX
@@ -73,7 +82,7 @@ Cette approche ne touche pas à Automation. Le nom convivial reçoit sa propre p
 | Virtual server | `vs-automation-friendly-80` | L7 HTTP, 10.1.240.10:80, même règle |
 | DNS | `automation.site-a.vcf.lab` | Enregistrement A vers 10.1.240.10 |
 
-Aucun des deux virtual servers n'a besoin de server pool, puisqu'aucune requête n'est transmise. Tout le comportement tient dans une seule règle, dans la phase HTTP forwarding :
+Aucun des deux virtual servers n'a besoin de server pool, puisqu'aucune requête n'est transmise. Tout le comportement tient dans une seule règle, dans la phase HTTP forwarding. **Extrait de l'objet virtual server dans l'API Policy NSX du Local Manager (la même liste `rules` sur les deux virtual servers) :**
 
 ```json
 "rules": [
@@ -117,7 +126,7 @@ Le virtual server 443 porte le profil d'application, la configuration SSL et l'u
 
 ### Le résultat
 
-Les deux ports répondent par la redirection, et le certificat est validé par la CA du lab :
+Les deux ports répondent par la redirection, et le certificat est validé par la CA du lab. **Saisi sur le jumphost :**
 
 ```text
 $ curl -sI http://automation.site-a.vcf.lab/
@@ -128,6 +137,8 @@ $ curl -sI --cacert demo-ca.crt https://automation.site-a.vcf.lab/
 HTTP/1.1 302 Moved Temporarily
 Location: https://auto-a.site-a.vcf.lab/
 ```
+
+`-I` ne demande que les headers de la réponse, et `--cacert demo-ca.crt` vérifie le certificat avec le fichier de la CA du lab (`demo-ca.crt` dans le répertoire courant) au lieu du magasin de confiance du système.
 
 Dans le navigateur, `https://automation.site-a.vcf.lab/` mène à la page de connexion de VCF Automation, avec un certificat approuvé à chaque étape :
 

@@ -153,6 +153,7 @@ params:
     <div class="gui"><b>Broadcom support</b>My Downloads → <strong>vSphere Supervisor Services</strong> → SRE Supervisor Role → <code>sre-supervisor-role-v1.0.1.yaml</code>. The same file is in the <a href="https://github.com/vsphere-tmm/Supervisor-Services">vsphere-tmm/Supervisor-Services</a> repository.</div>
   </div></div>
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>jump host</span></div><pre><span class="p">$</span> curl -LO https://raw.githubusercontent.com/vsphere-tmm/Supervisor-Services/main/sre-supervisor-role/sre-supervisor-role-v1.0.1.yaml</pre></div>
+  <p><code>-L</code> follows HTTP redirects and <code>-O</code> saves the file under its remote name.</p>
 
   <div class="step"><div class="n">2</div><div>
     <h3 id="register-it-with-vcenter">Register it with vCenter</h3>
@@ -174,6 +175,7 @@ params:
 
   <h2 id="use-it">Use it</h2>
   <p>Log in as a member of the group, exactly as you would for any Supervisor work. The service namespace now shows up as a context too.</p>
+  <p><strong>Entered on the jump host. Every kubectl block in this section runs there, in the context of the Supervisor <code>sup-wld02-tepless</code> (<code>10.1.1.188</code>):</strong></p>
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · log in and check the binding</span></div><pre><span class="p">$</span> kubectl vsphere login --server 10.1.1.188 --vsphere-username administrator@vcf.lab
 Logged in successfully.
 You have access to the following contexts:
@@ -183,6 +185,7 @@ You have access to the following contexts:
 <span class="p">$</span> kubectl get clusterrolebinding supervisor:vmware-system-debug -o wide
 NAME                             ROLE                                         GROUPS
 supervisor:vmware-system-debug   ClusterRole/supervisor:vmware-system-debug   <span class="y">sso:Administrators@vcf.lab</span></pre></div>
+  <p><code>--server</code> is the address of the Supervisor control plane and <code>--vsphere-username</code> the SSO account that logs in. <code>-o wide</code> adds columns to the output, here the bound group.</p>
 
   <h3 id="where-to-look-first">Where to look first</h3>
   <figure>
@@ -254,6 +257,7 @@ kube-system     supervisor-authz-service-controller   9.1.1-25712839      <span 
 svc-tkg-gbmdf   tanzu-cluster-api                     1.13.2+vmware.1     <span class="y">Reconcile succeeded</span>
 svc-tkg-gbmdf   tkg-controller                        3.15.0              <span class="y">Reconcile succeeded</span>
 …</pre></div>
+  <p><code>-A</code> lists the objects of all namespaces. <code>grep -v -e Running -e Completed</code> hides every line that contains one of the two words, so only pods in another state remain.</p>
 
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · VKS clusters and their VMs</span></div><pre><span class="p">$</span> kubectl get machines -A
 NAMESPACE            NAME                              CLUSTER        PHASE     VERSION
@@ -271,6 +275,7 @@ I1023 16:15:26.213802  recorder.go:116] "Update success" logger="events" type="N
 <span class="p">$</span> kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp
 NAMESPACE           REASON                      OBJECT                                             MESSAGE
 vmware-system-ako   ConfigMapDataInsufficient   pod/vmware-system-ako-ako-controller-manager-…     ConfigMap data insufficient</pre></div>
+  <p><code>deploy/…</code> reads the logs of a pod of that Deployment, <code>-c manager</code> picks the container and <code>--tail=2</code> keeps the last two lines. <code>--field-selector type=Warning</code> keeps only Warning events and <code>--sort-by=.lastTimestamp</code> puts the most recent last.</p>
 
   <p>And the guardrails, tested on purpose (the delete was a server-side dry run):</p>
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · what it will not do</span></div><pre><span class="p">$</span> kubectl -n kube-system get secrets

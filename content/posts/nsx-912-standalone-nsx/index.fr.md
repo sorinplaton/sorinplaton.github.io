@@ -1,7 +1,7 @@
 ---
 title: "NSX dans VCF 9.1.2 : le NSX autonome est de retour, et quatre changements plus modestes"
 date: 2026-11-25
-description: "VCF 9.1.2 est une version de maintenance, mais NSX 9.1.2 contient un changement qui compte pour le design : on peut de nouveau installer, mettre à niveau et exploiter NSX seul, sans SDDC Manager ni domaine VCF. Je commence par le NSX autonome, puis je passe aux quatre changements plus modestes : vDefend dans vSphere Foundation, des adresses TEP statiques dans un transport node profile, un sous-réseau plus grand pour les Service Engines d'Avi, et des runbooks ODS qu'on lance depuis l'interface. La fin du billet couvre ce qui a bougé autour de NSX dans VCF et l'ordre de mise à niveau."
+description: "VCF 9.1.2 est une version de maintenance, mais NSX 9.1.2 contient un changement qui compte pour le design : on peut de nouveau installer, mettre à niveau et exploiter NSX seul, sans SDDC Manager ni domaine VCF. Le billet commence par le NSX autonome, puis passe aux quatre changements plus modestes : vDefend dans vSphere Foundation, des adresses TEP statiques dans un transport node profile, un sous-réseau plus grand pour les Service Engines d'Avi, et des runbooks ODS qu'on lance depuis l'interface. La fin du billet couvre ce qui a bougé autour de NSX dans VCF et l'ordre de mise à niveau."
 summary: "NSX 9.1.2 ramène le cycle de vie autonome que NSX 9.0 avait retiré : installation ou mise à niveau depuis NSX 4.2.x sans SDDC Manager, avec VCF Operations gardé seulement pour les licences. Il donne aussi à vSphere Foundation un NSX Manager limité à la sécurité pour vDefend, l'adressage statique des TEP dans les transport node profiles, un sous-réseau plus grand pour les Service Engines d'Avi sur les Supervisors en tier-1, et des runbooks ODS qu'on lance depuis l'interface de NSX Manager. Sept schémas, les changements d'intégration dans SDDC Manager, HCX et VCF Operations, et l'ordre de mise à niveau et de correctif."
 tags: ["VCF 9.1", "NSX", "NSX autonome", "vDefend", "vSphere Foundation", "Mise à niveau", "Avi", "Notes de terrain"]
 categories: ["Notes"]
@@ -14,7 +14,7 @@ params:
 
 VCF 9.1.2 est sorti le 24 novembre 2026. C'est une version de maintenance, surtout du travail de supportabilité, mais il y a un changement NSX à connaître avant votre prochain design. Depuis NSX 9.0, [l'installation ou la mise à niveau autonome de NSX n'était plus prise en charge](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/release-notes/vmware-cloud-foundation-90-release-notes/platform-product-support-notes/product-support-notes-nsx.html) : NSX venait avec VCF, ou pas du tout. Avec NSX 9.1.2, le cycle de vie autonome revient, et on peut de nouveau installer, mettre à niveau et exploiter NSX tout seul.
 
-J'ai lu les notes de version 9.1.2 et le guide NSX de la documentation VCF 9.1.x avec trois questions en tête : qu'est-ce qui est nouveau dans NSX, qu'est-ce qui a changé dans la façon dont NSX s'intègre à VCF, et dans quel ordre faire la mise à niveau. Là où la documentation est mince, je le dis.
+Ce billet lit les notes de version 9.1.2 et le guide NSX de la documentation VCF 9.1.x avec trois questions en tête : qu'est-ce qui est nouveau dans NSX, qu'est-ce qui a changé dans la façon dont NSX s'intègre à VCF, et dans quel ordre faire la mise à niveau. Là où la documentation est mince, le billet le dit.
 
 ## Ce que livre NSX 9.1.2
 
@@ -28,11 +28,11 @@ NSX 9.1.2.0, c'est le build 25929667 dans la BOM de VCF 9.1.2, avec cinq nouveau
 | CIDR du réseau de données des SE Avi | Sur un Supervisor en NSX tier-1, les Service Engines d'Avi ont leur propre sous-réseau et peuvent dépasser l'ancien /28 | Les Supervisors en tier-1 qui ont besoin de plus de Service Engines |
 | Runbooks ODS dans l'interface | Lancer des runbooks de diagnostic depuis NSX Manager, les suivre, télécharger ce qu'ils collectent | Quiconque dépanne NSX sans outillage API |
 
-Les deux premières changent l'endroit où NSX peut tourner. Les trois autres sont plus modestes et simplifient le quotidien ; je les prends dans cet ordre.
+Les deux premières changent l'endroit où NSX peut tourner. Les trois autres sont plus modestes et simplifient le quotidien ; elles sont traitées dans cet ordre.
 
 ## 1. Le NSX autonome
 
-Dans un VCF complet, NSX n'est qu'un composant du fleet : VCF Operations pilote son cycle de vie, SDDC Manager gère les domaines, et NSX arrive par la BOM de VCF. En autonome, SDDC Manager et les domaines disparaissent. Il vous faut toujours vCenter et des hôtes ESX, et aussi VCF Operations et un serveur de licences, mais seulement pour le droit d'usage (j'y reviens plus bas, dans la partie sur les licences).
+Dans un VCF complet, NSX n'est qu'un composant du fleet : VCF Operations pilote son cycle de vie, SDDC Manager gère les domaines, et NSX arrive par la BOM de VCF. En autonome, SDDC Manager et les domaines disparaissent. Il vous faut toujours vCenter et des hôtes ESX, et aussi VCF Operations et un serveur de licences, mais seulement pour le droit d'usage (voir plus bas, dans la partie sur les licences).
 
 ![Deux zones en pointillé côte à côte. À gauche, VCF 9.1.2 complet : VCF Operations, SDDC Manager, vCenter, le cluster NSX Manager et les nœuds de transport ESX empilés de haut en bas, NSX étant livré par la BOM de VCF. À droite, NSX 9.1.2 autonome : un serveur de licences et VCF Operations reliés à vCenter par une ligne pointillée de droit d'usage, puis vCenter enregistré comme compute manager, NSX Manager qui gère les mises à niveau, la sauvegarde, les certificats, les mots de passe et l'authentification, et des nœuds de transport ESX en 9.1.2 pour une nouvelle installation ou en 8.0 U3 ou plus récent pour une mise à niveau. Un pied de schéma liste les limites.](/images/nsx-912/fig-01-standalone-vs-full-stack.fr.svg)
 
@@ -85,13 +85,13 @@ Connaissez les limites avant de promettre quoi que ce soit. À partir de 9.1.2, 
 
 ![Une zone en pointillé intitulée vSphere Foundation. À l'intérieur, vCenter comme compute manager et un NSX Manager allégé, limité à la sécurité, au-dessus d'une barre épaisse intitulée réseaux de charges de travail adossés à des VLAN, d'où pendent cinq VM protégées par vDefend. Une ligne pointillée de NSX Manager vers la barre porte la mention politique vDefend. À droite, un encadré grisé indique que le réseau overlay ne fait pas partie de ce modèle, et un second indique que le VCF Installer n'installe pas NSX pour un déploiement VVF et que le NSX autonome prend en charge la plateforme NSX pour le virtual patching de vDefend.](/images/nsx-912/fig-02-vvf-security-only.fr.svg)
 
-Ce qu'on ne trouve nulle part, c'est un endroit qui explique comment NSX arrive dans un environnement VVF. D'un côté, le guide de déploiement précise que le VCF Installer n'exige pas et n'installe pas NSX pour un déploiement de type VVF ; de l'autre, les notes de version indiquent que le NSX autonome prend en charge la plateforme NSX pour le virtual patching de vDefend, une fonction pour les clients qui achètent VVF et vDefend. En mettant les deux ensemble, ma lecture est que NSX pour VVF passe par l'installation autonome décrite plus haut.
+Ce qu'on ne trouve nulle part, c'est un endroit qui explique comment NSX arrive dans un environnement VVF. D'un côté, le guide de déploiement précise que le VCF Installer n'exige pas et n'installe pas NSX pour un déploiement de type VVF ; de l'autre, les notes de version indiquent que le NSX autonome prend en charge la plateforme NSX pour le virtual patching de vDefend, une fonction pour les clients qui achètent VVF et vDefend. En mettant les deux ensemble, la lecture la plus probable est que NSX pour VVF passe par l'installation autonome décrite plus haut.
 
 Ne cherchez pas non plus la procédure d'activation pas à pas dans la documentation 9.1.x : le guide NSX se contente de renvoyer à une rubrique intitulée *Activating VMware vDefend with VMware vSphere Foundation (VVF) Deployment*. Et un dernier point avant de dimensionner quoi que ce soit : selon le guide de design VCF, License Hub est un composant obligatoire dès qu'on utilise le module vDefend.
 
 ## 3. IP et MAC statiques des TEP dans un transport node profile
 
-D'abord deux définitions. Un TEP (tunnel endpoint), c'est l'adaptateur VMkernel qui transporte le trafic overlay Geneve sur chaque hôte, et un transport node profile (TNP), c'est le gabarit que NSX applique à tous les hôtes d'un cluster, adressage des TEP compris. Si vous voulez la carte complète des pools de TEP et des autres pools d'adresses de VCF 9.1, je l'ai dessinée dans [un billet précédent](/fr/posts/vcf9-ip-pools-explained/).
+D'abord deux définitions. Un TEP (tunnel endpoint), c'est l'adaptateur VMkernel qui transporte le trafic overlay Geneve sur chaque hôte, et un transport node profile (TNP), c'est le gabarit que NSX applique à tous les hôtes d'un cluster, adressage des TEP compris. Si vous voulez la carte complète des pools de TEP et des autres pools d'adresses de VCF 9.1, elle est dessinée dans [un billet précédent](/fr/posts/vcf9-ip-pools-explained/).
 
 ![À gauche, un symbole de profil de nœud de transport relié à une barre épaisse intitulée VLAN des TEP d'hôte, avec trois hôtes ESX en dessous, chacun avec un vmk TEP à IP et MAC fixes. À droite, quatre lignes montrent comment un TEP d'hôte obtient son adresse : DHCP et pool d'IP, utilisables dans un TNP ou sur un hôte seul ; liste d'IP statiques, hôte seul uniquement selon la KB 431877 ; et, surligné en vert, IP et MAC statiques dans le TNP, nouveau en 9.1.2, sans conflit ARP ni fausse détection de dérogation dans vSphere Configuration Profiles.](/images/nsx-912/fig-03-static-tep.fr.svg)
 
@@ -110,6 +110,8 @@ esxcli network firewall ruleset set -e true -r DVFilter
 esxcli system syslog config set --remote-host-max-msg-len 4096
 ```
 
+La première commande active (`-e true`) le ruleset `DVFilter` (`-r`) du firewall ESXi. La seconde fixe à 4096 octets la longueur maximale d'un message syslog envoyé à un hôte distant.
+
 Ensuite, la démarche est la suivante :
 
 1. Créez un commutateur d'hôte VDS.
@@ -120,7 +122,7 @@ Ensuite, la démarche est la suivante :
 
 À partir de là, NSX Manager affiche une capsule VCP sur le cluster sous *System › Fabric › Hosts › Clusters* et y bloque la création, la modification et la désinstallation. Pour attacher un nouveau TNP, on le crée dans NSX, puis on met à jour le brouillon du cluster dans vCenter.
 
-VCP compare chaque hôte au document du cluster, donc une adresse TEP statique qui change d'un hôte à l'autre pouvait passer pour une dérive. Je pense que c'est cette fausse détection d'override que 9.1.2 supprime, mais le mécanisme n'est expliqué nulle part : prenez ça comme ma lecture.
+VCP compare chaque hôte au document du cluster, donc une adresse TEP statique qui change d'un hôte à l'autre pouvait passer pour une dérive. C'est probablement cette fausse détection d'override que 9.1.2 supprime, mais le mécanisme n'est expliqué nulle part : prenez ça comme une interprétation.
 
 ## 4. Un sous-réseau dédié aux Service Engines d'Avi
 
@@ -231,7 +233,7 @@ Si vous êtes déjà en 9.1.0.x ou 9.1.1.x, ne touchez pas à *Upgrade All* dans
 
 Pendant le correctif d'un software depot, les autres correctifs attendent qu'il soit fini ; prévoyez le coup.
 
-Parmi les problèmes NSX résolus, voici ceux que je lirais en premier : la création de VPC sur la transit gateway par défaut qui échouait sur une incohérence de transport zone, une transit gateway centralisée qui perdait son sous-réseau de transit après une mise à niveau, la mise à niveau du Manager bloquée tôt sur le mode maintenance des contrôleurs, et un blocage du routage des edges avec des voisins BGP dynamiques.
+Parmi les problèmes NSX résolus, voici ceux à lire en premier : la création de VPC sur la transit gateway par défaut qui échouait sur une incohérence de transport zone, une transit gateway centralisée qui perdait son sous-réseau de transit après une mise à niveau, la mise à niveau du Manager bloquée tôt sur le mode maintenance des contrôleurs, et un blocage du routage des edges avec des voisins BGP dynamiques.
 
 Et les problèmes connus à prévoir :
 
@@ -239,7 +241,7 @@ Et les problèmes connus à prévoir :
 - Très grands ensembles d'IP DFW : restez à 1,5 million d'IP réalisées ou moins par hôte et à 800 000 par filtre de VM (KB 441679).
 - Une condition de course sur la sauvegarde locale peut mettre en pause la mise à niveau du Manager avec « Failed to create Local backup ». Relancez, tout simplement.
 
-## Ce que j'en ferais
+## Qu'en faire
 
 - **Vous exploitez NSX 4.2.x hors VCF ?** Vous avez maintenant un chemin vers 9.1.2 qui ne commence pas par SDDC Manager. Prévoyez quand même VCF Operations et un serveur de licences, et gardez un œil sur les 90 jours d'évaluation.
 - **Vous exploitez vSphere Foundation et vous voulez vDefend ?** C'est possible maintenant, avec un NSX Manager limité à la sécurité. N'en attendez simplement pas de réseau overlay.

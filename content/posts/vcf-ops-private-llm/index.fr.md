@@ -55,6 +55,10 @@ FROM qwen3:8b
 PARAMETER num_ctx 16384
 ```
 
+- `launchctl setenv` définit la variable dans le domaine launchd de la session graphique, là où Ollama.app prend son environnement.
+- `pgrep -n -f` renvoie le processus le plus récent dont la ligne de commande complète correspond ; `ps eww -p` affiche ce processus avec son environnement, ce qui permet au script de voir si la variable est déjà définie.
+- Dans le Modelfile, `FROM` nomme le modèle de base et `PARAMETER num_ctx` fixe la taille du contexte en tokens. La commande `ollama create` de sa première ligne se saisit dans un terminal sur le Mac mini ; `-f` désigne le Modelfile.
+
 ## Étape 2 · Caddy : le TLS et le bearer token
 
 Ollama n'a aucune authentification, donc Caddy sert de portier. Un header matcher qui répond **401** à moins que le bearer token ne corresponde exactement, et de longs délais d'expiration, parce qu'un petit modèle peut prendre un moment avant le premier token. Le token est une chaîne aléatoire de 32 caractères ; Caddy le retire aussi avant de transmettre la requête.
@@ -74,6 +78,8 @@ Ollama n'a aucune authentification, donc Caddy sert de portier. Un header matche
 
 Caddy est un seul binaire, installé avec Homebrew. Il tourne comme **LaunchDaemon** plutôt que par `brew services` : un LaunchDaemon démarre au boot, avant que quiconque se connecte, alors que `brew services` lancé par un utilisateur normal crée un LaunchAgent qui ne tourne que pendant votre session. Le daemon tourne quand même sous l'utilisateur normal (`UserName` dans le plist), parce que macOS permet à n'importe quel utilisateur d'écouter sur les ports inférieurs à 1024 sur toutes les interfaces ; Caddy n'a donc jamais besoin de root.
 
+**Saisi dans un terminal sur le Mac mini :**
+
 ```bash
 brew install caddy jq
 mkdir -p /opt/homebrew/etc/caddy /opt/homebrew/var/log/caddy
@@ -81,6 +87,8 @@ mkdir -p /opt/homebrew/etc/caddy /opt/homebrew/var/log/caddy
 # put the Caddyfile (below) at /opt/homebrew/etc/Caddyfile
 caddy validate --config /opt/homebrew/etc/Caddyfile
 ```
+
+`caddy validate --config` vérifie le Caddyfile sans démarrer Caddy. `jq` est installé pour lire l'access log (dernière section de cet article).
 
 ```xml
 <!-- /Library/LaunchDaemons/com.sorin.caddy.plist -->
@@ -100,6 +108,8 @@ caddy validate --config /opt/homebrew/etc/Caddyfile
 </dict></plist>
 ```
 
+**Saisi dans un terminal sur le Mac mini :**
+
 ```bash
 sudo chown root:wheel /Library/LaunchDaemons/com.sorin.caddy.plist
 sudo launchctl bootstrap system /Library/LaunchDaemons/com.sorin.caddy.plist
@@ -110,6 +120,10 @@ curl -s -o /dev/null -w '%{http_code}\n' --resolve llm-mac.site-a.vcf.lab:443:12
 # after a Caddyfile change
 caddy validate --config /opt/homebrew/etc/Caddyfile && sudo launchctl kickstart -k system/com.sorin.caddy
 ```
+
+- `chown root:wheel` : launchd ne charge un plist de LaunchDaemon que s'il appartient à root.
+- `launchctl bootstrap system <plist>` charge le daemon dans le domaine système, `launchctl print` affiche son état, et `launchctl kickstart -k` arrête le service en cours puis le redémarre.
+- `curl --resolve llm-mac.site-a.vcf.lab:443:127.0.0.1` envoie la requête pour ce nom au Mac lui-même, sans DNS ; `--cacert` fait confiance au certificat autosigné ; `-o /dev/null -w '%{http_code}\n'` n'affiche que le statut HTTP.
 
 ### Le Caddyfile
 
@@ -174,6 +188,8 @@ Le bloc global relève de l'intendance : `admin off` ferme l'API de gestion de C
 
 Deux fichiers, appartenant tous deux à votre utilisateur, donc pas de `sudo`. L'access log est celui que nomme le bloc `log` du Caddyfile : une ligne JSON par requête. Les messages propres à Caddy (démarrage, certificat chargé, erreurs de configuration) vont dans `caddy.log`, le `StandardOutPath` du plist du LaunchDaemon.
 
+**Saisi dans un terminal sur le Mac mini, sauf la dernière ligne : le `scp` se saisit sur une autre machine, où `mac` désigne le nom SSH du Mac mini :**
+
 ```bash
 tail -n 20 /opt/homebrew/var/log/caddy/access.log     # last 20 requests, raw JSON
 tail -f    /opt/homebrew/var/log/caddy/access.log     # follow while you ask the assistant a question
@@ -200,6 +216,11 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
   -keyout llm-mac.key -out llm-mac.crt
 ```
 
+- `-x509` produit un certificat autosigné au lieu d'une demande de signature, et `-newkey rsa:2048` crée en même temps la clé RSA de 2048 bits.
+- `-nodes` laisse la clé sans phrase de passe, pour que Caddy puisse la lire au démarrage.
+- `-days 3650` correspond aux dix ans ; `-subj` fixe le sujet sans les questions interactives.
+- Les deux lignes `-addext` ajoutent les subject alternative names (le FQDN et l'IP) et limitent le certificat à l'authentification serveur.
+
 ## Étape 3 · Des noms, pas des IP
 
 VCF Operations refuse les URL basées sur une IP, donc le Mac a besoin d'un enregistrement A dans le DNS qu'utilise VCF Operations, ici le DNS du labo sur le holorouter :
@@ -213,6 +234,48 @@ Aucune route n'a été nécessaire : le holorouter masquerade le trafic du labo 
 ## Étape 4 · Tester comme VCF Operations le fera
 
 Un court script fait ce que fait VCF Operations : lister les modèles avec et sans le token, puis envoyer une requête de chat avec un outil et vérifier qu'un `tool_call` revient. La machine de test était sur le même subnet et la même gateway que VCF Operations.
+
+**Fichier `test-provider.sh`, avec le bearer token dans un fichier `.token` placé à côté :**
+
+```bash
+#!/bin/bash
+# Simulate VCF Operations against an OpenAI-compatible provider: list models, check auth, force a tool call.
+# usage: test-provider.sh <fqdn> <ip> <model> [curl-extra...]   (token read from ./.token)
+F=$1; IP=$2; M=$3; shift 3
+T=$(cat "$(dirname "$0")/.token"); B="https://$F/v1"; R=(--resolve "$F:443:$IP")
+echo "### $B   model $M"
+printf 'GET /v1/models with token    -> '; curl -sk "${R[@]}" "$@" -o /tmp/m.json -w '%{http_code}' -H "Authorization: Bearer $T" $B/models
+python3 -c "import json;print('  models:',', '.join(m['id'] for m in json.load(open('/tmp/m.json'))['data']))"
+printf 'GET /v1/models without token -> '; curl -sk "${R[@]}" "$@" -o /dev/null -w '%{http_code}\n' $B/models
+printf 'GET /v1/models wrong token   -> '; curl -sk "${R[@]}" "$@" -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer wrong" $B/models
+cat > /tmp/req.json <<J
+{"model":"$M","messages":[
+ {"role":"system","content":"You are the VCF Operations assistant. Use the tools to answer."},
+ {"role":"user","content":"What is the current CPU usage of the ESXi host esx-01a.site-a.vcf.lab?"}],
+ "tools":[{"type":"function","function":{"name":"get_host_metrics","description":"Return current CPU, memory and storage metrics for one ESXi host","parameters":{"type":"object","properties":{"host":{"type":"string","description":"ESXi host FQDN"},"metric":{"type":"string","enum":["cpu","memory","storage"]}},"required":["host","metric"]}}}],
+ "tool_choice":"auto","stream":false}
+J
+printf 'POST /v1/chat/completions    -> '
+curl -sk "${R[@]}" "$@" -o /tmp/c.json -w '%{http_code}  %{time_total}s\n' -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -d @/tmp/req.json $B/chat/completions
+python3 - <<'P'
+import json
+c=json.load(open('/tmp/c.json')); m=c['choices'][0]['message']
+print('  finish_reason:', c['choices'][0]['finish_reason'])
+for t in m.get('tool_calls') or []: print('  tool_call:', t['function']['name'], t['function']['arguments'])
+if not m.get('tool_calls'): print('  NO tool_call, content:', (m.get('content') or '')[:200])
+u=c.get('usage',{}); print('  tokens: prompt', u.get('prompt_tokens'), 'completion', u.get('completion_tokens'))
+P
+```
+
+**Saisi sur le jumphost, puis dans le shell de l'appliance vCenter (la machine sur le subnet de VCF Operations), là avec `--noproxy '*'` ajouté à la fin :**
+
+```bash
+./test-provider.sh llm-mac.site-a.vcf.lab 10.0.4.45 qwen3:8b-16k
+```
+
+- Les trois arguments sont le FQDN, l'adresse IP et le modèle ; tout ce qui suit est passé tel quel à `curl`.
+- `--resolve "$F:443:$IP"` lie le nom à l'IP, donc le test ne dépend pas de l'enregistrement DNS ; `-k` saute la vérification du certificat ; `-w '%{http_code}'` affiche le statut HTTP et `%{time_total}` la durée.
+- Dans la requête, `"tool_choice":"auto"` laisse au modèle le choix d'appeler l'outil, et `"stream":false` demande la réponse en un seul bloc.
 
 **Test du fournisseur · Mac mini**
 
@@ -296,10 +359,14 @@ POST /v1/chat/completions  499  dur=60.0s  in=16484   python-httpx
 
 qwen3:8b sur un Mac de 16 Go avait besoin de 37 à 55 s par appel, surtout pour traiter le prompt et pour sa réflexion, et les derniers appels d'une chaîne dépassaient la limite. La solution a été un modèle plus petit qui ne réfléchit pas : `qwen3:4b-instruct` avec le même contexte de 16k.
 
+**Saisi dans un terminal sur le Mac mini :**
+
 ```bash
 curl http://localhost:11434/api/pull   -d '{"model":"qwen3:4b-instruct"}'
 curl http://localhost:11434/api/create -d '{"model":"qwen3:4b-instruct-16k","from":"qwen3:4b-instruct","parameters":{"num_ctx":16384}}'
 ```
+
+`/api/pull` télécharge le modèle. `/api/create` en tire la variante `qwen3:4b-instruct-16k` avec `num_ctx` à 16384, ce que fait le Modelfile à l'étape 1.
 
 | Modèle sur le Mac | Par appel dans l'assistant | Résultat |
 |---|---|---|
@@ -337,6 +404,8 @@ Une autre limite est apparue sur une question plus large (« Summarize VCF Manag
 
 Le log se trouve là où l'étape 2 l'a placé. Une seule ligne `jq` transforme le flux en une vue d'une ligne par appel, celle utilisée à l'étape 6 :
 
+**Saisi dans un terminal sur le Mac mini :**
+
 ```bash
 tail -f /opt/homebrew/var/log/caddy/access.log | jq -r '[
   (.ts|floor|todate), .request.method, .request.uri, .status,
@@ -345,6 +414,8 @@ tail -f /opt/homebrew/var/log/caddy/access.log | jq -r '[
   (.request.headers["User-Agent"][0] // "-")
 ] | join("  ")'
 ```
+
+`jq -r` affiche du texte brut au lieu de chaînes JSON, et `// "-"` met un tiret quand une requête n'a pas de User-Agent.
 
 ```text
 # what each pattern means

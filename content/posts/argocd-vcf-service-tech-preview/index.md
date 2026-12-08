@@ -71,7 +71,7 @@ The instance sits in its own namespace and VPC. VCF Automation handles who may s
 
 ## Install, step by step
 
-Six steps took the lab from the old Supervisor Service to a running, SSO-enabled instance. Steps 1–2 are clicks in VCF Automation; steps 3–5 are YAML in Git, applied with `platform/argocd-vcfa/apply.sh`.
+Six steps took the lab from the old Supervisor Service to a running, SSO-enabled instance. Steps 1–2 are clicks in VCF Automation; steps 3–5 are YAML in Git, applied with `platform/argocd-vcfa/apply.sh`. The script is run on the jump host, from the `platform/argocd-vcfa/` folder of the repo clone: it logs in to VCF Automation as the org admin (password read from the `VCFA_PASSWORD` environment variable) and drives `kubectl` with the session token.
 
 1. **Remove the old service.** Back up the old Applications, cluster secrets and ManagedEntities (`kubectl get -o yaml`), delete the old `ArgoCD` instance, then uninstall the vCenter-installed Argo CD Supervisor Service.
 2. **Get the package into VCF Automation and install it.** Download `VCF_SERVICE_ARGOCD` with VCF Download Tool 9.1.1 (`vcf-download-tool artifacts download … --component=VCF_SERVICE_ARGOCD`; the 9.1.0 tool has no `artifacts` command). Upload the `.tar` from the `-images/` folder under **Service Management → Partner Services → Upload**, then **Install** it. It shows up under **VCF Services** and is pushed to every Supervisor.
@@ -80,6 +80,8 @@ Six steps took the lab from the old Supervisor Service to a running, SSO-enabled
 
 3. **Network and namespace** (`./apply.sh network`, through the VCF Automation CCI API): a VPC `vpc-argocd-gitops`, its transit-gateway attachment and load balancer, then a Supervisor namespace from the `medium` class. The namespace is created from `generateName: argocd-gitops-`; it came up as `argocd-gitops-9xsrd`.
 4. **The instance** (`./apply.sh instance`, through the namespace endpoint VCF Automation returns):
+
+   **File `platform/argocd-vcfa/04-argocd-instance.yaml` in the Git repo:**
 
    ```yaml
    apiVersion: argocd-service.vsphere.vmware.com/v1alpha1
@@ -96,9 +98,11 @@ Six steps took the lab from the old Supervisor Service to a running, SSO-enabled
          g, <VCF Automation user id>, role:admin
    ```
 
+   Each `g` line gives the Argo CD `role:admin` to one VCF Automation user, named by its user id (the OIDC `sub` claim); `defaultPolicy: role:readonly` applies to every other signed-in user.
+
    About two minutes later it was `Ready` at `https://10.200.200.5`, with an OIDC client and a VCF Automation service account in its status.
 5. **Give the service account its role.** In the holo-east org, give `status.serviceAccounts.platform` the **ArgoCD Instance** role (a global role VCF Automation publishes to the org).
-6. **Log in.** Open the UI and click *Log in via VCF Automation*, or run `vcf argocd login 10.200.200.5 --sso`.
+6. **Log in.** Open the UI and click *Log in via VCF Automation*, or run `vcf argocd login 10.200.200.5 --sso` on the jump host.
 
 ![The Argo CD login page offers Log in via VCF Automation](/images/argocd-tp/login-page.webp)
 
@@ -114,6 +118,8 @@ Three `ManagedEntity` objects registered both VKS clusters and one Supervisor na
 
 On the same Supervisor, a cluster is one short object (applied to the Supervisor in `argocd-gitops-9xsrd`):
 
+**File `platform/argocd-vcfa/05-managed-entities.yaml` in the Git repo (the first of its three objects):**
+
 ```yaml
 apiVersion: argocd-service.vsphere.vmware.com/v1alpha1
 kind: ManagedEntity
@@ -124,13 +130,54 @@ spec:
   targetRef: {apiGroup: cluster.x-k8s.io, kind: Cluster, name: demo-vks-cluster, namespace: podinfo-demo-dx643}
 ```
 
-The instance's Supervisor service account (`argocd-k8s-sa`) needs `edit` in the namespace that holds the clusters first, through a RoleBinding. With that in place, the service writes one Argo CD cluster secret per entity:
+`targetRef` points at the Cluster API `Cluster` object of the VKS cluster and the Supervisor namespace it lives in; `clusterName` is the name the target gets in Argo CD.
+
+The instance's Supervisor service account (`argocd-k8s-sa`) needs `edit` in the namespace that holds the clusters first, through a RoleBinding.
+
+**File `platform/argocd-vcfa/05-rbac-podinfo-demo.yaml` in the Git repo, applied to the Supervisor:**
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: argocd-gitops-k8s-sa-edit
+  namespace: podinfo-demo-dx643
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects:
+- {kind: ServiceAccount, name: argocd-k8s-sa, namespace: argocd-gitops-9xsrd}
+```
+
+With that in place, the service writes one Argo CD cluster secret per entity:
 
 ![Settings → Clusters: demo-vks-cluster, overlay-public and the podinfo-demo namespace](/images/argocd-tp/settings-clusters.webp)
 
 *Settings → Clusters: `demo-vks-cluster`, `overlay-public` and the `podinfo-demo` namespace.*
 
-The first Application points at `apps/podinfo` in the repo, destination `demo-vks-cluster`, with automated sync, prune and self-heal. The workload was already running from the old Argo CD, so the new instance found it identical to Git and just took ownership: the pods are 6 days and 20 hours old in the tree.
+The first Application points at `apps/podinfo` in the repo, destination `demo-vks-cluster`, with automated sync, prune and self-heal.
+
+**File `argocd-apps-vcfa/podinfo-vks.yaml` in the Git repo:**
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: podinfo-vks
+  namespace: argocd-gitops-9xsrd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/sorinplaton/vcf-gitops.git
+    path: apps/podinfo
+    targetRevision: HEAD
+  destination:
+    name: demo-vks-cluster
+    namespace: podinfo
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]
+```
+
+The workload was already running from the old Argo CD, so the new instance found it identical to Git and just took ownership: the pods are 6 days and 20 hours old in the tree.
 
 ![podinfo-vks: Synced to HEAD, Healthy, the Service, Deployment, ReplicaSet and three pods](/images/argocd-tp/podinfo-synced.webp)
 

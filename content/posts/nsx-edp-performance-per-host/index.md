@@ -83,7 +83,7 @@ Start with the host empty and in maintenance mode.
 
 ![CPU Config dialog with one row: NUMA Node Index 0, LCores per NUMA Node 2.](/images/edp-perf/gui-06-cpu-config-dialog.webp)
 
-**6. Check it on the host.** `nsxdp-cli ens switch list` now shows an ENS switch with two lcores, and `esxcfg-nics -e` shows the NSX uplinks running on the `_ens` driver with `ENS Driven = True`. vmnic0 (management) and vmnic3 (vMotion, separate VDS) are untouched. Exit maintenance mode and move on to the next host.
+**6. Check it on the host.** In the ESXi shell of the host, `nsxdp-cli ens switch list` now shows an ENS switch with two lcores, and `esxcfg-nics -e` shows the NSX uplinks running on the `_ens` driver with `ENS Driven = True`. vmnic0 (management) and vmnic3 (vMotion, separate VDS) are untouched. Exit maintenance mode and move on to the next host.
 
 ![nsxdp-cli ens switch list shows DvsPortset-0 with MTU 9000 and 2 lcores; esxcfg-nics -e shows vmnic1 and vmnic2 on nvmxnet3_ens with ENS Driven True.](/images/edp-perf/cli-02-host-ens-verified.webp)
 
@@ -99,6 +99,8 @@ While you go host by host, the cluster still points to the old profile and NSX m
 
 The UI wizard writes the policy *host transport node* object, and the API path works on that same object: read it, change the mode, write it back, wait, then repeat for the second hop.
 
+**Every block in this section is entered in the same bash session, on a machine that reaches the NSX Manager and vCenter over HTTPS and has `curl`, `jq` and `govc` installed.**
+
 Set up the session once. The snippet prompts for the NSX Manager and its credentials and keeps them only in shell variables:
 
 ```bash
@@ -111,6 +113,11 @@ nsx "https://$NSX$EP/host-transport-nodes" \
   | jq -r '.results[] | [.display_name, .host_switch_spec.host_switches[0].host_switch_mode] | @tsv'
 ```
 
+- `read -rp` shows a prompt and stores the answer in a variable; the extra `-s` hides the password while it is typed.
+- `EP` is the policy path of the default enforcement point, shared by every call below.
+- `nsx` is a shell function around `curl`: `-s` hides the progress output, `-k` skips the check of the NSX certificate, `-u` sends the user and password.
+- `jq -r` prints plain text instead of JSON strings, and `@tsv` formats each result as one tab-separated line.
+
 Pick the host and look up its transport node:
 
 ```bash
@@ -118,6 +125,8 @@ read -rp "Host to change (name as listed above): " HOST
 TN=$(nsx "https://$NSX$EP/host-transport-nodes" | jq -r --arg h "$HOST" '.results[] | select(.display_name==$h) | .id')
 echo "transport node: $TN"
 ```
+
+`--arg h "$HOST"` passes the shell variable to `jq` as `$h`.
 
 Maintenance mode is handled by vCenter. `govc` does not prompt on its own, so its variables are read from prompts as well:
 
@@ -127,6 +136,8 @@ read -rp  "vCenter user [administrator@vsphere.local]: " VC_USER; VC_USER=${VC_U
 read -rsp "vCenter password: " VC_PASS; echo
 export GOVC_URL="https://$VC" GOVC_USERNAME="$VC_USER" GOVC_PASSWORD="$VC_PASS" GOVC_INSECURE=1
 ```
+
+`GOVC_URL`, `GOVC_USERNAME` and `GOVC_PASSWORD` tell `govc` where and how to log in; `GOVC_INSECURE=1` skips the check of the vCenter certificate.
 
 Empty the host and put it in maintenance mode before the first hop (with DRS fully automated, `govc` waits while DRS moves the VMs off):
 
@@ -142,6 +153,8 @@ nsx "https://$NSX$EP/host-transport-nodes/$TN" \
       | .host_switch_spec.host_switches[].cpu_config = []' > tn-hop1.json
 nsx -X PUT "https://$NSX$EP/host-transport-nodes/$TN" -d @tn-hop1.json
 ```
+
+`-X PUT` sets the HTTP method and `-d @tn-hop1.json` sends the file as the request body.
 
 Wait until the node is realized:
 
@@ -161,6 +174,8 @@ nsx "https://$NSX$EP/host-transport-nodes/$TN" \
       | .host_switch_spec.host_switches[].cpu_config = [{"numa_node_index":$n,"num_lcores":$l}]' > tn-hop2.json
 nsx -X PUT "https://$NSX$EP/host-transport-nodes/$TN" -d @tn-hop2.json
 ```
+
+`--argjson` passes the value to `jq` as a JSON number, where `--arg` would pass a string.
 
 Wait for the second hop the same way, then take the host out of maintenance mode and move on to the next one:
 
@@ -186,6 +201,16 @@ nsx "https://$NSX$EP/transport-node-collections/$TNC/state" | jq -r .state   # S
 ### The whole loop with a script
 
 A small Python script runs the whole loop (evacuate, maintenance mode, both hops, wait, exit, next host, attach the profile), using pyVmomi for vCenter and the NSX policy API: [edp_per_host.py](https://github.com/sorinplaton/nsx-edp-test-plan/blob/main/tools/edp_per_host.py) (`pip install pyvmomi requests`). Run it with no arguments and it asks for everything: vCenter and NSX addresses, user names and passwords (typed hidden, never saved), then the cluster, the target mode, the lcores for Performance and the profile to attach, picked from lists it reads from your environment. It checks the vCenter vMotion setting, shows the plan, and only starts after you type `YES`. It can pause before each host, and `--dry-run` stops after the plan.
+
+**Entered from the `tools` directory of the repository, on any machine with Python 3 that reaches vCenter and the NSX Manager:**
+
+```bash
+pip install pyvmomi requests
+./edp_per_host.py              # asks for everything it needs
+./edp_per_host.py --dry-run    # same questions, shows the plan, changes nothing
+```
+
+Every answer can also be given up front as an option (`--vcenter`, `--vc-user`, `--nsx`, `--nsx-user`, `--cluster`, `--mode`, `--numa`, `--lcores`, `--tnp`, `--hosts`). Passwords are still asked, or read from the `VC_PASS` and `NSX_PASS` environment variables when they are set.
 
 ![Interactive start of edp_per_host.py: prompts for vCenter and NSX addresses and passwords, picks the cluster from a list, shows each host's current mode, offers the three target modes, asks for NUMA node and lcores, offers the matching Transport Node Profile, and prints the per-host plan.](/images/edp-perf/cli-07-script-prompts.webp)
 
@@ -236,7 +261,7 @@ Pick **Enhanced Datapath – Standard**, Finish. Run Configure NSX again and pic
 
 ![edp-cluster back on Applied Profile edp-tnp with every host's NSX Configuration Success.](/images/edp-perf/gui-11-cluster-back-to-standard.webp)
 
-One of the lab hosts showed *Degraded* right after the removal, with NSX reporting `uplink2` down while ESX reported both links up. That was a cached pNIC status left over from the driver swap: asking for the real-time status (`GET /api/v1/transport-nodes/<id>/status?source=realtime`) came back `UP`, and the UI caught up a moment later. Check the real-time status before opening a ticket.
+One of the lab hosts showed *Degraded* right after the removal, with NSX reporting `uplink2` down while ESX reported both links up. That was a cached pNIC status left over from the driver swap: asking for the real-time status (`GET /api/v1/transport-nodes/<id>/status?source=realtime` on the NSX Manager, `<id>` being the transport node ID of the host) came back `UP`, and the UI caught up a moment later. Check the real-time status before opening a ticket.
 
 ## Things to keep in mind
 

@@ -2,7 +2,7 @@
 title: "Arrêter et démarrer un lab Holodeck VCF 9.1 dans l'ordre de Broadcom, depuis une installation vierge"
 date: 2026-12-02
 description: "Un cycle complet de holodeck-startup-shutdown sur un lab Holodeck VCF 9.1, depuis une configuration vide : configuration et découverte, vérification de chaque appliance, de chaque runtime VCF et de chaque cluster VKS, arrêt et démarrage dans l'ordre et avec les méthodes de la documentation VCF 9.1, et la page web locale qui suit l'exécution."
-summary: "Un outil non officiel arrête et démarre un lab Holodeck VCF 9.1 dans l'ordre que donne la documentation VCF 9.1, avec la méthode documentée pour chaque composant. Cet article suit un cycle complet depuis une configuration vide : configuration, découverte, vérification, un arrêt de 80 minutes et un démarrage de 111 minutes, avec chaque écran affiché."
+summary: "Un outil non officiel arrête et démarre un lab Holodeck VCF 9.1 dans l'ordre que donne la documentation VCF 9.1, avec la méthode documentée pour chaque composant. Cet article suit un cycle complet depuis une configuration vide : configuration, découverte, vérification, arrêt et démarrage, avec chaque écran affiché."
 tags: ["VCF 9.1", "Holodeck", "vSAN", "vSphere Supervisor", "VKS", "Lab"]
 categories: ["Notes"]
 showToc: true
@@ -15,7 +15,7 @@ params:
 **En bref**
 
 - `holodeck-startup-shutdown` arrête et démarre un lab Holodeck VCF 9.1 dans l'ordre de la documentation VCF 9.1 *Shutdown and Startup*, avec la méthode documentée pour chaque composant.
-- Depuis une configuration vide, la configuration et la découverte ont pris 3,5 minutes. L'arrêt a pris 80 minutes et le démarrage 111 minutes, et seuls les vSphere Pods ont été arrêtés de force.
+- L'exécution part d'une configuration vide et couvre la configuration, la découverte, un arrêt et un démarrage. Seuls les vSphere Pods ont été arrêtés de force.
 - Avant l'arrêt et après le démarrage, une vérification interroge chaque appliance, les deux runtimes VCF, chaque service qu'ils contiennent et chaque cluster VKS.
 - L'outil n'est pas officiel, n'est ni affilié à Broadcom ni supporté par Broadcom, et sert uniquement au lab. Le code source est sur GitHub : [sorinplaton/holodeck-startup-shutdown](https://github.com/sorinplaton/holodeck-startup-shutdown).
 
@@ -23,7 +23,7 @@ Un lab Holodeck est une instance VCF complète sur quelques serveurs physiques. 
 
 ## Le lab
 
-L'exécution ci-dessous a été enregistrée les 1er et 2 décembre 2026, sur un lab Holodeck en VCF 9.1 :
+L'exécution ci-dessous a été enregistrée sur un lab Holodeck en VCF 9.1 :
 
 | Domaine | Contenu |
 | --- | --- |
@@ -33,13 +33,13 @@ L'exécution ci-dessous a été enregistrée les 1er et 2 décembre 2026, sur un
 
 Les hôtes imbriqués tournent sur un vCenter avec deux serveurs Dell, et l'outil tourne sur un jumphost Linux qui atteint le lab par le routeur Holodeck.
 
-| Phase | Durée | Résultat |
-| --- | --- | --- |
-| Configuration et découverte | 3,5 min | 2 domaines, 2 Supervisor, 3 clusters VKS, 2 runtimes VCF |
-| Vérification | 1,5 min | tout ce qui est allumé répond |
-| Arrêt | 80 min | aucune erreur ; seuls les vSphere Pods arrêtés de force |
-| Démarrage | 111 min | les deux Supervisor, les deux runtimes et tous les clusters VKS revenus |
-| Vérification | 2 min | tout ce qui est allumé répond |
+| Phase | Résultat |
+| --- | --- |
+| Configuration et découverte | 2 domaines, 2 Supervisor, 3 clusters VKS, 2 runtimes VCF |
+| Vérification | tout ce qui est allumé répond |
+| Arrêt | aucune erreur ; seuls les vSphere Pods arrêtés de force |
+| Démarrage | les deux Supervisor, les deux runtimes et tous les clusters VKS revenus |
+| Vérification | tout ce qui est allumé répond |
 
 ## Premier lancement : la configuration
 
@@ -142,7 +142,7 @@ Le control plane du Supervisor du domaine de management, son cluster VKS et ses 
 
 Juste avant l'arrêt de vSAN, l'outil arrête toute VM encore allumée. Dans cette exécution, il a trouvé un node du runtime créé pendant l'arrêt par le Cluster API du runtime. L'assistant vSAN Shutdown Cluster, appelé par son API, arrête vSAN, le vCenter de management et les hôtes. Le routeur s'arrête en dernier, et l'outil vérifie que chaque VM du lab est éteinte.
 
-![L'arrêt du domaine de management : la tâche d'arrêt du runtime des services VCF réussie, ses nodes arrêtés, VCF Operations mis hors ligne puis arrêté, edges, NSX Manager et SDDC Manager arrêtés, un node de runtime en trop arrêté, le vSAN Shutdown Cluster avec vc-mgmt-a, le routeur, et l'arrêt terminé en 80,3 minutes](/images/holodeck-power/shutdown-mgmt.webp)
+![L'arrêt du domaine de management : la tâche d'arrêt du runtime des services VCF réussie, ses nodes arrêtés, VCF Operations mis hors ligne puis arrêté, edges, NSX Manager et SDDC Manager arrêtés, un node de runtime en trop arrêté, le vSAN Shutdown Cluster avec vc-mgmt-a, le routeur, et l'arrêt terminé](/images/holodeck-power/shutdown-mgmt.webp)
 
 ## Le démarrage
 
@@ -154,7 +154,7 @@ Le démarrage rejoue l'enregistrement de l'arrêt à l'envers et ne démarre que
 
 Les hôtes s'allument, et chaque hôte imbriqué reste sur le serveur physique que nomme sa règle DRS VM-to-host. Le vCenter de management démarre seul sur son hôte, comme l'assistant vSAN l'a prévu. Dès que le service vSAN health du vCenter répond, Restart Cluster ramène vSAN et active HA.
 
-SDDC Manager démarre ensuite, puis NSX Manager (l'outil attend que le cluster soit STABLE), les edges, VCF Operations (remis ONLINE) et le runtime des services VCF : son node de control plane d'abord, ses workers quelques minutes plus tard. Un node du runtime créé après l'enregistrement de l'arrêt est démarré aussi ; resté éteint, il ferait attendre le runtime indéfiniment (KB Broadcom 440862). VCF Automation passe par la même étape dans l'interface de VCF Operations qu'à l'arrêt.
+SDDC Manager démarre ensuite, puis NSX Manager (l'outil attend que le cluster soit STABLE), les edges, VCF Operations (remis ONLINE) et le runtime des services VCF : son node de control plane d'abord, puis ses workers. Un node du runtime créé après l'enregistrement de l'arrêt est démarré aussi ; resté éteint, il ferait attendre le runtime indéfiniment (KB Broadcom 440862). VCF Automation passe par la même étape dans l'interface de VCF Operations qu'à l'arrêt.
 
 ![Le démarrage du domaine de management : hôtes allumés, le vCenter de management qui démarre seul, le vSAN Restart Cluster, SDDC Manager, NSX STABLE, edges, VCF Operations en ligne, le control plane du runtime puis les workers, et l'étape VCF Automation dans l'interface](/images/holodeck-power/start-mgmt.webp)
 
@@ -170,7 +170,7 @@ Avant le démarrage du Supervisor, chaque VM éteinte sur un segment NSX obtient
 
 Le démarrage se termine par des vérifications : les horloges, vSAN (pas de congestion, cache vidé, rien d'inaccessible), le délai de réparation remis à 60 minutes, chaque appliance qui répond, les deux runtimes rétablis, et une vérification finale de tout, clusters VKS compris. Les deux avertissements de la fin viennent d'un contrôle de placement : une VM de control plane du Supervisor sur un hôte imbriqué chargé.
 
-![Les vérifications à la fin du démarrage : décalage des horloges, vSAN après le démarrage, le délai de réparation remis, chaque appliance qui répond, les deux runtimes VCF rétablis, la vérification finale, deux avertissements de placement et le démarrage terminé en 111 minutes](/images/holodeck-power/start-checks.webp)
+![Les vérifications à la fin du démarrage : décalage des horloges, vSAN après le démarrage, le délai de réparation remis, chaque appliance qui répond, les deux runtimes VCF rétablis, la vérification finale, deux avertissements de placement et le démarrage terminé](/images/holodeck-power/start-checks.webp)
 
 ## La vérification après le démarrage
 
@@ -295,7 +295,7 @@ export HSS_OUTER_PASSWORD='...'
 python3 -I ./holodeck-startup-shutdown supervisor-fix wld01-a --execute --fix tasks --allow-repairs --yes
 ```
 
-Sans `--allow-repairs`, l'outil ne touche pas à vpxd et signale qu'un redémarrage de vpxd effacerait les tâches. Sur ce lab, la correction a pris moins de deux minutes.
+Sans `--allow-repairs`, l'outil ne touche pas à vpxd et signale qu'un redémarrage de vpxd effacerait les tâches.
 
 **Un control plane de Supervisor qui attend sa clé.** Après une mise à niveau du vCenter qui laisse le Supervisor sur une version absente du catalogue du vCenter, wcp interrompt chaque synchronisation de ce Supervisor avant d'envoyer la clé du control plane. Au démarrage à froid suivant, la VM du control plane démarre et attend la clé : kubelet et etcd ne démarrent jamais, le Supervisor reste en CONFIGURING, et aucun redémarrage de wcp, d'EAM, de vpxd ou de la VM n'y change rien. La vérification `control plane key` se connecte à chaque VM du control plane allumée et cherche un kubelet inactif accompagné de `Keys not present` dans le journal de `hypercrypt`. Quand elle en trouve un, elle cherche `supervisor version ... not found in catalog` dans le `wcpsvc.log` du vCenter. Avec cette ligne, la vérification est bloquante et nomme la version manquante. Sans elle, la vérification échoue et renvoie vers `wcpsvc.log`. Aucun identifiant de correction ne lui est associé.
 

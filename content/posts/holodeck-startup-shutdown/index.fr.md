@@ -15,11 +15,30 @@ params:
 **En bref**
 
 - `holodeck-startup-shutdown` arrête et démarre un lab Holodeck VCF 9.1 dans l'ordre de la documentation VCF 9.1 *Shutdown and Startup*, avec la méthode documentée pour chaque composant.
+- L'outil tourne sur une machine Linux ou directement sur le holorouter, avec le Python déjà installé et rien à ajouter. Le holorouter peut aussi être laissé tranquille : un arrêt et un démarrage ne l'éteignent ni ne l'allument alors jamais.
 - L'exécution part d'une configuration vide et couvre la configuration, la découverte, un arrêt et un démarrage. Seuls les vSphere Pods ont été arrêtés de force.
 - Avant l'arrêt et après le démarrage, une vérification interroge chaque appliance, les deux runtimes VCF, chaque service qu'ils contiennent et chaque cluster VKS.
 - L'outil n'est pas officiel, n'est ni affilié à Broadcom ni supporté par Broadcom, et sert uniquement au lab. Le code source est sur GitHub : [sorinplaton/holodeck-startup-shutdown](https://github.com/sorinplaton/holodeck-startup-shutdown).
 
 Un lab Holodeck est une instance VCF complète sur quelques serveurs physiques. L'arrêter à la main demande des dizaines d'étapes dans un ordre strict, entre vCenter, NSX, vSAN, les Supervisor et les runtimes VCF, et le redémarrer en demande davantage. `holodeck-startup-shutdown` fait les deux depuis un menu.
+
+## Le holorouter
+
+### Lancer l'outil sur le holorouter
+
+Le holorouter tourne sous Photon OS 5 et fournit Python 3.11, OpenSSH 9.1 et git. L'outil n'a besoin de rien d'autre. Il n'utilise que la bibliothèque standard de Python : il n'y a donc aucun paquet à installer et pas de `pip`. Le holorouter atteint aussi les réseaux du lab et l'hôte ESXi ou le vCenter externe : l'outil peut donc y tourner sans jumphost. La configuration, la récupération des mots de passe, un arrêt, un démarrage et les réparations fonctionnent tous depuis le holorouter. Sur le holorouter, l'outil laisse toujours le routeur tranquille, car il trouve l'adresse du routeur parmi celles de la machine. En root sur le holorouter :
+
+```sh
+git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
+cd holodeck-startup-shutdown && ./tools/check.sh
+python3 -I ./holodeck-startup-shutdown      # le menu ; le premier lancement ouvre la configuration
+```
+
+La page web écoute sur 127.0.0.1 ; depuis une autre machine, elle est accessible par un tunnel SSH : `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, puis `http://127.0.0.1:8765/`. Une exécution lancée depuis la page web est un processus à part et survit à une session SSH coupée. Une exécution lancée à l'invite SSH s'arrête avec la session, sauf si elle est lancée avec `nohup`.
+
+### Laisser le holorouter tranquille
+
+Par défaut, un arrêt éteint le holorouter en dernier et un démarrage l'allume en premier. Avec `leave_router = true` sous `[behaviour]` dans la configuration, un oui à la question de la configuration, ou `--leave-router` sur `shutdown` et `start`, l'outil n'éteint ni n'allume jamais le routeur. Un démarrage demande alors que le routeur tourne déjà et refuse s'il ne répond pas au DNS.
 
 ## Le lab
 
@@ -265,22 +284,6 @@ TOKEN=$(curl -sk -X POST "https://$SDDC/v1/tokens" -H 'Content-Type: application
 Sur ce lab, la réponse liste 60 comptes : les hôtes ESXi, les vCenter (root et l'administrateur SSO), les NSX Manager et les NSX Edge. Les comptes de service reviennent sans mot de passe et sont ignorés. SDDC Manager ne stocke ni ses propres comptes `root` et `vcf`, ni le compte `admin` de VCF Operations, ni `vmware-system-user` sur les nodes des runtimes VCF. Pour ceux-là, l'outil utilise le mot de passe par défaut de Holodeck, `VMware123!VMware123!`. S'ils diffèrent, ils vont dans un second fichier au même format, que l'outil lit en premier. En ligne de commande : `init --passwords extra.json --passwords export.json`.
 
 Dans un navigateur, le VCF Installer affiche chaque mot de passe généré pendant le déploiement, avec un bouton de copie et une note indiquant qu'il ne sera plus visible ensuite. Après le déploiement, Broadcom ne documente aucune page qui les affiche : en VCF 9.0, la page des mots de passe de Fleet Management dans VCF Operations liste les comptes sans leurs valeurs (KB 410920). L'API est donc le moyen de reconstituer le fichier. Dans un lab Holodeck, chaque composant démarre avec le mot de passe de la configuration Holodeck, `VMware123!VMware123!` par défaut.
-
-### Laisser le holorouter tranquille
-
-Par défaut, un arrêt éteint le holorouter en dernier et un démarrage l'allume en premier. Avec `leave_router = true` sous `[behaviour]` dans la configuration, un oui à la question de la configuration, ou `--leave-router` sur `shutdown` et `start`, l'outil n'éteint ni n'allume jamais le routeur. Un démarrage demande alors que le routeur tourne déjà et refuse s'il ne répond pas au DNS.
-
-### Lancer l'outil sur le holorouter
-
-Le holorouter tourne sous Photon OS 5 et fournit Python 3.11, OpenSSH 9.1 et git. L'outil n'a besoin de rien d'autre. Il n'utilise que la bibliothèque standard de Python : il n'y a donc aucun paquet à installer et pas de `pip`. Le holorouter atteint aussi les réseaux du lab et l'hôte ESXi ou le vCenter externe : l'outil peut donc y tourner sans jumphost. La configuration, la récupération des mots de passe, un arrêt, un démarrage et les réparations fonctionnent tous depuis le holorouter. Sur le holorouter, l'outil laisse toujours le routeur tranquille, car il trouve l'adresse du routeur parmi celles de la machine. En root sur le holorouter :
-
-```sh
-git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
-cd holodeck-startup-shutdown && ./tools/check.sh
-python3 -I ./holodeck-startup-shutdown      # le menu ; le premier lancement ouvre la configuration
-```
-
-La page web écoute sur 127.0.0.1 ; depuis une autre machine, elle est accessible par un tunnel SSH : `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, puis `http://127.0.0.1:8765/`. Une exécution lancée depuis la page web est un processus à part et survit à une session SSH coupée. Une exécution lancée à l'invite SSH s'arrête avec la session, sauf si elle est lancée avec `nohup`.
 
 ### Réparations depuis le holorouter
 

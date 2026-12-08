@@ -15,11 +15,30 @@ params:
 **In short**
 
 - `holodeck-startup-shutdown` shuts down and starts a VCF 9.1 Holodeck lab in the order of the VCF 9.1 *Shutdown and Startup* documentation, with the documented method for each component.
+- The tool runs on a Linux machine or directly on the holorouter, with the Python already installed there and nothing to add. The holorouter can also be left alone, so that a shutdown and a start never power it off or on.
 - The run starts from an empty configuration and covers the setup, the discovery, a shutdown and a start. Nothing but the vSphere Pods was forced off.
 - Before the shutdown and after the start, a health check asks every appliance, both VCF runtimes, every service inside them and every VKS cluster to answer.
 - The tool is unofficial and is not affiliated with or supported by Broadcom. It is for lab use only. The source is on GitHub: [sorinplaton/holodeck-startup-shutdown](https://github.com/sorinplaton/holodeck-startup-shutdown).
 
 A Holodeck lab is a full VCF instance on a few physical servers. Shutting it down by hand takes dozens of steps in a strict order across vCenter, NSX, vSAN, the Supervisors and the VCF runtimes, and starting it again takes more. `holodeck-startup-shutdown` does both from a menu.
+
+## The holorouter
+
+### Running the tool on the holorouter
+
+The holorouter runs Photon OS 5 and ships Python 3.11, OpenSSH 9.1 and git. The tool needs nothing else. It uses the Python standard library only, so there is no package to install and no `pip`. The holorouter also reaches both the lab networks and the outer ESXi host or vCenter, so the tool can run there without a jump host. The setup, the password retrieval, a shutdown, a start and the repairs all work from it. On the holorouter the tool always leaves the router alone: it finds the router's address among the machine's own. As root on the holorouter:
+
+```sh
+git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
+cd holodeck-startup-shutdown && ./tools/check.sh
+python3 -I ./holodeck-startup-shutdown      # the menu; the first run starts the setup
+```
+
+The web page listens on 127.0.0.1, so from another machine it is reached through an SSH tunnel: `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, then `http://127.0.0.1:8765/`. A run started from the web page is its own process and survives a dropped SSH session. A run started at the SSH prompt stops with the session unless it is started with `nohup`.
+
+### Leaving the holorouter alone
+
+By default a shutdown powers the holorouter off last and a start powers it on first. With `leave_router = true` under `[behaviour]` in the config, a yes to the setup question, or `--leave-router` on `shutdown` and `start`, the tool never powers the router off or on. A start then needs the router running and refuses if it does not answer DNS.
 
 ## The lab
 
@@ -265,22 +284,6 @@ TOKEN=$(curl -sk -X POST "https://$SDDC/v1/tokens" -H 'Content-Type: application
 On this lab the answer lists 60 accounts: the ESXi hosts, the vCenters (root and the SSO administrator), the NSX Managers and the NSX Edges. Service accounts come back without a password and are ignored. SDDC Manager does not store its own `root` and `vcf` accounts, VCF Operations `admin`, or `vmware-system-user` on the VCF runtime nodes. For those the tool uses the Holodeck default password, `VMware123!VMware123!`. If yours differ, they go in a second file with the same layout, which the tool reads first. On the command line: `init --passwords extra.json --passwords export.json`.
 
 In a browser, the VCF Installer shows each generated password during the deployment, with a copy button and a note that it cannot be seen again afterwards. After the deployment Broadcom documents no page that shows them: in VCF 9.0 the VCF Operations Fleet Management passwords page lists the accounts without their values (KB 410920), so the API is the way to rebuild the file. In a Holodeck lab every component starts with the password from the Holodeck configuration, `VMware123!VMware123!` by default.
-
-### Leaving the holorouter alone
-
-By default a shutdown powers the holorouter off last and a start powers it on first. With `leave_router = true` under `[behaviour]` in the config, a yes to the setup question, or `--leave-router` on `shutdown` and `start`, the tool never powers the router off or on. A start then needs the router running and refuses if it does not answer DNS.
-
-### Running the tool on the holorouter
-
-The holorouter runs Photon OS 5 and ships Python 3.11, OpenSSH 9.1 and git. The tool needs nothing else. It uses the Python standard library only, so there is no package to install and no `pip`. The holorouter also reaches both the lab networks and the outer ESXi host or vCenter, so the tool can run there without a jump host. The setup, the password retrieval, a shutdown, a start and the repairs all work from it. On the holorouter the tool always leaves the router alone: it finds the router's address among the machine's own. As root on the holorouter:
-
-```sh
-git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
-cd holodeck-startup-shutdown && ./tools/check.sh
-python3 -I ./holodeck-startup-shutdown      # the menu; the first run starts the setup
-```
-
-The web page listens on 127.0.0.1, so from another machine it is reached through an SSH tunnel: `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, then `http://127.0.0.1:8765/`. A run started from the web page is its own process and survives a dropped SSH session. A run started at the SSH prompt stops with the session unless it is started with `nohup`.
 
 ### Repairs from the holorouter
 

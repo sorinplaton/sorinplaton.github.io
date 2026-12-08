@@ -45,13 +45,13 @@ Les hôtes imbriqués tournent sur un vCenter avec deux serveurs Dell, et l'outi
 
 Lancé sans argument dans un terminal, l'outil affiche un menu. Au premier lancement, il propose la configuration.
 
-![Le premier lancement de holodeck-startup-shutdown : un avertissement, une note indiquant que la configuration demande où tournent les VM Holodeck et le fichier de mots de passe VCF, et la question Run the setup now](/images/holodeck-power/first-run.webp)
+![Le premier lancement de holodeck-startup-shutdown : un avertissement, une note indiquant que la configuration demande où tournent les VM Holodeck et le mot de passe admin@local de SDDC Manager, et la question Run the setup now](/images/holodeck-power/first-run.webp)
 
-La configuration demande où tournent les VM Holodeck (un hôte ESXi ou un vCenter), son adresse, l'utilisateur et le mot de passe. Le mot de passe est saisi sans écho et n'est pas enregistré ; la configuration se connecte une fois pour le vérifier. Elle demande ensuite l'export JSON des mots de passe VCF et, si besoin, un second fichier avec les mots de passe changés depuis cet export. Le second fichier est lu en premier. Dans ce lab, le second fichier contient un mot de passe root de vCenter.
+La configuration demande où tournent les VM Holodeck (un hôte ESXi ou un vCenter), son adresse, l'utilisateur et le mot de passe. Le mot de passe est saisi sans écho et n'est pas enregistré ; la configuration se connecte une fois pour le vérifier. Elle demande ensuite l'adresse du holorouter et le mot de passe `admin@local` de SDDC Manager, puis lit tous les autres mots de passe du lab dans le magasin d'identifiants de SDDC Manager et les écrit dans `~/vcf-passwords.json` (mode 600). Aucun fichier de mots de passe n'est à préparer. Un fichier gardé d'une configuration précédente, avec des mots de passe changés depuis, comme un mot de passe root de vCenter, est conservé et lu en premier.
 
-Les trois dernières questions règlent le comportement : démarrer ou non VCF Automation au démarrage, autoriser ou non les réparations automatiques (un redémarrage de vpxd, de spherelet ou de la VM du Supervisor), et autoriser ou non les arrêts forcés. Dans cette exécution, les réponses ont été oui, oui et non.
+Les quatre dernières questions règlent le comportement : démarrer ou non VCF Automation au démarrage, autoriser ou non les réparations automatiques (un redémarrage de vpxd, de spherelet ou de la VM du Supervisor), autoriser ou non les arrêts forcés, et laisser ou non le holorouter de côté. Dans cette exécution, les réponses ont été oui, oui, non et non.
 
-![Les questions de la configuration : cible vcenter à 10.0.6.21, la connexion administrateur vérifiée, les hôtes imbriqués gardés sur l'hôte de leur règle DRS, l'export des mots de passe et un second fichier, l'adresse du holorouter, le FQDN de SDDC Manager, puis VCF Automation oui, réparations oui, arrêts forcés non](/images/holodeck-power/setup.webp)
+![Les questions de la configuration : cible vcenter à 10.0.6.21, la connexion administrateur vérifiée, les hôtes imbriqués gardés sur l'hôte de leur règle DRS, l'adresse du holorouter, les mots de passe lus dans SDDC Manager (42 identifiants de 24 composants écrits dans ~/vcf-passwords.json), puis VCF Automation oui, réparations oui, arrêts forcés non, holorouter non laissé de côté](/images/holodeck-power/setup.webp)
 
 ## La découverte
 
@@ -175,13 +175,11 @@ L'outil tourne sur une machine Linux. L'exécution de cet article a utilisé un 
 | Besoin | Détail |
 | --- | --- |
 | Réseau | La machine atteint les réseaux Holodeck par le holorouter (`10.1.1.0/24` pour le site A) ainsi que l'hôte ESXi ou le vCenter externe. La VM console Holodeck convient, tout comme un jumphost avec une route vers le holorouter, et le holorouter lui-même aussi. |
-| Python | 3.11 ou plus récent, bibliothèque standard seulement. Ubuntu 22.04 fournit la 3.10, trop ancienne ; Ubuntu 24.04 et les versions suivantes conviennent. |
+| Python | 3.11 ou plus récent, bibliothèque standard seulement. L'outil parle lui-même aux API vSphere et vSAN et n'a donc besoin ni de `govc` ni de `pyVmomi`. Ubuntu 22.04 fournit la 3.10, trop ancienne ; Ubuntu 24.04 et les versions suivantes conviennent. |
 | Client OpenSSH | 8.4 ou plus récent. L'outil se connecte aux appliances avec leurs mots de passe par `SSH_ASKPASS`, et n'a donc besoin ni de clé SSH ni de `sshpass`. |
-| `govc` | La CLI [govmomi](https://github.com/vmware/govmomi/releases), dans le `PATH` ou dans `~/.local/bin`. L'outil passe par elle pour parler à l'hôte ESXi ou au vCenter externe. |
-| `pyVmomi` | Facultatif. Sans lui, le délai de réparation des objets vSAN et la vérification des tâches bloquées sont ignorés. |
 | `git` | Pour cloner le dépôt. |
 | Compte externe | Un utilisateur de l'hôte ESXi ou du vCenter externe qui peut allumer et éteindre les VM Holodeck et, sur un vCenter, les migrer. L'exécution de cet article a utilisé l'administrateur du vCenter. |
-| Mots de passe VCF | Un fichier JSON avec les mots de passe du lab : l'export des mots de passe VCF (`components[].FQDN`, `credentials[].user` et `password`) ou la réponse de `/v1/credentials` de SDDC Manager. L'outil peut l'écrire lui-même (étape 4). |
+| Mots de passe VCF | Le mot de passe `admin@local` de SDDC Manager. La configuration lit les autres mots de passe dans SDDC Manager. Un fichier JSON obtenu autrement convient aussi : voir [Le fichier des mots de passe](#le-fichier-des-mots-de-passe). |
 
 Un vCenter 9.1 verrouille son compte root après trois échecs de connexion, et le verrou reste jusqu'à ce qu'on le lève à la main. La découverte essaie un seul mot de passe root par vCenter : le fichier des mots de passe doit donc être correct avant le premier lancement.
 
@@ -189,27 +187,16 @@ Un vCenter 9.1 verrouille son compte root après trois échecs de connexion, et 
 
 Ces étapes valent pour Ubuntu 24.04 ou plus récent. Sur une autre distribution, installez les mêmes paquets avec son gestionnaire de paquets.
 
-**1. Installer les paquets.** `python3-pyvmomi` est le paquet facultatif.
+**1. Installer les paquets.**
 
 ```sh
 sudo apt update
-sudo apt install -y git python3 openssh-client python3-pyvmomi
+sudo apt install -y git python3 openssh-client
 python3 --version     # 3.11 ou plus récent
 ssh -V                # OpenSSH 8.4 ou plus récent
 ```
 
-L'outil lance Python avec `-I`, qui ignore les paquets installés par `pip install --user`. Installez `pyVmomi` avec apt, comme ci-dessus, pour que l'outil le trouve.
-
-**2. Installer `govc`** dans `~/.local/bin` :
-
-```sh
-mkdir -p ~/.local/bin
-curl -L "https://github.com/vmware/govmomi/releases/latest/download/govc_$(uname -s)_$(uname -m).tar.gz" \
-  | tar -C ~/.local/bin -xzf - govc
-~/.local/bin/govc version
-```
-
-**3. Cloner le dépôt et lancer les tests hors ligne.** Les tests rejouent des réponses d'API enregistrées et n'ont donc besoin d'aucun lab.
+**2. Cloner le dépôt et lancer les tests hors ligne.** Les tests rejouent des réponses d'API enregistrées et n'ont donc besoin d'aucun lab.
 
 ```sh
 git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
@@ -217,13 +204,7 @@ cd holodeck-startup-shutdown
 ./tools/check.sh      # se termine par OK
 ```
 
-**4. Obtenir le fichier des mots de passe.** Une fois le lab installé, l'outil lit le magasin d'identifiants de SDDC Manager et écrit le fichier avec le mode 600. Il demande le mot de passe de `admin@local`, ou le lit dans `HSS_SDDC_PASSWORD` :
-
-```sh
-python3 -I ./holodeck-startup-shutdown passwords-export --sddc sddcmanager-a.site-a.vcf.lab --out ~/vcf-passwords.json
-```
-
-**5. Lancer la configuration.** Sans argument, l'outil ouvre le menu, qui propose au premier lancement la configuration décrite plus haut. Elle se termine par une découverte en lecture seule et un essai à blanc, donc rien n'est encore éteint.
+**3. Lancer la configuration** avec le lab en marche. Sans argument, l'outil ouvre le menu, qui propose au premier lancement la configuration décrite plus haut ; elle écrit aussi le fichier des mots de passe. Elle se termine par une découverte en lecture seule et un essai à blanc, donc rien n'est encore éteint.
 
 ```sh
 python3 -I ./holodeck-startup-shutdown
@@ -246,7 +227,13 @@ Pour mettre l'outil à jour, lancez `git pull` dans le clone. Pour le retirer, s
 
 ### Le fichier des mots de passe
 
-`passwords-export` fait deux appels à l'API de SDDC Manager : une demande de jeton en tant que `admin@local`, puis `GET /v1/credentials`. Les mêmes appels avec curl donnent un fichier que l'outil lit tel quel :
+La configuration écrit le fichier. Pour le rafraîchir plus tard, après une rotation des mots de passe, `passwords-export` fait la même chose à lui seul :
+
+```sh
+python3 -I ./holodeck-startup-shutdown passwords-export --sddc sddcmanager-a.site-a.vcf.lab --out ~/vcf-passwords.json --force
+```
+
+Les deux font deux appels à l'API de SDDC Manager : une demande de jeton en tant que `admin@local`, puis `GET /v1/credentials`. Les mêmes appels avec curl donnent un fichier que l'outil lit tel quel :
 
 ```sh
 SDDC=sddcmanager-a.site-a.vcf.lab
@@ -255,7 +242,7 @@ TOKEN=$(curl -sk -X POST "https://$SDDC/v1/tokens" -H 'Content-Type: application
 (umask 077; curl -sk "https://$SDDC/v1/credentials" -H "Authorization: Bearer $TOKEN" > ~/vcf-passwords.json)
 ```
 
-Sur ce lab, la réponse liste 60 comptes : les hôtes ESXi, les vCenter (root et l'administrateur SSO), les NSX Manager et les NSX Edge. Les comptes de service reviennent sans mot de passe et sont ignorés. SDDC Manager ne stocke ni ses propres comptes `root` et `vcf`, ni le compte `admin` de VCF Operations, ni `vmware-system-user` sur les nodes des runtimes VCF. Pour ceux-là, l'outil utilise le mot de passe par défaut de Holodeck, `VMware123!VMware123!`. S'ils diffèrent, ils vont dans un second fichier au même format, que l'outil lit en premier. La configuration le demande après le fichier principal (`init --passwords extra.json --passwords export.json` en ligne de commande).
+Sur ce lab, la réponse liste 60 comptes : les hôtes ESXi, les vCenter (root et l'administrateur SSO), les NSX Manager et les NSX Edge. Les comptes de service reviennent sans mot de passe et sont ignorés. SDDC Manager ne stocke ni ses propres comptes `root` et `vcf`, ni le compte `admin` de VCF Operations, ni `vmware-system-user` sur les nodes des runtimes VCF. Pour ceux-là, l'outil utilise le mot de passe par défaut de Holodeck, `VMware123!VMware123!`. S'ils diffèrent, ils vont dans un second fichier au même format, que l'outil lit en premier. En ligne de commande : `init --passwords extra.json --passwords export.json`.
 
 Dans un navigateur, le VCF Installer affiche chaque mot de passe généré pendant le déploiement, avec un bouton de copie et une note indiquant qu'il ne sera plus visible ensuite. Après le déploiement, Broadcom ne documente aucune page qui les affiche : en VCF 9.0, la page des mots de passe de Fleet Management dans VCF Operations liste les comptes sans leurs valeurs (KB 410920) : l'API est donc le moyen de reconstituer le fichier. Dans un lab Holodeck, chaque composant démarre avec le mot de passe de la configuration Holodeck, `VMware123!VMware123!` par défaut.
 
@@ -265,21 +252,36 @@ Par défaut, un arrêt éteint le holorouter en dernier et un démarrage l'allum
 
 ### Lancer l'outil sur le holorouter
 
-Le holorouter tourne sous Photon OS 5 avec Python 3.11, OpenSSH 9.1, git et curl, et il atteint à la fois les réseaux du lab et l'hôte ESXi ou le vCenter externe : l'outil peut donc y tourner sans jumphost. Sur le holorouter, l'outil laisse toujours le routeur tranquille, car il trouve l'adresse du routeur parmi celles de la machine. En root sur le holorouter :
+Le holorouter tourne sous Photon OS 5 avec Python 3.11, OpenSSH 9.1 et git, ce qui suffit à l'outil, et il atteint à la fois les réseaux du lab et l'hôte ESXi ou le vCenter externe : l'outil peut donc y tourner sans jumphost. Sur le holorouter, l'outil laisse toujours le routeur tranquille, car il trouve l'adresse du routeur parmi celles de la machine. En root sur le holorouter :
 
 ```sh
-mkdir -p ~/.local/bin
-curl -L "https://github.com/vmware/govmomi/releases/latest/download/govc_$(uname -s)_$(uname -m).tar.gz" \
-  | tar -C ~/.local/bin -xzf - govc
-export PATH=~/.local/bin:$PATH
-pip3 install pyvmomi                 # facultatif
 git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
 cd holodeck-startup-shutdown && ./tools/check.sh
-python3 -I ./holodeck-startup-shutdown passwords-export --sddc sddcmanager-a.site-a.vcf.lab   # écrit ~/vcf-passwords.json
-python3 -I ./holodeck-startup-shutdown
+python3 -I ./holodeck-startup-shutdown      # le menu ; le premier lancement ouvre la configuration
 ```
 
 La page web écoute sur 127.0.0.1 ; depuis une autre machine, on l'atteint par un tunnel SSH : `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, puis `http://127.0.0.1:8765/`. Une exécution lancée depuis la page web est un processus à part et survit à une session SSH coupée. Une exécution lancée à l'invite SSH s'arrête avec la session, sauf si elle est lancée avec `nohup`.
+
+### Réparations depuis le holorouter
+
+`supervisor-fix` diagnostique un Supervisor et le vCenter qui l'entoure (en lecture seule), puis applique avec `--execute` les corrections qu'il propose. Les redémarrages demandent `--allow-repairs`. Deux cas sur ce lab, tous deux traités depuis le holorouter pendant qu'un démarrage tournait sur une autre machine :
+
+**Tâches de mode maintenance des hôtes d'un domaine de workload.** Des hôtes éteints en mode maintenance lancent au boot une tâche `HostPowerMode::maintenance` qui peut rester bloquée. vCenter compte alors l'hôte comme inactif, et les agents HA ne s'installent pas. Les tâches ne peuvent pas être annulées ; un redémarrage de vpxd les efface :
+
+```sh
+export HSS_OUTER_PASSWORD='...'
+python3 -I ./holodeck-startup-shutdown supervisor-fix wld01-a --execute --fix tasks --allow-repairs --yes
+```
+
+L'outil essaie d'annuler chaque tâche, puis lance `vmon-cli -r vpxd` dans le shell du vCenter et attend l'API du vCenter. Sur ce lab, cela a pris moins de deux minutes.
+
+**Un control plane de Supervisor qui attend sa clé.** Après une mise à niveau du vCenter, le Supervisor doit être mis à niveau lui aussi, avant le prochain arrêt à froid. Sur ce lab, le vCenter de management tournait en 9.1.2 alors que son Supervisor était encore en `vsc9.1.1.0`, une version absente du catalogue du vCenter. Au démarrage suivant, wcp sur le vCenter a interrompu chaque synchronisation de ce Supervisor avant d'envoyer la clé du control plane. Dans la VM du control plane, `hypercrypt` journalise `Keys not present in /dev/shm/secret, will wait indefinitely`, kubelet et etcd ne démarrent jamais, le Supervisor reste en CONFIGURING et son adresse ne répond pas. Le `wcpsvc.log` du vCenter répète `supervisor version ... not found in catalog`. Redémarrer wcp, EAM, vpxd ou la VM du control plane n'y change rien. `supervisor-fix` signale ce cas par une vérification bloquante `control plane key`, et le démarrage le signale sans attendre un Supervisor qui ne peut pas revenir :
+
+```sh
+python3 -I ./holodeck-startup-shutdown supervisor-fix mgmt-a      # diagnostic en lecture seule
+```
+
+La solution est de mettre le Supervisor à niveau juste après chaque mise à niveau du vCenter, tant que le Supervisor tourne. Une fois bloqué, le Supervisor doit être reconstruit.
 
 ## Ce que montre l'exécution
 

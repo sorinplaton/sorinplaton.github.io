@@ -22,23 +22,89 @@ params:
 
 Un lab Holodeck est une instance VCF complète sur quelques serveurs physiques. L'arrêter à la main demande des dizaines d'étapes dans un ordre strict, entre vCenter, NSX, vSAN, les Supervisor et les runtimes VCF, et le redémarrer en demande davantage. `holodeck-startup-shutdown` fait les deux depuis un menu.
 
-## Le holorouter
+## Deux façons de lancer l'outil
+
+L'outil se lance depuis l'un de deux endroits : un jumphost, c'est-à-dire n'importe quelle machine Linux avec une route vers le lab, ou le holorouter lui-même. Chaque commande de l'outil est la même dans les deux cas. La préparation diffère, ainsi que quelques comportements autour du holorouter.
+
+### Depuis un jumphost
+
+Le jumphost a besoin de Python 3.11 ou plus récent, d'un client OpenSSH et de git (les détails sont dans les [Prérequis](#prérequis)). Ces commandes valent pour Ubuntu 24.04 ou plus récent, saisies par un utilisateur normal sur le jumphost. Sur une autre distribution, les mêmes paquets viennent de son gestionnaire de paquets.
+
+```sh
+# sur le jumphost
+sudo apt update
+sudo apt install -y git python3 openssh-client
+git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
+cd holodeck-startup-shutdown
+./tools/check.sh                                 # tests hors ligne, se termine par OK
+python3 -I ./holodeck-startup-shutdown           # le menu ; le premier lancement ouvre la configuration
+
+# les mêmes actions en commandes
+export HSS_OUTER_PASSWORD='...'
+python3 -I ./holodeck-startup-shutdown plan                 # lecture seule
+python3 -I ./holodeck-startup-shutdown shutdown --execute
+python3 -I ./holodeck-startup-shutdown start --execute
+python3 -I ./holodeck-startup-shutdown web                  # http://127.0.0.1:8765/
+```
+
+Les tests hors ligne rejouent des réponses d'API enregistrées et n'ont donc besoin d'aucun lab. La configuration demande que le lab soit en marche.
 
 ### Lancer l'outil sur le holorouter
 
-Le holorouter tourne sous Photon OS 5 et fournit Python 3.11, OpenSSH 9.1 et git. L'outil n'a besoin de rien d'autre. Il n'utilise que la bibliothèque standard de Python : il n'y a donc aucun paquet à installer et pas de `pip`. Le holorouter atteint aussi les réseaux du lab et l'hôte ESXi ou le vCenter externe : l'outil peut donc y tourner sans jumphost. La configuration, la récupération des mots de passe, un arrêt, un démarrage et les réparations fonctionnent tous depuis le holorouter. Sur le holorouter, l'outil laisse toujours le routeur tranquille, car il trouve l'adresse du routeur parmi celles de la machine. En root sur le holorouter :
+Le holorouter tourne sous Photon OS 5 et fournit Python 3.11, OpenSSH 9.1 et git. L'outil n'a besoin de rien d'autre. Il n'utilise que la bibliothèque standard de Python : il n'y a donc aucun paquet à installer et pas de `pip`. Le holorouter atteint aussi les réseaux du lab et l'hôte ESXi ou le vCenter externe : l'outil peut donc y tourner sans jumphost. La configuration, la récupération des mots de passe, un arrêt, un démarrage et les réparations fonctionnent tous depuis le holorouter. Les commandes sont saisies en root sur le holorouter, par SSH :
 
 ```sh
+ssh root@<holorouter>
+
+# sur le holorouter : pas d'étape de paquets
 git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
-cd holodeck-startup-shutdown && ./tools/check.sh
-python3 -I ./holodeck-startup-shutdown      # le menu ; le premier lancement ouvre la configuration
+cd holodeck-startup-shutdown
+./tools/check.sh                                 # tests hors ligne, se termine par OK
+python3 -I ./holodeck-startup-shutdown           # le menu ; le premier lancement ouvre la configuration
+
+# les mêmes actions en commandes
+export HSS_OUTER_PASSWORD='...'
+python3 -I ./holodeck-startup-shutdown plan                 # lecture seule
+nohup python3 -I ./holodeck-startup-shutdown shutdown --execute --yes > run.out 2>&1 &
+nohup python3 -I ./holodeck-startup-shutdown start --execute --yes > run.out 2>&1 &
+python3 -I ./holodeck-startup-shutdown status               # où en est l'exécution
+python3 -I ./holodeck-startup-shutdown web                  # écoute sur 127.0.0.1:8765 du holorouter
 ```
 
-La page web écoute sur 127.0.0.1 ; depuis une autre machine, elle est accessible par un tunnel SSH : `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, puis `http://127.0.0.1:8765/`. Une exécution lancée depuis la page web est un processus à part et survit à une session SSH coupée. Une exécution lancée à l'invite SSH s'arrête avec la session, sauf si elle est lancée avec `nohup`.
+Sur le holorouter, l'outil laisse toujours le routeur tranquille : il trouve l'adresse du routeur parmi celles de la machine, donc un arrêt ne l'éteint pas et un démarrage ne l'allume pas.
+
+La page web écoute sur 127.0.0.1 ; depuis une autre machine, elle est accessible par un tunnel SSH : `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, puis `http://127.0.0.1:8765/`. Une exécution lancée depuis la page web est un processus à part et survit à une session SSH coupée. Une exécution lancée à l'invite SSH s'arrête avec la session, sauf si elle est lancée avec `nohup`, comme ci-dessus.
+
+### Ce qui diffère entre les deux chemins
+
+| | Depuis un jumphost | Depuis le holorouter |
+| --- | --- | --- |
+| Paquets à installer | `git`, `python3`, `openssh-client` | aucun : Python 3.11, OpenSSH 9.1 et git sont déjà là |
+| Où les commandes sont saisies | le shell d'un utilisateur sur le jumphost | root sur le holorouter, par SSH |
+| Réseau | une route vers les réseaux du lab par le holorouter, et l'accès à l'hôte ESXi ou au vCenter externe | rien à ajouter : le holorouter atteint les deux |
+| La VM du holorouter | éteinte en dernier à l'arrêt et allumée en premier au démarrage, sauf si elle est [laissée tranquille](#laisser-le-holorouter-tranquille) | toujours laissée tranquille, détecté par l'outil |
+| Questions de la configuration et du menu | la configuration demande s'il faut laisser le holorouter tranquille, et l'entrée d'arrêt du menu demande s'il faut le laisser allumé | aucune des deux questions n'est posée |
+| Page web | `http://127.0.0.1:8765/` sur le jumphost | la même adresse par un tunnel SSH |
+| Exécutions longues | le menu ou une commande dans un terminal local | la page web ou `nohup`, car l'exécution s'arrête avec la session SSH |
+
+Les commandes dont un chemin a besoin et pas l'autre :
+
+```sh
+# jumphost seulement
+sudo apt update
+sudo apt install -y git python3 openssh-client
+python3 -I ./holodeck-startup-shutdown shutdown --execute --leave-router    # facultatif
+python3 -I ./holodeck-startup-shutdown start --execute --leave-router       # facultatif
+
+# holorouter seulement
+ssh root@<holorouter>
+nohup python3 -I ./holodeck-startup-shutdown shutdown --execute --yes > run.out 2>&1 &
+ssh -L 8765:127.0.0.1:8765 root@<holorouter>      # depuis la machine qui a le navigateur
+```
 
 ### Laisser le holorouter tranquille
 
-Par défaut, un arrêt éteint le holorouter en dernier et un démarrage l'allume en premier. Avec `leave_router = true` sous `[behaviour]` dans la configuration, un oui à la question de la configuration, ou `--leave-router` sur `shutdown` et `start`, l'outil n'éteint ni n'allume jamais le routeur. Un démarrage demande alors que le routeur tourne déjà et refuse s'il ne répond pas au DNS.
+Par défaut, un arrêt depuis un jumphost éteint le holorouter en dernier et un démarrage l'allume en premier. Avec `leave_router = true` sous `[behaviour]` dans la configuration, un oui à la question de la configuration, ou `--leave-router` sur `shutdown` et `start`, l'outil n'éteint ni n'allume jamais le routeur. Un démarrage demande alors que le routeur tourne déjà et refuse s'il ne répond pas au DNS.
 
 ## Le lab
 
@@ -63,6 +129,14 @@ Les hôtes imbriqués tournent sur un vCenter avec deux serveurs Dell, et l'outi
 ## Premier lancement : la configuration
 
 Lancé sans argument dans un terminal, l'outil affiche un menu. Au premier lancement, il propose la configuration.
+
+**Saisi sur le jumphost** (même commande sur le holorouter) :
+
+```sh
+python3 -I ./holodeck-startup-shutdown            # le menu ; la configuration seule est la commande init
+```
+
+Sur le holorouter, la configuration saute sa dernière question, car le routeur y est toujours laissé tranquille.
 
 ![Le premier lancement de holodeck-startup-shutdown : un avertissement, une note indiquant que la configuration demande où tournent les VM Holodeck et le mot de passe admin@local de SDDC Manager, et la question Run the setup now](/images/holodeck-power/first-run.webp)
 
@@ -96,6 +170,14 @@ python3 -I ./holodeck-startup-shutdown init --yes --outer-url <adresse>
 
 La découverte est en lecture seule. Elle demande à SDDC Manager les domaines, les clusters, les hôtes et les NSX Manager, à chaque vCenter son Supervisor et ses clusters VKS, et au vCenter externe les VM Holodeck. Elle liste aussi ce qu'elle ne gère pas : les hôtes imbriqués hors de tout domaine, laissés tels quels, et un Global Manager NSX Federation, qu'elle arrête et démarre comme une simple VM.
 
+Dans cette exécution, la découverte faisait partie de la configuration. Ensuite, c'est l'entrée 8 du menu, ou la commande.
+
+**Saisi sur le jumphost** (même commande sur le holorouter) :
+
+```sh
+python3 -I ./holodeck-startup-shutdown discover
+```
+
 ![Le résultat de la découverte : le domaine de management avec 4 hôtes et un Supervisor RUNNING/READY avec un cluster VKS, wld01-a avec 3 hôtes et deux clusters VKS, wld03-a avec son vCenter éteint, le runtime des services VCF avec 7 nodes, VCF Automation avec 1 node, VCF Operations, et les hôtes et appliances NSX laissés de côté](/images/holodeck-power/discovery.webp)
 
 Le résultat est enregistré comme inventaire. La configuration affiche ensuite le plan d'arrêt (en lecture seule) et ouvre le menu.
@@ -104,13 +186,26 @@ Le résultat est enregistré comme inventaire. La configuration affiche ensuite 
 
 ## La vérification avant l'arrêt
 
-L'entrée 5 du menu lance `status`, puis `health`, qui envoie à chaque appliance une requête à laquelle elle doit répondre : une connexion vCenter, l'état de configuration et Kubernetes du Supervisor, l'état du cluster NSX, l'état du cluster VCF Operations et un appel à l'API de SDDC Manager. Pour chaque runtime VCF, elle appelle l'API du runtime et vérifie qu'il s'est rétabli après son dernier démarrage : nodes Ready, aucun cordonné, pas de power-off marker. Pour chaque cluster VKS, elle vérifie le cluster et chaque node.
+**Saisi sur le jumphost** (même commande sur le holorouter) :
+
+```sh
+python3 -I ./holodeck-startup-shutdown status
+python3 -I ./holodeck-startup-shutdown health
+```
+
+L'entrée 5 du menu, utilisée dans cette exécution, lance les deux : `status`, puis `health`, qui envoie à chaque appliance une requête à laquelle elle doit répondre : une connexion vCenter, l'état de configuration et Kubernetes du Supervisor, l'état du cluster NSX, l'état du cluster VCF Operations et un appel à l'API de SDDC Manager. Pour chaque runtime VCF, elle appelle l'API du runtime et vérifie qu'il s'est rétabli après son dernier démarrage : nodes Ready, aucun cordonné, pas de power-off marker. Pour chaque cluster VKS, elle vérifie le cluster et chaque node.
 
 ![La vérification avant l'arrêt : les VM externes allumées, puis vCenter, Supervisor et NSX ok pour les deux domaines, VCF Operations ONLINE, SDDC Manager qui répond, les deux runtimes VCF rétablis, les trois clusters VKS Provisioned avec chaque node Ready, et All answering](/images/holodeck-power/health-before.webp)
 
 ### Les services des runtimes VCF
 
 `health` liste aussi chaque service du runtime des services de gestion VCF et de VCF Automation, et la commande `services` (entrée `s` du menu, ou le bouton Check services de la page web) les détaille. Elle lit l'API du runtime sur le port 5480 avec le même compte que l'arrêt du runtime, sans SSH. Pour chaque service, elle donne l'état et la version, ainsi que le résultat des vérifications que le runtime fait sur lui-même. Elle liste aussi les nodes avec leurs conditions : Ready, pression disque, mémoire ou PID, erreurs d'E/S, arrêt XFS et blocage du noyau.
+
+**Saisi sur le jumphost** (même commande sur le holorouter) :
+
+```sh
+python3 -I ./holodeck-startup-shutdown services
+```
 
 Un service qui n'est pas Running, une vérification critique en échec ou un node en difficulté compte comme en panne. Une vérification non critique en échec est un avertissement : elle est affichée, ne bloque jamais un arrêt et ne fait jamais échouer un démarrage. Sur ce lab en VCF 9.1.2, la vérification a trouvé les onze services Running et 42 vérifications sur 43 réussies. Le seul échec était une vérification non critique de fluentd. VCF Automation était éteint pendant cette vérification :
 
@@ -131,7 +226,17 @@ VCF Automation (auto-platform-a): OFF  no node VM powered on
 
 ## L'arrêt
 
-L'arrêt affiche d'abord son plan, puis pose trois questions : vérifier d'abord et refuser si quelque chose ne va pas (oui par défaut), arrêter de force une VM dont l'arrêt propre ne se termine pas (non par défaut), et sauvegarder d'abord les NSX Manager et SDDC Manager (oui par défaut). Une confirmation à taper vient en dernier.
+Cette exécution a utilisé l'entrée 2 du menu. Avec les réponses données ici, elle équivaut à cette commande.
+
+**Saisi sur le jumphost** (même commande sur le holorouter) :
+
+```sh
+python3 -I ./holodeck-startup-shutdown shutdown --execute --require-healthy
+```
+
+Depuis le holorouter, la commande est identique et le routeur reste allumé à la fin.
+
+L'entrée du menu affiche d'abord le plan, puis pose ses questions : vérifier d'abord et refuser si quelque chose ne va pas (oui par défaut, `--require-healthy`), arrêter de force une VM dont l'arrêt propre ne se termine pas (non par défaut, `--allow-force-off`), et sauvegarder d'abord les NSX Manager et SDDC Manager (oui par défaut ; un non ajoute `--no-backups`). Sur un jumphost dont la configuration ne laisse pas déjà le routeur tranquille, une dernière question propose de laisser le holorouter allumé (non par défaut, `--leave-router`). Une confirmation à taper vient en dernier.
 
 ![Les questions de l'arrêt : vérification d'abord, pas d'arrêt forcé, sauvegardes NSX et SDDC Manager, la vérification qui répond all healthy, et la confirmation tapée shutdown](/images/holodeck-power/shutdown-questions.webp)
 
@@ -165,6 +270,16 @@ Juste avant l'arrêt de vSAN, l'outil arrête toute VM encore allumée. Dans cet
 
 ## Le démarrage
 
+Cette exécution a utilisé l'entrée 3 du menu, qui correspond à cette commande.
+
+**Saisi sur le jumphost** (même commande sur le holorouter) :
+
+```sh
+python3 -I ./holodeck-startup-shutdown start --execute
+```
+
+Depuis le holorouter, la commande est identique ; le routeur tourne déjà et l'outil ne l'allume pas. L'entrée du menu affiche le plan, puis demande s'il faut aussi démarrer VCF Automation (`--with-automation`) et s'il faut autoriser les réparations (`--allow-repairs`). Les deux sont aussi des réglages de la configuration.
+
 Le démarrage rejoue l'enregistrement de l'arrêt à l'envers et ne démarre que ce qui tournait au moment de l'arrêt.
 
 ![Le plan de démarrage : le routeur, puis mgmt-a avec ses hôtes, le vCenter de management qui démarre seul, le vSAN Restart Cluster et chaque VM enregistrée par niveau, puis wld01-a avec reboot_helper recover, et les vérifications finales](/images/holodeck-power/start-plan.webp)
@@ -193,11 +308,29 @@ Le démarrage se termine par des vérifications : les horloges, vSAN (pas de con
 
 ## La vérification après le démarrage
 
+De nouveau l'entrée 5 du menu.
+
+**Saisi sur le jumphost** (même commande sur le holorouter) :
+
+```sh
+python3 -I ./holodeck-startup-shutdown status
+python3 -I ./holodeck-startup-shutdown health
+```
+
 ![La vérification après le démarrage : chaque appliance, les deux runtimes VCF et les trois clusters VKS ok, et All answering](/images/holodeck-power/health-after.webp)
 
 ## Suivre l'exécution sur la page web
 
-L'entrée `w` du menu, ou `holodeck-startup-shutdown web`, sert une page sur le jumphost (sur 127.0.0.1 par défaut) avec la tâche, son étape en cours, l'enregistrement de l'arrêt, les hôtes de chaque domaine et les logs en direct. La page a aussi les boutons d'arrêt et de démarrage, et le diagnostic et les réparations du Supervisor.
+**Saisi sur le jumphost** (sur le holorouter, la même commande plus un tunnel SSH) :
+
+```sh
+python3 -I ./holodeck-startup-shutdown web
+
+# seulement quand l'outil tourne sur le holorouter, depuis la machine qui a le navigateur
+ssh -L 8765:127.0.0.1:8765 root@<holorouter>
+```
+
+L'entrée `w` du menu, ou la commande `web`, sert une page sur la machine où tourne l'outil (sur 127.0.0.1, port 8765 par défaut) avec la tâche, son étape en cours, l'enregistrement de l'arrêt, les hôtes de chaque domaine et les logs en direct. La page a aussi les boutons d'arrêt et de démarrage, et le diagnostic et les réparations du Supervisor.
 
 Pendant l'arrêt :
 
@@ -209,7 +342,7 @@ Pendant le démarrage :
 
 ## Prérequis
 
-L'outil tourne sur une machine Linux, ou sur le holorouter lui-même. Le holorouter a déjà tout ce qu'il faut à l'outil (Python 3.11, OpenSSH 9.1 et git) : rien n'est à y installer, voir [Lancer l'outil sur le holorouter](#lancer-loutil-sur-le-holorouter). L'exécution de cet article a utilisé un jumphost Ubuntu.
+L'outil tourne sur une machine Linux, ou sur le holorouter lui-même. Le holorouter remplit déjà chaque ligne de ce tableau (Python 3.11, OpenSSH 9.1 et git) : rien n'est à y installer, voir [Lancer l'outil sur le holorouter](#lancer-loutil-sur-le-holorouter). L'exécution de cet article a utilisé un jumphost Ubuntu.
 
 | Besoin | Détail |
 | --- | --- |
@@ -224,41 +357,11 @@ Un vCenter 9.1 verrouille son compte root après trois échecs de connexion, et 
 
 ## Installation
 
-Ces étapes valent pour Ubuntu 24.04 ou plus récent. Sur une autre distribution, installez les mêmes paquets avec son gestionnaire de paquets. Sur le holorouter, l'étape 1 est inutile : son Python est déjà là.
-
-**1. Installer les paquets.**
-
-```sh
-sudo apt update
-sudo apt install -y git python3 openssh-client
-python3 --version     # 3.11 ou plus récent
-ssh -V                # OpenSSH 8.4 ou plus récent
-```
-
-**2. Cloner le dépôt et lancer les tests hors ligne.** Les tests rejouent des réponses d'API enregistrées et n'ont donc besoin d'aucun lab.
-
-```sh
-git clone https://github.com/sorinplaton/holodeck-startup-shutdown.git
-cd holodeck-startup-shutdown
-./tools/check.sh      # se termine par OK
-```
-
-**3. Lancer la configuration** avec le lab en marche. Sans argument, l'outil ouvre le menu, qui propose au premier lancement la configuration décrite plus haut ; elle écrit aussi le fichier des mots de passe. Elle se termine par une découverte en lecture seule et propose d'afficher le plan d'arrêt. Elle n'éteint rien.
-
-```sh
-python3 -I ./holodeck-startup-shutdown
-```
+Les commandes des deux chemins sont en haut de l'article : [Depuis un jumphost](#depuis-un-jumphost) et [Lancer l'outil sur le holorouter](#lancer-loutil-sur-le-holorouter). Le premier lancement du menu propose la configuration décrite plus haut ; elle écrit aussi le fichier des mots de passe. Elle se termine par une découverte en lecture seule et propose d'afficher le plan d'arrêt. Elle n'éteint rien.
 
 La configuration est écrite dans `~/.config/holodeck-startup-shutdown/config.toml` et ne contient aucun mot de passe. L'inventaire, l'enregistrement de l'arrêt et le journal vont dans `~/.local/state/holodeck-startup-shutdown/`.
 
-Pour lancer les commandes sans le menu, donnez le mot de passe externe dans `HSS_OUTER_PASSWORD`, ou dans un fichier lisible par votre seul utilisateur, indiqué par `outer.password_file` dans la configuration :
-
-```sh
-export HSS_OUTER_PASSWORD='...'
-python3 -I ./holodeck-startup-shutdown plan                 # lecture seule
-python3 -I ./holodeck-startup-shutdown shutdown --execute
-python3 -I ./holodeck-startup-shutdown start --execute
-```
+Les commandes prennent le mot de passe externe dans `HSS_OUTER_PASSWORD`, ou dans un fichier lisible par votre seul utilisateur, indiqué par `outer.password_file` dans la configuration. Le menu le demande une fois par session.
 
 Chaque entrée du menu existe aussi en commande, par exemple `init`, `plan`, `status`, `health`, `services` et `web`. Sans `--execute`, `shutdown` et `start` affichent seulement le plan. Chaque étape et le document ou la KB Broadcom qu'elle suit sont listés dans [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
 
@@ -287,7 +390,7 @@ Dans un navigateur, le VCF Installer affiche chaque mot de passe généré penda
 
 ### Réparations depuis le holorouter
 
-`supervisor-fix` tourne sur le holorouter comme les autres commandes. Pour un domaine donné, la commande vérifie le Supervisor et le vCenter qui l'entoure sans rien modifier. Les vérifications couvrent l'API du vCenter, NSX Manager et les edges, le service wcp, les tâches d'hôte bloquées, les agents HA, les ports et les adaptateurs NSX, les VM du control plane et leur clé, l'état du Supervisor et les clusters VKS. Chaque vérification s'affiche en ok, WARN, FAIL ou BLOCK avec l'identifiant de la correction qui y répond, et la sortie se termine par la liste des corrections proposées.
+`supervisor-fix` tourne sur le holorouter comme les autres commandes, et les deux commandes ci-dessous sont les mêmes sur un jumphost. Dans le menu, c'est l'entrée 6, qui affiche le diagnostic puis propose d'appliquer les corrections proposées. Pour un domaine donné, la commande vérifie le Supervisor et le vCenter qui l'entoure sans rien modifier. Les vérifications couvrent l'API du vCenter, NSX Manager et les edges, le service wcp, les tâches d'hôte bloquées, les agents HA, les ports et les adaptateurs NSX, les VM du control plane et leur clé, l'état du Supervisor et les clusters VKS. Chaque vérification s'affiche en ok, WARN, FAIL ou BLOCK avec l'identifiant de la correction qui y répond, et la sortie se termine par la liste des corrections proposées.
 
 Avec `--execute`, la commande applique les corrections proposées dans un ordre fixe. `--fix ID[,ID]` n'applique que les corrections nommées et `--list-fixes` affiche les identifiants. Une correction qui redémarre vpxd, spherelet ou la VM du control plane demande aussi `--allow-repairs`, et `--yes` supprime la confirmation. La commande refuse de tourner pendant un arrêt ou un démarrage en cours, et elle ne répare rien tant qu'une vérification est bloquante. Après les corrections, elle relance le diagnostic et indique soit que toutes les vérifications passent, soit lesquelles échouent encore.
 

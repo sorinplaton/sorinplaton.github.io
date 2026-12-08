@@ -49,6 +49,12 @@ python3 -I ./holodeck-startup-shutdown web                  # http://127.0.0.1:8
 
 The offline tests replay recorded API answers, so they need no lab. The setup needs the lab running.
 
+- `./tools/check.sh`: the lint and the offline tests. It touches neither the network nor the lab.
+- `python3 -I`: Python's isolated mode. It ignores the `PYTHON*` environment variables and the user's own site-packages, so only the standard library and the clone are loaded.
+- `./holodeck-startup-shutdown`: the launcher at the root of the clone. A word after it (`plan`, `shutdown`, `start`, `web`) is a plain command; with none, the menu opens.
+- `HSS_OUTER_PASSWORD='...'`: the password of the outer target, the ESXi host or vCenter that runs the Holodeck VMs, in place of the dots. The plain commands read it from this variable and the tool never stores it. The menu asks for it at a prompt.
+- `--execute`: without it, `shutdown` and `start` only print their plan. With it they ask for a typed confirmation, then run.
+
 ### Running the tool on the holorouter
 
 The holorouter runs Photon OS 5 and ships Python 3.11, OpenSSH 9.1 and git. The tool needs nothing else. It uses the Python standard library only, so there is no package to install and no `pip`. The holorouter also reaches both the lab networks and the outer ESXi host or vCenter, so the tool can run there without a jump host. The setup, the password retrieval, a shutdown, a start and the repairs all work from it. The commands are typed as root on the holorouter, over SSH:
@@ -74,6 +80,12 @@ python3 -I ./holodeck-startup-shutdown web                  # listens on 127.0.0
 On the holorouter the tool always leaves the router alone: it finds the router's address among the machine's own, so a shutdown does not power it off and a start does not power it on.
 
 The web page listens on 127.0.0.1, so from another machine it is reached through an SSH tunnel: `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, then `http://127.0.0.1:8765/`. A run started from the web page is its own process and survives a dropped SSH session. A run started at the SSH prompt stops with the session unless it is started with `nohup`, as above.
+
+- `<holorouter>`: the address of the holorouter as seen from the machine where `ssh` is typed.
+- `nohup ... > run.out 2>&1 &`: the run goes to the background and survives the end of the SSH session. Its output goes to `run.out` in the current directory.
+- `--yes`: no confirmation prompt, which a background run could not answer.
+- `status`: the job, its current step, the shutdown record and the power state of the Holodeck VMs.
+- `ssh -L 8765:127.0.0.1:8765`: forwards port 8765 of the local machine to port 8765 on the holorouter's 127.0.0.1, where the web page listens.
 
 ### What differs between the two paths
 
@@ -366,7 +378,7 @@ The commands for both paths are at the top of the post: [From a jump host](#from
 
 The config goes to `~/.config/holodeck-startup-shutdown/config.toml` and holds no passwords. The inventory, the shutdown record and the log go to `~/.local/state/holodeck-startup-shutdown/`.
 
-The plain commands take the outer password from `HSS_OUTER_PASSWORD`, or from a file that only your user can read, named by `outer.password_file` in the config. The menu asks for it once per session.
+The plain commands take the outer password from `HSS_OUTER_PASSWORD`, or from a file that only your user can read, named by `password_file` under `[outer]` in the config. The menu asks for it once per session.
 
 Every menu entry is also a plain command, for example `init`, `plan`, `status`, `health`, `services` and `web`. Without `--execute`, `shutdown` and `start` only print the plan. The steps and the Broadcom document or KB behind each one are in [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
 
@@ -374,13 +386,13 @@ To update the tool, run `git pull` in the clone. To remove it, delete the clone 
 
 ### The passwords file
 
-The setup writes the file. After a password rotation, `passwords-export` writes it again. It asks for the `admin@local` password, or takes it from `HSS_SDDC_PASSWORD`, and overwrites an existing file only with `--force`:
+The setup writes the file. After a password rotation, `passwords-export` writes it again. It asks for the `admin@local` password, or takes it from `HSS_SDDC_PASSWORD`, and overwrites an existing file only with `--force`. `--sddc` is the SDDC Manager FQDN or address (by default the one in the config) and `--out` is the file to write (by default `~/vcf-passwords.json`):
 
 ```sh
 python3 -I ./holodeck-startup-shutdown passwords-export --sddc sddcmanager-a.site-a.vcf.lab --out ~/vcf-passwords.json --force
 ```
 
-The setup and `passwords-export` make the same two SDDC Manager API calls: a token request as `admin@local`, then `GET /v1/credentials`. The same calls with curl give a file the tool reads as is:
+The setup and `passwords-export` make the same two SDDC Manager API calls: a token request as `admin@local`, then `GET /v1/credentials`. The same calls with curl give a file the tool reads as is. They need `curl` and `jq`. `curl -sk` is silent and accepts the lab certificate without checking it, the dots stand for the `admin@local` password, `jq -r .accessToken` takes the token out of the answer, and `umask 077` makes the file readable by its owner only:
 
 ```sh
 SDDC=sddcmanager-a.site-a.vcf.lab
@@ -395,11 +407,11 @@ In a browser, the VCF Installer shows each generated password during the deploym
 
 ### Repairs from the holorouter
 
-`supervisor-fix` runs on the holorouter like the other commands, and the two commands below are the same on a jump host. In the menu it is entry 6, which shows the diagnosis and then offers to apply the suggested fixes. Given a domain, it checks the Supervisor and the vCenter around it and changes nothing. The checks cover the vCenter API, NSX Manager and the edges, the wcp service, hanging host tasks, the HA agents, the NSX ports and adapters, the control plane VMs and their key, the Supervisor status and the VKS clusters. Each check prints as ok, WARN, FAIL or BLOCK with the fix id that addresses it, and the output ends with the list of suggested fixes.
+`supervisor-fix` runs on the holorouter like the other commands, and the two commands below are the same on a jump host. In the menu it is entry 6, which shows the diagnosis and then offers to apply the suggested fixes. Given a domain name as discovery reports it (`wld01-a` and `mgmt-a` on this lab), it checks the Supervisor and the vCenter around it and changes nothing. The checks cover the vCenter API, NSX Manager and the edges, the wcp service, hanging host tasks, the HA agents, the NSX ports and adapters, the control plane VMs and their key, the Supervisor status and the VKS clusters. Each check prints as ok, WARN, FAIL or BLOCK with the fix id that addresses it, and the output ends with the list of suggested fixes.
 
 With `--execute` the command applies the suggested fixes in a fixed order. `--fix ID[,ID]` applies only the fixes named and `--list-fixes` prints the ids. A fix that restarts vpxd, spherelet or the control plane VM also needs `--allow-repairs`, and `--yes` skips the confirmation. The command refuses while a shutdown or start job is running, and it does not repair while a check is blocking. After the fixes it runs the diagnosis again and reports either that every check passes or which checks still fail.
 
-**Host maintenance-mode tasks.** Hosts powered off in maintenance mode start a `HostPowerMode::maintenance` task at boot that can hang. vCenter then counts the host as not active, and the HA agents do not install. The check fails when such a task has been running for more than five minutes. The `tasks` fix cancels the tasks that can be cancelled. If any remain, it runs `vmon-cli -r vpxd` in the vCenter shell and waits for the vCenter API:
+**Host maintenance-mode tasks.** Hosts powered off in maintenance mode start a `HostPowerMode::maintenance` task at boot that can hang. vCenter then counts the host as not active, and the HA agents do not install. The check fails when such a task has been running for more than five minutes. The `tasks` fix cancels the tasks that can be cancelled. If any remain, it runs `vmon-cli -r vpxd` (a vpxd restart) in the vCenter shell and waits for the vCenter API:
 
 ```sh
 export HSS_OUTER_PASSWORD='...'

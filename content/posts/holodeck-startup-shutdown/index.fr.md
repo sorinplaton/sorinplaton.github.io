@@ -49,6 +49,12 @@ python3 -I ./holodeck-startup-shutdown web                  # http://127.0.0.1:8
 
 Les tests hors ligne rejouent des réponses d'API enregistrées et n'ont donc besoin d'aucun lab. La configuration demande que le lab soit en marche.
 
+- `./tools/check.sh` : le lint et les tests hors ligne. Le script ne touche ni au réseau ni au lab.
+- `python3 -I` : le mode isolé de Python. Il ignore les variables d'environnement `PYTHON*` et les site-packages de l'utilisateur, donc seuls la bibliothèque standard et le clone sont chargés.
+- `./holodeck-startup-shutdown` : le lanceur à la racine du clone. Un mot à la suite (`plan`, `shutdown`, `start`, `web`) est une commande ; sans rien, le menu s'ouvre.
+- `HSS_OUTER_PASSWORD='...'` : le mot de passe de la cible externe, l'hôte ESXi ou le vCenter qui fait tourner les VM Holodeck, à la place des points. Les commandes le lisent dans cette variable et l'outil ne l'enregistre jamais. Le menu le demande à l'invite.
+- `--execute` : sans cette option, `shutdown` et `start` affichent seulement leur plan. Avec elle, ils demandent une confirmation à taper, puis s'exécutent.
+
 ### Lancer l'outil sur le holorouter
 
 Le holorouter tourne sous Photon OS 5 et fournit Python 3.11, OpenSSH 9.1 et git. L'outil n'a besoin de rien d'autre. Il n'utilise que la bibliothèque standard de Python : il n'y a donc aucun paquet à installer et pas de `pip`. Le holorouter atteint aussi les réseaux du lab et l'hôte ESXi ou le vCenter externe : l'outil peut donc y tourner sans jumphost. La configuration, la récupération des mots de passe, un arrêt, un démarrage et les réparations fonctionnent tous depuis le holorouter. Les commandes sont saisies en root sur le holorouter, par SSH :
@@ -74,6 +80,12 @@ python3 -I ./holodeck-startup-shutdown web                  # écoute sur 127.0.
 Sur le holorouter, l'outil laisse toujours le routeur tranquille : il trouve l'adresse du routeur parmi celles de la machine, donc un arrêt ne l'éteint pas et un démarrage ne l'allume pas.
 
 La page web écoute sur 127.0.0.1 ; depuis une autre machine, elle est accessible par un tunnel SSH : `ssh -L 8765:127.0.0.1:8765 root@<holorouter>`, puis `http://127.0.0.1:8765/`. Une exécution lancée depuis la page web est un processus à part et survit à une session SSH coupée. Une exécution lancée à l'invite SSH s'arrête avec la session, sauf si elle est lancée avec `nohup`, comme ci-dessus.
+
+- `<holorouter>` : l'adresse du holorouter vue depuis la machine où `ssh` est saisi.
+- `nohup ... > run.out 2>&1 &` : l'exécution passe en arrière-plan et survit à la fin de la session SSH. Sa sortie va dans `run.out`, dans le répertoire courant.
+- `--yes` : pas de demande de confirmation, à laquelle une exécution en arrière-plan ne pourrait pas répondre.
+- `status` : la tâche, son étape en cours, l'enregistrement de l'arrêt et l'état d'alimentation des VM Holodeck.
+- `ssh -L 8765:127.0.0.1:8765` : redirige le port 8765 de la machine locale vers le port 8765 du 127.0.0.1 du holorouter, où écoute la page web.
 
 ### Ce qui diffère entre les deux chemins
 
@@ -366,7 +378,7 @@ Les commandes des deux chemins sont en haut de l'article : [Depuis un jumphost](
 
 La configuration est écrite dans `~/.config/holodeck-startup-shutdown/config.toml` et ne contient aucun mot de passe. L'inventaire, l'enregistrement de l'arrêt et le journal vont dans `~/.local/state/holodeck-startup-shutdown/`.
 
-Les commandes prennent le mot de passe externe dans `HSS_OUTER_PASSWORD`, ou dans un fichier lisible par votre seul utilisateur, indiqué par `outer.password_file` dans la configuration. Le menu le demande une fois par session.
+Les commandes prennent le mot de passe externe dans `HSS_OUTER_PASSWORD`, ou dans un fichier lisible par votre seul utilisateur, indiqué par `password_file` sous `[outer]` dans la configuration. Le menu le demande une fois par session.
 
 Chaque entrée du menu existe aussi en commande, par exemple `init`, `plan`, `status`, `health`, `services` et `web`. Sans `--execute`, `shutdown` et `start` affichent seulement le plan. Chaque étape et le document ou la KB Broadcom qu'elle suit sont listés dans [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
 
@@ -374,13 +386,13 @@ Pour mettre l'outil à jour, lancez `git pull` dans le clone. Pour le retirer, s
 
 ### Le fichier des mots de passe
 
-La configuration écrit le fichier. Après une rotation des mots de passe, `passwords-export` l'écrit de nouveau. La commande demande le mot de passe `admin@local`, ou le prend dans `HSS_SDDC_PASSWORD`, et n'écrase un fichier existant qu'avec `--force` :
+La configuration écrit le fichier. Après une rotation des mots de passe, `passwords-export` l'écrit de nouveau. La commande demande le mot de passe `admin@local`, ou le prend dans `HSS_SDDC_PASSWORD`, et n'écrase un fichier existant qu'avec `--force`. `--sddc` est le FQDN ou l'adresse de SDDC Manager (par défaut celui de la configuration) et `--out` est le fichier à écrire (par défaut `~/vcf-passwords.json`) :
 
 ```sh
 python3 -I ./holodeck-startup-shutdown passwords-export --sddc sddcmanager-a.site-a.vcf.lab --out ~/vcf-passwords.json --force
 ```
 
-La configuration et `passwords-export` font les deux mêmes appels à l'API de SDDC Manager : une demande de jeton en tant que `admin@local`, puis `GET /v1/credentials`. Les mêmes appels avec curl donnent un fichier que l'outil lit tel quel :
+La configuration et `passwords-export` font les deux mêmes appels à l'API de SDDC Manager : une demande de jeton en tant que `admin@local`, puis `GET /v1/credentials`. Les mêmes appels avec curl donnent un fichier que l'outil lit tel quel. Ils demandent `curl` et `jq`. `curl -sk` est silencieux et accepte le certificat du lab sans le vérifier, les points remplacent le mot de passe `admin@local`, `jq -r .accessToken` extrait le jeton de la réponse, et `umask 077` rend le fichier lisible par son seul propriétaire :
 
 ```sh
 SDDC=sddcmanager-a.site-a.vcf.lab
@@ -395,11 +407,11 @@ Dans un navigateur, le VCF Installer affiche chaque mot de passe généré penda
 
 ### Réparations depuis le holorouter
 
-`supervisor-fix` tourne sur le holorouter comme les autres commandes, et les deux commandes ci-dessous sont les mêmes sur un jumphost. Dans le menu, c'est l'entrée 6, qui affiche le diagnostic puis propose d'appliquer les corrections proposées. Pour un domaine donné, la commande vérifie le Supervisor et le vCenter qui l'entoure sans rien modifier. Les vérifications couvrent l'API du vCenter, NSX Manager et les edges, le service wcp, les tâches d'hôte bloquées, les agents HA, les ports et les adaptateurs NSX, les VM du control plane et leur clé, l'état du Supervisor et les clusters VKS. Chaque vérification s'affiche en ok, WARN, FAIL ou BLOCK avec l'identifiant de la correction qui y répond, et la sortie se termine par la liste des corrections proposées.
+`supervisor-fix` tourne sur le holorouter comme les autres commandes, et les deux commandes ci-dessous sont les mêmes sur un jumphost. Dans le menu, c'est l'entrée 6, qui affiche le diagnostic puis propose d'appliquer les corrections proposées. Pour un nom de domaine tel que la découverte le donne (`wld01-a` et `mgmt-a` sur ce lab), la commande vérifie le Supervisor et le vCenter qui l'entoure sans rien modifier. Les vérifications couvrent l'API du vCenter, NSX Manager et les edges, le service wcp, les tâches d'hôte bloquées, les agents HA, les ports et les adaptateurs NSX, les VM du control plane et leur clé, l'état du Supervisor et les clusters VKS. Chaque vérification s'affiche en ok, WARN, FAIL ou BLOCK avec l'identifiant de la correction qui y répond, et la sortie se termine par la liste des corrections proposées.
 
 Avec `--execute`, la commande applique les corrections proposées dans un ordre fixe. `--fix ID[,ID]` n'applique que les corrections nommées et `--list-fixes` affiche les identifiants. Une correction qui redémarre vpxd, spherelet ou la VM du control plane demande aussi `--allow-repairs`, et `--yes` supprime la confirmation. La commande refuse de tourner pendant un arrêt ou un démarrage en cours, et elle ne répare rien tant qu'une vérification est bloquante. Après les corrections, elle relance le diagnostic et indique soit que toutes les vérifications passent, soit lesquelles échouent encore.
 
-**Tâches de mode maintenance des hôtes.** Des hôtes éteints en mode maintenance lancent au boot une tâche `HostPowerMode::maintenance` qui peut rester bloquée. vCenter compte alors l'hôte comme inactif, et les agents HA ne s'installent pas. La vérification échoue quand une telle tâche tourne depuis plus de cinq minutes. La correction `tasks` annule les tâches qui peuvent l'être. S'il en reste, elle lance `vmon-cli -r vpxd` dans le shell du vCenter et attend l'API du vCenter :
+**Tâches de mode maintenance des hôtes.** Des hôtes éteints en mode maintenance lancent au boot une tâche `HostPowerMode::maintenance` qui peut rester bloquée. vCenter compte alors l'hôte comme inactif, et les agents HA ne s'installent pas. La vérification échoue quand une telle tâche tourne depuis plus de cinq minutes. La correction `tasks` annule les tâches qui peuvent l'être. S'il en reste, elle lance `vmon-cli -r vpxd` (un redémarrage de vpxd) dans le shell du vCenter et attend l'API du vCenter :
 
 ```sh
 export HSS_OUTER_PASSWORD='...'

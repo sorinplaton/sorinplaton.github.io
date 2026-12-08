@@ -297,7 +297,7 @@ python3 -I ./holodeck-startup-shutdown discover
 
 The result is saved as an inventory. The setup then prints the shutdown plan (read-only) and opens the menu.
 
-![The menu: plan, shut down, start, start after a power cut, status and health check, Supervisor check and fixes, VKS reactivation, discovery, setup, web page and quit](/images/holodeck-power/menu.webp)
+![The menu: plan, shut down, start, start after a power cut, status and health check, VCF runtime services, Supervisor check and fixes, VKS reactivation, discovery, setup, web page and quit](/images/holodeck-power/menu.webp)
 
 ## Health check before the shutdown
 
@@ -351,7 +351,7 @@ python3 -I ./holodeck-startup-shutdown shutdown --execute --require-healthy
 
 The menu entry shows the plan first, then asks its questions: check health first and refuse if something is not healthy (default yes, `--require-healthy`), force a VM off when its clean shutdown does not finish (default no, `--allow-force-off`), and back up the NSX Managers and SDDC Manager first (default yes; a no adds `--no-backups`). On a jump host whose config does not already leave the router alone, a last question offers to leave the holorouter running (default no, `--leave-router`). A typed confirmation comes last.
 
-![The shutdown questions: health check first, no forced power-off, NSX and SDDC Manager backups, the health check reporting all healthy, and the confirmation typed as shutdown](/images/holodeck-power/shutdown-questions.webp)
+![The shutdown questions: health check first, no forced power-off, NSX and SDDC Manager backups, and the holorouter not left running](/images/holodeck-power/shutdown-questions.webp)
 
 The workload domain goes first, then the management domain, in the order of the VCF 9.1 documentation.
 

@@ -1,5 +1,5 @@
 ---
-title: "Arrêter et démarrer un lab Holodeck VCF 9.1 dans l'ordre officiel, depuis une installation vierge"
+title: "Arrêter et démarrer un lab Holodeck VCF 9.1 dans l'ordre officiel, depuis une configuration vide"
 date: 2026-12-02
 description: "Un cycle complet de holodeck-startup-shutdown sur un lab Holodeck VCF 9.1, depuis une configuration vide : configuration et découverte, vérification de chaque appliance, de chaque runtime VCF et de chaque cluster VKS, arrêt et démarrage dans l'ordre et avec les méthodes de la documentation VCF 9.1, et la page web locale qui suit l'exécution."
 summary: "Un outil non officiel arrête et démarre un lab Holodeck VCF 9.1 dans l'ordre que donne la documentation VCF 9.1, avec la méthode documentée pour chaque composant. Cet article suit un cycle complet depuis une configuration vide : configuration, découverte, vérification, arrêt et démarrage, avec chaque écran affiché."

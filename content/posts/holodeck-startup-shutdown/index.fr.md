@@ -133,6 +133,8 @@ nohup python3 -I ./holodeck-startup-shutdown shutdown --execute --yes > run.out 
 ssh -L 8765:127.0.0.1:8765 root@<holorouter>      # depuis la machine qui a le navigateur
 ```
 
+Le holorouter n'a besoin ni de `apt` ni de `--leave-router` : Photon OS 5 fournit déjà git, Python et OpenSSH, et l'outil n'éteint ni n'allume jamais la machine sur laquelle il tourne.
+
 ### Fichiers, mot de passe externe et mises à jour
 
 La configuration est écrite dans `~/.config/holodeck-startup-shutdown/config.toml` et ne contient aucun mot de passe. L'inventaire, l'enregistrement de l'arrêt et le journal vont dans `~/.local/state/holodeck-startup-shutdown/`.

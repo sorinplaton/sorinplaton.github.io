@@ -185,7 +185,7 @@ python3 -I ./holodeck-startup-shutdown init --yes --outer-url <address>
 
 ## Discovery
 
-Discovery is read-only. It asks SDDC Manager for the domains, clusters, hosts and NSX Managers, each vCenter for its Supervisor and VKS clusters, and the outer vCenter for the Holodeck VMs. It also lists what it does not manage: nested hosts in no domain, which it leaves as they are, and an NSX Federation Global Manager, which it stops and starts as a plain VM.
+Discovery is read-only. It asks SDDC Manager for the domains, clusters, hosts and NSX Managers, each vCenter for its Supervisor and VKS clusters, and the outer vCenter for the Holodeck VMs. It also lists what it does not manage: nested hosts in no domain, which it leaves as they are, and NSX appliances that SDDC Manager does not know, such as an NSX Federation Global Manager, which it stops and starts as plain VMs. Discovery logs in to the outer target too, so the plain command needs the outer password, in `HSS_OUTER_PASSWORD` or in the `password_file` of the config.
 
 In this run the discovery was part of the setup. Later it is menu entry 8, or the plain command.
 
@@ -195,7 +195,7 @@ In this run the discovery was part of the setup. Later it is menu entry 8, or th
 python3 -I ./holodeck-startup-shutdown discover
 ```
 
-![The discovery result: the management domain with 4 hosts and a Supervisor RUNNING/READY with one VKS cluster, wld01-a with 3 hosts and two VKS clusters, wld03-a with its vCenter off, the VCF services runtime with 7 nodes, VCF Automation with 1 node, VCF Operations, and the hosts and NSX appliances left alone](/images/holodeck-power/discovery.webp)
+![The discovery result: the management domain with 4 hosts and a Supervisor RUNNING/READY with one VKS cluster, wld01-a with 3 hosts and two VKS clusters, wld03-a with its vCenter off, the VCF services runtime with 7 nodes, VCF Automation with 1 node, VCF Operations, the three nested hosts in no domain left as they are, and two NSX appliances not in SDDC Manager stopped and started as plain VMs](/images/holodeck-power/discovery.webp)
 
 The result is saved as an inventory. The setup then prints the shutdown plan (read-only) and opens the menu.
 

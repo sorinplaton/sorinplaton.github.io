@@ -2,7 +2,7 @@
 title: "Shutting down and starting a VCF 9.1 Holodeck lab in Broadcom's order, from a fresh setup"
 date: 2026-12-02
 description: "One full cycle of holodeck-startup-shutdown on a VCF 9.1 Holodeck lab, from an empty configuration: setup and discovery, a health check of every appliance, VCF runtime and VKS cluster, a shutdown and start in the order and with the methods of the VCF 9.1 documentation, and the local web page that follows the run."
-summary: "An unofficial tool shuts down and starts a VCF 9.1 Holodeck lab in the order the VCF 9.1 documentation gives, with the documented method for each component. This post follows one full cycle from an empty configuration: setup, discovery, health check, an 80-minute shutdown and a 111-minute start, with every screen it shows."
+summary: "An unofficial tool shuts down and starts a VCF 9.1 Holodeck lab in the order the VCF 9.1 documentation gives, with the documented method for each component. This post follows one full cycle from an empty configuration: setup, discovery, health check, shutdown and start, with every screen it shows."
 tags: ["VCF 9.1", "Holodeck", "vSAN", "vSphere Supervisor", "VKS", "Lab"]
 categories: ["Field notes"]
 showToc: true
@@ -15,7 +15,7 @@ params:
 **In short**
 
 - `holodeck-startup-shutdown` shuts down and starts a VCF 9.1 Holodeck lab in the order of the VCF 9.1 *Shutdown and Startup* documentation, with the documented method for each component.
-- From an empty configuration, the setup and the discovery took 3.5 minutes. The shutdown took 80 minutes and the start 111 minutes, and nothing but the vSphere Pods was forced off.
+- The run starts from an empty configuration and covers the setup, the discovery, a shutdown and a start. Nothing but the vSphere Pods was forced off.
 - Before the shutdown and after the start, a health check asks every appliance, both VCF runtimes, every service inside them and every VKS cluster to answer.
 - The tool is unofficial and is not affiliated with or supported by Broadcom. It is for lab use only. The source is on GitHub: [sorinplaton/holodeck-startup-shutdown](https://github.com/sorinplaton/holodeck-startup-shutdown).
 
@@ -23,7 +23,7 @@ A Holodeck lab is a full VCF instance on a few physical servers. Shutting it dow
 
 ## The lab
 
-The run below was recorded on 1 and 2 December 2026, on a Holodeck lab with VCF 9.1:
+The run below was recorded on a Holodeck lab with VCF 9.1:
 
 | Domain | Content |
 | --- | --- |
@@ -33,13 +33,13 @@ The run below was recorded on 1 and 2 December 2026, on a Holodeck lab with VCF 
 
 The nested hosts run on a vCenter with two Dell servers, and the tool runs on a Linux jump host that reaches the lab through the Holodeck router.
 
-| Phase | Time | Result |
-| --- | --- | --- |
-| Setup and discovery | 3.5 min | 2 domains, 2 Supervisors, 3 VKS clusters, 2 VCF runtimes |
-| Health check | 1.5 min | everything that is on answers |
-| Shutdown | 80 min | no error; only the vSphere Pods forced off |
-| Start | 111 min | both Supervisors, both runtimes and all VKS clusters back |
-| Health check | 2 min | everything that is on answers |
+| Phase | Result |
+| --- | --- |
+| Setup and discovery | 2 domains, 2 Supervisors, 3 VKS clusters, 2 VCF runtimes |
+| Health check | everything that is on answers |
+| Shutdown | no error; only the vSphere Pods forced off |
+| Start | both Supervisors, both runtimes and all VKS clusters back |
+| Health check | everything that is on answers |
 
 ## First run: the setup
 
@@ -142,7 +142,7 @@ The management domain's own Supervisor control plane, its VKS cluster and its 9 
 
 Just before the vSAN shutdown, the tool stops any VM still running. In this run it found a runtime node that the runtime's Cluster API had created during the shutdown. The vSAN Shutdown Cluster wizard, called through its API, stops vSAN, the management vCenter and the hosts. The router stops last, and the tool checks that every lab VM is off.
 
-![The management domain shutdown: the VCF services runtime shutdown task succeeded, its nodes stopped, VCF Operations taken offline and stopped, edges, NSX Manager and SDDC Manager stopped, a stray runtime node stopped, the vSAN Shutdown Cluster with vc-mgmt-a, the router, and shutdown finished in 80.3 minutes](/images/holodeck-power/shutdown-mgmt.webp)
+![The management domain shutdown: the VCF services runtime shutdown task succeeded, its nodes stopped, VCF Operations taken offline and stopped, edges, NSX Manager and SDDC Manager stopped, a stray runtime node stopped, the vSAN Shutdown Cluster with vc-mgmt-a, the router, and shutdown finished](/images/holodeck-power/shutdown-mgmt.webp)
 
 ## Start
 
@@ -154,7 +154,7 @@ The start replays the shutdown record in reverse and starts only what was runnin
 
 The hosts power on, and each nested host stays on the physical server that its DRS VM-to-host rule names. The management vCenter starts by itself on its host, as the vSAN wizard arranged. Once the vCenter's vSAN health service answers, Restart Cluster brings vSAN back and turns HA on.
 
-SDDC Manager starts next, then NSX Manager (the tool waits for the cluster to be STABLE), the edges, VCF Operations (brought back ONLINE) and the VCF services runtime: its control plane node first, its workers a few minutes later. A runtime node created after the shutdown record was taken is started too; left off, it would keep the runtime waiting forever (Broadcom KB 440862). VCF Automation gets the same VCF Operations UI step as at shutdown.
+SDDC Manager starts next, then NSX Manager (the tool waits for the cluster to be STABLE), the edges, VCF Operations (brought back ONLINE) and the VCF services runtime: its control plane node first, then its workers. A runtime node created after the shutdown record was taken is started too; left off, it would keep the runtime waiting forever (Broadcom KB 440862). VCF Automation gets the same VCF Operations UI step as at shutdown.
 
 ![The management domain start: hosts on, the management vCenter starting by itself, the vSAN Restart Cluster, SDDC Manager, NSX STABLE, edges, VCF Operations online, the runtime control plane then workers, and the VCF Automation UI step](/images/holodeck-power/start-mgmt.webp)
 
@@ -170,7 +170,7 @@ Before the Supervisor starts, every powered-off VM on an NSX segment gets its NS
 
 The start ends with checks: clocks, vSAN (no congestion, cache destaged, nothing inaccessible), the repair timer back to 60 minutes, every appliance answering, both runtimes recovered, and a final health check of everything, VKS clusters included. The two warnings at the end come from a placement check: a Supervisor control plane VM on a busy nested host.
 
-![The checks at the end of the start: clock skew, vSAN after the start, the repair timer restored, every appliance answering, both VCF runtimes recovered, the final health check, two placement warnings and start finished in 111 minutes](/images/holodeck-power/start-checks.webp)
+![The checks at the end of the start: clock skew, vSAN after the start, the repair timer restored, every appliance answering, both VCF runtimes recovered, the final health check, two placement warnings and start finished](/images/holodeck-power/start-checks.webp)
 
 ## Health check after the start
 
@@ -295,7 +295,7 @@ export HSS_OUTER_PASSWORD='...'
 python3 -I ./holodeck-startup-shutdown supervisor-fix wld01-a --execute --fix tasks --allow-repairs --yes
 ```
 
-Without `--allow-repairs` the tool leaves vpxd alone and reports that a vpxd restart would clear the tasks. On this lab the fix took under two minutes.
+Without `--allow-repairs` the tool leaves vpxd alone and reports that a vpxd restart would clear the tasks.
 
 **A Supervisor control plane waiting for its key.** After a vCenter upgrade that leaves the Supervisor on a version missing from the vCenter's catalog, wcp aborts every sync on that Supervisor before it uploads the control plane's key. At the next cold start the control plane VM boots and waits for the key: kubelet and etcd never start, the Supervisor stays CONFIGURING, and no restart of wcp, EAM, vpxd or the VM changes that. The `control plane key` check logs in to each running control plane VM and looks for a kubelet that is not active together with `Keys not present` in the `hypercrypt` journal. When it finds one, it searches the vCenter's `wcpsvc.log` for `supervisor version ... not found in catalog`. With that line the check is blocking and names the missing version. Without it the check fails and points to `wcpsvc.log`. The check has no fix id.
 

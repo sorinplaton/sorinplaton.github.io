@@ -22,7 +22,7 @@ params:
 
 Un lab Holodeck est une instance VCF complète sur quelques serveurs physiques. L'arrêter à la main demande des dizaines d'étapes dans un ordre strict, entre vCenter, NSX, vSAN, les Supervisor et les runtimes VCF, et le redémarrer en demande davantage. `holodeck-startup-shutdown` fait les deux depuis un menu.
 
-L'ordre officiel se trouve dans la documentation VCF 9.1 : [Shutting Down VMware Cloud Foundation](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/vcf-shutdown-and-startup/vcf-shutdown.html) et [Starting Up VMware Cloud Foundation](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/vcf-shutdown-and-startup/sddc-startup.html). L'outil suit ce même ordre. Il exécute les étapes par les API officielles de vCenter, NSX, SDDC Manager, VCF Operations et du runtime VCF, et utilise les commandes que donne la documentation là où il n'existe pas d'API.
+L'ordre officiel se trouve dans la documentation VCF 9.1 : [Shutting Down VMware Cloud Foundation](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/vcf-shutdown-and-startup/vcf-shutdown.html) et [Starting Up VMware Cloud Foundation](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/vcf-shutdown-and-startup/sddc-startup.html). L'outil suit ce même ordre et ajoute ses propres vérifications et attentes autour des étapes. Il exécute les étapes documentées par les API de vCenter, NSX, SDDC Manager, VCF Operations et du runtime VCF. Là où il n'existe pas d'API, il utilise les commandes de la documentation et des articles KB de Broadcom, ou demande que l'étape soit faite dans l'interface de VCF Operations.
 
 ## Où tourne l'outil
 

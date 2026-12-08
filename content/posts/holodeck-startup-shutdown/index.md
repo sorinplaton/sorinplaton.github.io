@@ -1,5 +1,5 @@
 ---
-title: "Shutting down and starting a VCF 9.1 Holodeck lab in Broadcom's order, from a fresh setup"
+title: "Shutting down and starting a VCF 9.1 Holodeck lab in the official order, from a fresh setup"
 date: 2026-12-02
 description: "One full cycle of holodeck-startup-shutdown on a VCF 9.1 Holodeck lab, from an empty configuration: setup and discovery, a health check of every appliance, VCF runtime and VKS cluster, a shutdown and start in the order and with the methods of the VCF 9.1 documentation, and the local web page that follows the run."
 summary: "An unofficial tool shuts down and starts a VCF 9.1 Holodeck lab in the order the VCF 9.1 documentation gives, with the documented method for each component. This post follows one full cycle from an empty configuration: setup, discovery, health check, shutdown and start, with every screen it shows."
@@ -9,7 +9,7 @@ showToc: true
 tocOpen: false
 images: ["/images/holodeck-power/share.jpg"]
 params:
-  seoDescription: "Full shutdown and start of a VCF 9.1 Holodeck lab in Broadcom's documented order: setup, discovery, health checks, Supervisors, VKS, VCF runtimes."
+  seoDescription: "Full shutdown and start of a VCF 9.1 Holodeck lab in the official documented order: setup, discovery, health checks, Supervisors, VKS, VCF runtimes."
 ---
 
 **In short**

@@ -46,7 +46,41 @@ Six rules cover what has actually hurt this lab, with thresholds taken from its 
 | `LabVsanSpaceLow` | a vSAN datastore below 15 % free | below that, vSAN cannot rebuild after a disk group loss |
 | `LabDatastoreSpaceLow` | another datastore below 10 % free | the True-NAS backing disks are excluded, they are full by design |
 
+**One of the six rules, from the file `apps/monitoring/lab-alerts.yaml` in the Git repo:**
+
+```yaml
+- alert: LabR740CpuHigh
+  expr: 100 * vmware_host_cpu_usage{vcenter=~"outer.*", host_name="10.0.6.5"} / vmware_host_cpu_max{vcenter=~"outer.*", host_name="10.0.6.5"} > 95
+  for: 15m
+  labels: {severity: critical}
+  annotations:
+    summary: "R740 CPU at {{ $value | printf \"%.0f\" }} % of nominal"
+    description: "On 2 Dec this stalled the nested vSAN disks. Stop Federation or VCF Automation."
+```
+
+`expr` divides the host's CPU usage by its nominal capacity, both from vmware_exporter, for the R740 (`10.0.6.5`) as the outer vCenter reports it; `for: 15m` is the time the condition must hold before the alert fires.
+
 Alertmanager posts every alert to a webhook on the lab console, which checks a bearer token kept in a Secret, answers at once, and does the rest in a background thread. For a firing alert it collects a snapshot of the lab (Dell CPU and power, hottest CPU, vSAN free space, exporters up), sends it to Claude with the alert, and appends the two-sentence answer to the push. If Claude has not answered within 90 seconds, the plain alert goes out anyway, without the explanation. Resolved alerts go out as they are.
+
+**Excerpt of the Alertmanager values, from the file `argocd-apps-mgmt/monitoring-stack.yaml` in the Git repo:**
+
+```yaml
+alertmanager:
+  alertmanagerSpec:
+    secrets: [alertmanager-lab-webhook]
+  config:
+    route:
+      receiver: lab-console
+    receivers:
+    - name: lab-console
+      webhook_configs:
+      - url: http://10.0.6.27:8099/api/alertmanager
+        send_resolved: true
+        http_config:
+          authorization: {type: Bearer, credentials_file: /etc/alertmanager/secrets/alertmanager-lab-webhook/token}
+```
+
+`secrets` mounts the Secret `alertmanager-lab-webhook` in the Alertmanager pod under `/etc/alertmanager/secrets/`, and `credentials_file` reads the bearer token from there, so the token is not in Git. `send_resolved: true` also posts the alert when it clears.
 
 The model gets a short system prompt with the facts an outsider would not know: the R730xd always runs above 100 %, the R740 above ~100 % stalls the nested vSAN, its CPUs run hot. Without that, every R730xd reading looks like an emergency.
 
@@ -105,19 +139,21 @@ The Grafana LLM app lists "explain this panel" among its uses, but Grafana 13.3 
 
 The plugin exposes an OpenAI-style chat endpoint behind Grafana's own authentication, so anything with a Grafana token can ask Claude, and the console needs no API key of its own:
 
+**Entered on the jumphost:**
+
 ```sh
 curl -s -H "Authorization: Bearer $GRAFANA_TOKEN" -H 'Content-Type: application/json' \
   http://10.204.204.6/api/plugins/grafana-llm-app/resources/llm/v1/chat/completions \
   -d '{"model": "base", "messages": [{"role": "user", "content": "..."}]}'
 ```
 
-`base` and `large` are the plugin's two model tiers; with the Anthropic provider both map to `claude-sonnet-5` by default. A token of the **Viewer** role is enough.
+`base` and `large` are the plugin's two model tiers; with the Anthropic provider both map to `claude-sonnet-5` by default. A token of the **Viewer** role is enough. In the command, `$GRAFANA_TOKEN` holds that Grafana service-account token, `10.204.204.6` is Grafana's LoadBalancer address, and `-s` hides curl's progress output.
 
 ## The setup, from Git
 
 The plugin is part of the monitoring stack in [sorinplaton/vcf-gitops](https://github.com/sorinplaton/vcf-gitops/tree/mgmt-platform-ops), branch `mgmt-platform-ops`. Three pieces:
 
-1. Grafana installs the plugin at start-up, from the kube-prometheus-stack values, and gets the key from a Secret as an environment variable:
+1. Grafana installs the plugin at start-up, from the kube-prometheus-stack values, and gets the key from a Secret as an environment variable. These values are in `argocd-apps-mgmt/monitoring-stack.yaml`:
 
 ```yaml
 grafana:
@@ -131,7 +167,9 @@ grafana:
     plugins: {enabled: true, label: grafana_plugin, labelValue: "1", searchNamespace: ALL}
 ```
 
-2. A ConfigMap with the label `grafana_plugin: "1"` provisions the plugin, and the sidecar hands it to Grafana:
+`optional: true` lets Grafana start when the Secret does not exist; the plugin then has no key. `searchNamespace: ALL` makes the sidecar look for labelled ConfigMaps in every namespace.
+
+2. A ConfigMap with the label `grafana_plugin: "1"` provisions the plugin, and the sidecar hands it to Grafana. The ConfigMap is `apps/monitoring/grafana-llm-app.yaml`, and this is the provisioning file it carries:
 
 ```yaml
 apiVersion: 1
@@ -144,13 +182,19 @@ apps:
       anthropicKey: $ANTHROPIC_API_KEY
 ```
 
-3. The Secret, created once on the cluster and never in Git. The key comes from the Anthropic Console (Settings, API Keys); `read -s` keeps it out of the screen and the shell history:
+`$ANTHROPIC_API_KEY` is not a value in Git: it is the environment variable of the Grafana container, filled from the Secret.
+
+3. The Secret, created once on the cluster and never in Git. The key comes from the Anthropic Console (Settings, API Keys); `read -s` keeps it out of the screen and the shell history. Entered with kubectl against the VKS cluster `mon-mgmt`, where Grafana runs:
 
 ```sh
 read -rsp 'Anthropic API key: ' K; echo
 kubectl -n monitoring create secret generic grafana-llm --from-literal=anthropic-key="$K"; unset K
 kubectl -n monitoring rollout restart deploy/kps-grafana
 ```
+
+- `read -rsp`: `-r` takes the input as typed, `-s` does not echo it, `-p` shows the prompt; the key stays in the shell variable `K` until `unset K`.
+- `--from-literal=anthropic-key="$K"` stores it under the key name `anthropic-key`, the one the `secretKeyRef` above reads.
+- `rollout restart deploy/kps-grafana` restarts Grafana, which reads the environment variable only at start-up.
 
 The plugin's health check at `/api/plugins/grafana-llm-app/health` then tests both model tiers against Anthropic.
 

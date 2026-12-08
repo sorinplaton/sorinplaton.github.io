@@ -54,20 +54,63 @@ The repository is [github.com/sorinplaton/vcf-gitops](https://github.com/sorinpl
 
 VCF Automation regions need a Supervisor with NSX VPC networking, and the Argo CD service needs vSphere Pods and a load balancer. The Supervisor that Holodeck deploys on the management cluster uses VDS networking, so a script disables it and enables it again with NSX VPC networking (`platform/mgmt-supervisor/rebuild.sh`, about 30 minutes).
 
+**Entered on the jump host, in `platform/mgmt-supervisor/` of the repo clone:**
+
+```sh
+./rebuild.sh disable   # removes the current Supervisor
+./rebuild.sh enable    # enables it again from enable-spec.json, with NSX VPC networking
+./rebuild.sh wait      # polls until RUNNING / READY
+```
+
+The script calls the vCenter REST API of `vc-mgmt-a` as `administrator@vsphere.local`; the password is read from the `VC_PASSWORD` environment variable.
+
 It then sat at "No node accepting vSphere Pods" for hours. vLCM refuses to install the spherelet on the hosts while the vSAN health check *Can vSAN cluster receive a host* is not green, and the nested management vSAN was yellow: short on space, an old on-disk format, and a controller missing from the HCL because it is virtual. One more 450 GB disk per nested host, plus silencing the checks that can never pass in a nested lab, cleared it. `vsan-health.py` in the same folder shows which test is blocking.
+
+**Entered on the jump host, in the same folder:**
+
+```sh
+./vsan-health.py                      # non-green tests and silenced tests (read-only)
+./vsan-health.py silence <id> [<id>]  # silence the tests named by their id
+```
 
 ### 2. Provider steps in VCF Automation
 
-Once per lab, as the provider (`platform/platform-ops/provider.py` does it through the API):
+Once per lab, as the provider:
 
-- region `mgmt-a` from the new Supervisor;
-- a tenant external network: VLAN 204 on the Holodeck router, `10.204.204.0/24`, because VCF Automation does not accept the Day-0 external block;
-- the org `platform-ops`, its admin, a region quota and the regional networking settings;
-- the Argo CD VCF Service enabled for region `mgmt-a`.
+- a tenant network on the Holodeck router: VLAN 204 with the gateway `10.204.204.1/24`, set up by the script `lab/holodeck/holo-vlan204.sh` and its systemd unit, because VCF Automation does not accept the Day-0 external block;
+- region `mgmt-a` from the new Supervisor, the external network of the region (IP space `platform-204`, `10.204.204.0/24`, and the distributed VLAN connection `d-platform-204` on VLAN 204), the org `platform-ops`, its admin, a region quota and the regional networking settings: `platform/platform-ops/provider.py` creates these through the VCF Automation API;
+- the Argo CD VCF Service, installed for region `mgmt-a` in the VCF Automation provider UI (Service Management, VCF Services, Argo CD, Install).
+
+**Entered on the holorouter, with `holo-vlan204.sh` and `holo-vlan204.service` copied there from `lab/holodeck/` of the repo:**
+
+```sh
+cp holo-vlan204.sh /usr/local/bin/ && chmod +x /usr/local/bin/holo-vlan204.sh
+cp holo-vlan204.service /etc/systemd/system/ && systemctl enable --now holo-vlan204
+```
+
+The script creates the sub-interface `eth1.204` with the gateway address and redirects UDP DNS queries sent to `10.1.1.1` from that VLAN to the gateway. `systemctl enable --now` starts the unit at once and at every boot.
+
+**Entered on the jump host, in `platform/platform-ops/` of the repo clone:**
+
+```sh
+./provider.py all      # region, network, org, quota, regional networking settings, in order
+./provider.py status   # what exists
+```
+
+`all` looks everything up by name first, so it can be run again; each step also runs alone (`region`, `network`, `org`, `quota`, `rns`). The script logs in to VCF Automation as the provider admin, with the password read from the `VCFA_PASSWORD` environment variable.
 
 ### 3. Namespace, Argo CD instance, managed entities
 
 As `platform-admin` of the new org, `platform/platform-ops/apply.sh` applies the VPC, its attachment and load balancer, the namespace, then the `ArgoCD` object:
+
+**Entered on the jump host, in `platform/platform-ops/` of the repo clone:**
+
+```sh
+./apply.sh network    # VPC, attachment + load balancer, namespace
+./apply.sh instance   # the ArgoCD object
+```
+
+**File `platform/platform-ops/04-argocd-instance.yaml` in the Git repo:**
 
 ```yaml
 apiVersion: argocd-service.vsphere.vmware.com/v1alpha1
@@ -84,11 +127,23 @@ spec:
       g, <platform-admin user id>, role:admin
 ```
 
+`<platform-admin user id>` is the VCF Automation user id of `platform-admin` (the OIDC `sub` claim); the `g` line gives that user the Argo CD `role:admin`, and `defaultPolicy: role:readonly` applies to every other signed-in user.
+
 A few minutes later it answers on `https://10.204.204.3`. Two more steps follow. The instance's service account gets the **ArgoCD Instance** role in the org. Then `ManagedEntity` objects register the targets: the namespace itself, and the VKS cluster `mon-mgmt`, which does not exist yet.
+
+**Entered on the jump host, in the same folder:**
+
+```sh
+SUPERVISOR_CONTEXT=<context name> ./apply.sh register   # RoleBinding + ManagedEntities
+```
+
+`SUPERVISOR_CONTEXT` is the `kubectl` context of the management Supervisor, created beforehand with `kubectl vsphere login --server <mgmt Supervisor VIP>`: `register` goes through the Supervisor API, not through VCF Automation.
 
 ### 4. The cluster, from Git
 
 `argocd-apps-mgmt/mon-mgmt-cluster.yaml` points Argo CD at `clusters/mon-mgmt`. The cluster is a plain Cluster API object: class `builtin-generic-v3.7.0`, Kubernetes v1.35.6, Photon 5, a best-effort-small control plane and two best-effort-medium workers. The one non-default setting is the node firewall rule for node-exporter, explained in the pitfalls:
+
+**Excerpt of `clusters/mon-mgmt/cluster.yaml` in the Git repo:**
 
 ```yaml
     variables:
@@ -114,13 +169,32 @@ A few minutes later it answers on `https://10.204.204.3`. Two more steps follow.
 
 The exporters need one account on each vCenter and each iDRAC. These are lab credentials, so they live in two Secrets created once with `kubectl`; the repository only holds examples (`apps/monitoring/secrets.example/`). On each vCenter:
 
+**Entered on the jump host, with `govc` pointed at each vCenter in turn:**
+
 ```sh
 govc role.create "Monitoring Read-Only" System.Anonymous System.View System.Read
 govc sso.user.create -p "$MONITOR_PASSWORD" monitor
 govc permissions.set -principal monitor@vsphere.local -role "Monitoring Read-Only" -propagate=true /
 ```
 
-On each iDRAC, a Redfish `PATCH` on a free account slot with `{"UserName": "monitor", "RoleId": "ReadOnly", "Enabled": true}`. The iDRAC8 keeps its accounts at a different path (see the pitfalls). Then the third Application, `monitoring-exporters`, syncs `apps/monitoring`.
+`$MONITOR_PASSWORD` holds the password chosen for the new `monitor` SSO user. `-propagate=true /` sets the permission on the root of the inventory and lets it apply to everything below.
+
+On each iDRAC, a Redfish `PATCH` on a free account slot with `{"UserName": "monitor", "RoleId": "ReadOnly", "Enabled": true}`. The iDRAC8 keeps its accounts at a different path (see the pitfalls).
+
+**The two Secrets, entered on the jump host with `kubectl` against the `mon-mgmt` cluster:**
+
+```sh
+kubectl --context mon-mgmt -n monitoring create secret generic idrac-exporter-config \
+  --from-file=idrac.yml=./idrac.yml
+kubectl --context mon-mgmt -n monitoring create secret generic vcenter-exporter-env \
+  --from-literal=VSPHERE_MGMT_HOST=vc-mgmt-a.site-a.vcf.lab --from-literal=VSPHERE_MGMT_USER=monitor@vsphere.local --from-literal=VSPHERE_MGMT_PASSWORD='...' --from-literal=VSPHERE_MGMT_IGNORE_SSL=True \
+  --from-literal=VSPHERE_WLD01_HOST=vc-wld01-a.site-a.vcf.lab --from-literal=VSPHERE_WLD01_USER=monitor@vsphere.local --from-literal=VSPHERE_WLD01_PASSWORD='...' --from-literal=VSPHERE_WLD01_IGNORE_SSL=True \
+  --from-literal=VSPHERE_OUTER_HOST=<outer vCenter> --from-literal=VSPHERE_OUTER_USER=monitor@vsphere.local --from-literal=VSPHERE_OUTER_PASSWORD='...' --from-literal=VSPHERE_OUTER_IGNORE_SSL=True
+```
+
+`idrac.yml` is a local copy of `apps/monitoring/secrets.example/idrac-exporter-config.yaml`'s config with the real password added; `'...'` stands for the password of the `monitor` account, and `<outer vCenter>` for the address of the outer vCenter.
+
+Then the third Application, `monitoring-exporters`, syncs `apps/monitoring`.
 
 ![Argo CD, monitoring-exporters tree: two dashboard ConfigMaps, the idrac and vmware Services, Deployments, ReplicaSets and pods, and two ServiceMonitors](/images/lab-monitoring/argocd-exporters-tree.webp)
 

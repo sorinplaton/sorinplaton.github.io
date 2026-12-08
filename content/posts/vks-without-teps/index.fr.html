@@ -152,7 +152,7 @@ params:
         <rect class="card" x="40" y="48" width="184" height="72" rx="12"/>
         <rect class="icbg" x="54" y="66" width="36" height="36" rx="10.799999999999999"/><use href="#tl-router" x="61.2" y="73.2" width="21.6" height="21.6" class="ic"/>
         <text class="b l" x="102" y="80">holorouter</text>
-        <text class="t11 l" x="102" y="98">gateways · MTU 1500</text>
+        <text class="t11 l" x="102" y="98">gateways · MTU 8000</text>
         <rect class="card" x="40" y="176" width="184" height="60" rx="12"/>
         <text class="b l" x="58" y="200">VLAN 202</text>
         <text class="up r" x="206" y="200">DAY-0</text>
@@ -282,6 +282,13 @@ params:
     <h3 id="a-second-vlan-for-vcf-automation">Un deuxième VLAN pour VCF Automation</h3>
     <p>SDDC Manager a donné toute la plage du VLAN 202 à son bloc Day-0. VCF Automation crée son propre bloc IP dans NSX, qui ne peut pas chevaucher le bloc Day-0 ; donnez donc à la région un VLAN Day-1 : une gateway sur le routeur pour le VLAN 203, 10.203.203.1/24, sur le même trunk.</p>
   </div></div>
+  <p><strong>Script <code>/usr/local/bin/holo-vlan203.sh</code> sur le holorouter, lancé à chaque démarrage par l'unité systemd <code>holo-vlan203.service</code> :</strong></p>
+<pre>ip link show eth1.203 &gt;/dev/null 2&gt;&amp;1 || ip link add link eth1 name eth1.203 type vlan id 203
+ip link set eth1.203 mtu 8000 up
+ip addr show dev eth1.203 | grep -q "10.203.203.1/24" || ip addr add 10.203.203.1/24 dev eth1.203
+iptables -t nat -C PREROUTING -i eth1.203 -d 10.1.1.1/32 -p udp --dport 53 -j DNAT --to-destination 10.203.203.1:53 2&gt;/dev/null || \
+  iptables -t nat -I PREROUTING -i eth1.203 -d 10.1.1.1/32 -p udp --dport 53 -j DNAT --to-destination 10.203.203.1:53</pre>
+  <p><code>ip link add link eth1 name eth1.203 type vlan id 203</code> crée la sous-interface du VLAN 203 sur l'interface trunk <code>eth1</code>. La deuxième ligne règle sa MTU à 8000 et l'active, et la troisième ajoute l'adresse de la gateway. La règle <code>iptables</code> agit dans la table NAT (<code>-t nat</code>) : sur les paquets qui arrivent par <code>eth1.203</code> (<code>-i</code>) pour l'adresse DNS <code>10.1.1.1</code> en UDP port 53, elle réécrit la destination (<code>-j DNAT --to-destination</code>) vers l'adresse de la gateway du VLAN. <code>-C</code> vérifie si la règle existe et <code>-I</code> l'insère. Chaque test placé devant <code>||</code> saute une étape déjà faite : le script peut être relancé sans erreur.</p>
   <figure><img src="/images/tepless/t05-nsx-external-connections.webp" alt="NSX External Connections : d-tepless-203 Distributed VLAN 203 et Day0 Distributed Vlan Connection VLAN 202, toutes deux à Success" loading="lazy"><figcaption>NSX, Networking → VPC Connectivity → External Connections : la connexion <b>Day-0</b> sur le VLAN 202 et celle que VCF Automation a créée sur le <b>VLAN 203</b>, toutes deux en distributed VLAN, toutes deux en bonne santé.</figcaption></figure>
 
   <div class="step"><div class="n">4</div><div>
@@ -320,6 +327,7 @@ params:
     <h3 id="the-same-cluster-from-git">Le même cluster depuis Git</h3>
     <p>L'assistant écrit un objet Cluster API. Le garder dans Git rend la construction reproductible ; la partie TEP-less tient en une variable :</p>
   </div></div>
+  <p><strong>Extrait de <code>clusters/demo-git/cluster.yaml</code> dans le repo Git :</strong></p>
 <pre>  variables:
   - name: networks
     value:
@@ -329,13 +337,15 @@ params:
             apiVersion: crd.nsx.vmware.com/v1alpha1
             kind: SubnetSet
             name: public</pre>
-  <p>Appliqué avec <code>kubectl apply -f</code> directement depuis le repo, <code>demo-git</code> a démarré avec deux nodes en marche, download unique de l'image Ubuntu v1.36.2 compris. Argo CD, qui tourne sur le Supervisor de la région overlay comme décrit dans <a href="/fr/posts/gitops-argocd-vcf-91/">GitOps sur VCF 9.1 avec le Supervisor Service Argo CD</a>, déploie ensuite la même app de test sur les deux réseaux depuis un seul chemin Git.</p>
+  <p>Appliqué avec <code>kubectl apply -f</code> directement depuis le repo, dans un contexte kubectl sur le namespace Supervisor <code>tepless-demo-4tvk7</code>, <code>demo-git</code> a démarré avec deux nodes en marche, download unique de l'image Ubuntu v1.36.2 compris. Argo CD, qui tourne sur le Supervisor de la région overlay comme décrit dans <a href="/fr/posts/gitops-argocd-vcf-91/">GitOps sur VCF 9.1 avec le Supervisor Service Argo CD</a>, déploie ensuite la même app de test sur les deux réseaux depuis un seul chemin Git.</p>
+  <p><strong>Saisi sur le jumphost, avec kubectl dans le contexte du Supervisor overlay :</strong></p>
 <pre>$ kubectl -n argocd-demo-xxms8 get applications
 NAME               SERVER                       SYNC     HEALTH
 netprobe-tepless   https://10.203.203.5:6443    Synced   Healthy   <span style="color:var(--vlan)"># TEP-less cluster demo-git</span>
 podinfo-tepless    https://10.203.203.5:6443    Synced   Healthy
 netprobe-overlay   https://10.200.200.7:6443    Synced   Healthy   <span style="color:var(--overlay)"># overlay cluster</span>
 podinfo-vks        https://10.200.200.7:6443    Synced   Healthy</pre>
+  <p><code>-n argocd-demo-xxms8</code> est le namespace Supervisor qui contient l'instance Argo CD et ses objets <code>Application</code>.</p>
   <p>Une instance Argo CD, deux réseaux : le cluster TEP-less n'est qu'une destination de plus, jointe sur son adresse VLAN.</p>
 
   <h2 id="what-the-network-does-to-the-same-app">Ce que le réseau change pour la même app</h2>
@@ -431,7 +441,40 @@ podinfo-vks        https://10.200.200.7:6443    Synced   Healthy</pre>
     <div class="w"><h4>Les namespaces créés par l'API en demandent plus</h4><div class="err">Zone should be specified … / Storage Class should be specified</div><p>Si la classe de namespace ne les définit pas, indiquez la zone (avec limites et réservations de CPU et de mémoire) et une storage class avec une limite.</p></div>
     <div class="w"><h4>Argo CD sur un autre Supervisor</h4><div class="err">automatic registration only covers its own Supervisor</div><p>Enregistrez le cluster TEP-less avec un cluster secret Argo CD standard, et autorisez TCP 6443 vers la plage Day-1 dans la politique de firewall d'Argo CD.</p></div>
   </div>
-  <p class="note"><strong>Astuce de labo :</strong> vérifiez les noms auprès du DNS du labo lui-même. Le résolveur de l'hôte de rebond avait un enregistrement périmé pour le NSX Manager TEP-less, ce qui a failli envoyer cette construction dans la mauvaise direction.</p>
+  <p>Le dernier point demande deux objets, tous deux dans le namespace Argo CD sur le Supervisor overlay.</p>
+  <p><strong>Cluster secret pour <code>demo-git</code> (token et CA remplacés par <code>...</code>) :</strong></p>
+<pre>apiVersion: v1
+kind: Secret
+metadata:
+  name: cluster-demo-git
+  namespace: argocd-demo-xxms8
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+type: Opaque
+stringData:
+  name: demo-git
+  server: https://10.203.203.5:6443
+  config: '{"bearerToken": "...", "tlsClientConfig": {"insecure": false, "caData": "..."}}'</pre>
+  <p>Le label <code>argocd.argoproj.io/secret-type: cluster</code> fait lire le secret par Argo CD comme un cluster. <code>bearerToken</code> est le token qu'Argo CD présente à l'API server de <code>demo-git</code>, et <code>caData</code> le certificat de la CA de son API server, encodé en base64.</p>
+  <p><strong>Règle dans la <code>SecurityPolicy</code> <code>argocd-allow</code> des pods Argo CD :</strong></p>
+<pre>    - name: out-target-cluster-apis
+      action: Allow
+      direction: Out
+      appliedTo:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [argocd-server, argocd-application-controller]
+      destinations:
+        - ipBlocks:
+            - cidr: 10.200.200.0/24
+            - cidr: 10.203.203.0/24
+      ports:
+        - protocol: TCP
+          port: 6443</pre>
+  <p><code>10.200.200.0/24</code> contient les adresses d'API des clusters overlay et <code>10.203.203.0/24</code> est la plage Day-1.</p>
+  <p class="note"><strong>Astuce de labo :</strong> vérifiez les noms auprès du DNS du labo lui-même. Le résolveur du jumphost avait un enregistrement périmé pour le NSX Manager TEP-less, ce qui a failli envoyer cette construction dans la mauvaise direction.</p>
 
 
 

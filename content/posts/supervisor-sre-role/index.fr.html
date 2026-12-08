@@ -153,6 +153,7 @@ params:
     <div class="gui"><b>Support Broadcom</b>My Downloads → <strong>vSphere Supervisor Services</strong> → SRE Supervisor Role → <code>sre-supervisor-role-v1.0.1.yaml</code>. Le même fichier se trouve dans le repo <a href="https://github.com/vsphere-tmm/Supervisor-Services">vsphere-tmm/Supervisor-Services</a>.</div>
   </div></div>
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>jump host</span></div><pre><span class="p">$</span> curl -LO https://raw.githubusercontent.com/vsphere-tmm/Supervisor-Services/main/sre-supervisor-role/sre-supervisor-role-v1.0.1.yaml</pre></div>
+  <p><code>-L</code> suit les redirections HTTP et <code>-O</code> enregistre le fichier sous son nom distant.</p>
 
   <div class="step"><div class="n">2</div><div>
     <h3 id="register-it-with-vcenter">L'enregistrer dans vCenter</h3>
@@ -174,6 +175,7 @@ params:
 
   <h2 id="use-it">Utilisation</h2>
   <p>Connectez-vous en tant que membre du groupe, exactement comme pour n'importe quel travail sur le Supervisor. Le namespace du service apparaît maintenant aussi comme contexte.</p>
+  <p><strong>Saisi sur le jumphost. Tous les blocs kubectl de cette section y sont lancés, dans le contexte du Supervisor <code>sup-wld02-tepless</code> (<code>10.1.1.188</code>) :</strong></p>
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · connexion et vérification du binding</span></div><pre><span class="p">$</span> kubectl vsphere login --server 10.1.1.188 --vsphere-username administrator@vcf.lab
 Logged in successfully.
 You have access to the following contexts:
@@ -183,6 +185,7 @@ You have access to the following contexts:
 <span class="p">$</span> kubectl get clusterrolebinding supervisor:vmware-system-debug -o wide
 NAME                             ROLE                                         GROUPS
 supervisor:vmware-system-debug   ClusterRole/supervisor:vmware-system-debug   <span class="y">sso:Administrators@vcf.lab</span></pre></div>
+  <p><code>--server</code> est l'adresse du control plane du Supervisor et <code>--vsphere-username</code> le compte SSO qui se connecte. <code>-o wide</code> ajoute des colonnes à la sortie, ici le groupe lié.</p>
 
   <h3 id="where-to-look-first">Par où commencer</h3>
   <figure>
@@ -254,6 +257,7 @@ kube-system     supervisor-authz-service-controller   9.1.1-25712839      <span 
 svc-tkg-gbmdf   tanzu-cluster-api                     1.13.2+vmware.1     <span class="y">Reconcile succeeded</span>
 svc-tkg-gbmdf   tkg-controller                        3.15.0              <span class="y">Reconcile succeeded</span>
 …</pre></div>
+  <p><code>-A</code> liste les objets de tous les namespaces. <code>grep -v -e Running -e Completed</code> masque chaque ligne qui contient l'un des deux mots : seuls les pods dans un autre état restent.</p>
 
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · clusters VKS et leurs VM</span></div><pre><span class="p">$</span> kubectl get machines -A
 NAMESPACE            NAME                              CLUSTER        PHASE     VERSION
@@ -271,6 +275,7 @@ I1023 16:15:26.213802  recorder.go:116] "Update success" logger="events" type="N
 <span class="p">$</span> kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp
 NAMESPACE           REASON                      OBJECT                                             MESSAGE
 vmware-system-ako   ConfigMapDataInsufficient   pod/vmware-system-ako-ako-controller-manager-…     ConfigMap data insufficient</pre></div>
+  <p><code>deploy/…</code> lit les logs d'un pod de ce Deployment, <code>-c manager</code> choisit le conteneur et <code>--tail=2</code> garde les deux dernières lignes. <code>--field-selector type=Warning</code> ne garde que les événements Warning et <code>--sort-by=.lastTimestamp</code> place les plus récents en dernier.</p>
 
   <p>Et les garde-fous, testés volontairement (le delete était un dry run côté serveur) :</p>
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · ce qu'il refuse de faire</span></div><pre><span class="p">$</span> kubectl -n kube-system get secrets

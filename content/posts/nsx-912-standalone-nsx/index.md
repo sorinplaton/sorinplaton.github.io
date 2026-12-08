@@ -1,7 +1,7 @@
 ---
 title: "NSX in VCF 9.1.2: standalone NSX is back, plus four smaller changes"
 date: 2026-11-25
-description: "VCF 9.1.2 is a maintenance release, but NSX 9.1.2 has one change that matters for design: you can once again install, upgrade and operate NSX on its own, without SDDC Manager or a VCF domain. I start with standalone NSX, then go through the four smaller changes: vDefend on vSphere Foundation, static TEP addresses in a transport node profile, a bigger subnet for Avi Service Engines, and ODS runbooks you can start from the UI. The last part covers what changed around NSX in VCF and the order to upgrade in."
+description: "VCF 9.1.2 is a maintenance release, but NSX 9.1.2 has one change that matters for design: you can once again install, upgrade and operate NSX on its own, without SDDC Manager or a VCF domain. The post starts with standalone NSX, then goes through the four smaller changes: vDefend on vSphere Foundation, static TEP addresses in a transport node profile, a bigger subnet for Avi Service Engines, and ODS runbooks you can start from the UI. The last part covers what changed around NSX in VCF and the order to upgrade in."
 summary: "NSX 9.1.2 brings back the standalone lifecycle that NSX 9.0 took away: install or upgrade from NSX 4.2.x without SDDC Manager, with VCF Operations kept only for licensing. It also gives vSphere Foundation a security-only NSX Manager for vDefend, static TEP addressing in transport node profiles, a larger subnet for Avi Service Engines on tier-1 Supervisors, and ODS runbooks you start from the NSX Manager UI. Seven figures, the integration changes in SDDC Manager, HCX and VCF Operations, and the upgrade and patch order."
 tags: ["VCF 9.1", "NSX", "Standalone NSX", "vDefend", "vSphere Foundation", "Upgrade", "Avi", "Field notes"]
 categories: ["Field notes"]
@@ -14,7 +14,7 @@ params:
 
 VCF 9.1.2 came out on 24 November 2026. It is a maintenance release and most of it is supportability work, but there is one NSX change you will want to know about before your next design. Since NSX 9.0, [a standalone NSX installation or upgrade was not supported](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/release-notes/vmware-cloud-foundation-90-release-notes/platform-product-support-notes/product-support-notes-nsx.html): NSX came with VCF or not at all. With NSX 9.1.2 the standalone lifecycle is back, and you can install, upgrade and run NSX on its own again.
 
-I read the 9.1.2 release notes and the NSX guide in the VCF 9.1.x documentation with three questions in mind: what is new in NSX, what changed in the way NSX fits into VCF, and in which order you upgrade. Where the documentation is thin, I say so.
+This post reads the 9.1.2 release notes and the NSX guide in the VCF 9.1.x documentation with three questions in mind: what is new in NSX, what changed in the way NSX fits into VCF, and in which order you upgrade. Where the documentation is thin, the post says so.
 
 ## What NSX 9.1.2 ships
 
@@ -28,7 +28,7 @@ NSX 9.1.2.0 is build 25929667 in the VCF 9.1.2 bill of materials, and five thing
 | Avi SE data network CIDR | On a Supervisor with NSX tier-1, Avi Service Engines get their own subnet and can grow past the old /28 | Tier-1 Supervisors that need more Service Engines |
 | ODS runbooks in the UI | Start diagnostic runbooks from NSX Manager, watch them run, download what they collect | Anyone who troubleshoots NSX without API tooling |
 
-The first two change where NSX can run at all. The other three are smaller and make day-to-day work easier, and I take them in that order.
+The first two change where NSX can run at all. The other three are smaller and make day-to-day work easier, and they are covered in that order.
 
 ## 1. Standalone NSX
 
@@ -85,13 +85,13 @@ Know the limits before you promise anything. In 9.1.2 and later, VVF runs a pare
 
 ![A dashed zone labelled vSphere Foundation. Inside, vCenter as compute manager and a pared-down, security-only NSX Manager sit above a thick bar labelled VLAN-backed workload networks, with five workload VMs hanging from the bar and protected by vDefend. A dashed line from NSX Manager to the bar is labelled vDefend policy. To the right, a greyed box says overlay networking is not in this model, and a second box says VCF Installer does not install NSX for a VVF deployment and that standalone NSX supports the NSX platform for vDefend virtual patching.](/images/nsx-912/fig-02-vvf-security-only.svg)
 
-What you won't find is one place that says how NSX gets into a VVF environment. The deployment guide says VCF Installer does not require or install NSX for a VVF-model deployment, and the release notes say standalone NSX supports the NSX platform for vDefend virtual patching, a feature for customers who purchase VVF and vDefend. Read the two together and my reading is that NSX for VVF comes in through the standalone install described above.
+What you won't find is one place that says how NSX gets into a VVF environment. The deployment guide says VCF Installer does not require or install NSX for a VVF-model deployment, and the release notes say standalone NSX supports the NSX platform for vDefend virtual patching, a feature for customers who purchase VVF and vDefend. Read the two together, and the likely reading is that NSX for VVF comes in through the standalone install described above.
 
 Don't look for the step-by-step activation in the 9.1.x documentation set either: the NSX guide only points to a topic called *Activating VMware vDefend with VMware vSphere Foundation (VVF) Deployment*. And one more thing before you size anything: License Hub is a mandatory component when you use the vDefend add-on, according to the VCF design guide.
 
 ## 3. Static TEP IP and MAC in a transport node profile
 
-Two terms first. A TEP, or tunnel endpoint, is the VMkernel adapter on each host that carries Geneve overlay traffic, and a transport node profile (TNP) is the template NSX applies to every host in a cluster, TEP addressing included. If you want the full map of TEP pools and the other address pools in VCF 9.1, I drew it in [an earlier post](/posts/vcf9-ip-pools-explained/).
+Two terms first. A TEP, or tunnel endpoint, is the VMkernel adapter on each host that carries Geneve overlay traffic, and a transport node profile (TNP) is the template NSX applies to every host in a cluster, TEP addressing included. If you want the full map of TEP pools and the other address pools in VCF 9.1, it is drawn in [an earlier post](/posts/vcf9-ip-pools-explained/).
 
 ![On the left, a transport node profile symbol connected to a thick bar labelled Host TEP VLAN, with three ESX hosts below it, each with a TEP vmk that has a fixed IP and MAC. On the right, four rows show how a host TEP gets its address: DHCP and IP pool, both usable in a TNP or on a single host; static IP list, single host only per KB 431877; and, highlighted in green, static IP and MAC in the TNP, new in 9.1.2, without ARP conflicts or false override detection in vSphere configuration profiles.](/images/nsx-912/fig-03-static-tep.svg)
 
@@ -110,6 +110,8 @@ esxcli network firewall ruleset set -e true -r DVFilter
 esxcli system syslog config set --remote-host-max-msg-len 4096
 ```
 
+The first command enables (`-e true`) the ESXi firewall ruleset named `DVFilter` (`-r`). The second sets the maximum length of a syslog message sent to a remote host to 4096 bytes.
+
 Then the workflow goes like this:
 
 1. Create a VDS host switch.
@@ -120,7 +122,7 @@ Then the workflow goes like this:
 
 From then on, NSX Manager shows a VCP capsule on the cluster under *System › Fabric › Hosts › Clusters* and blocks create, update and uninstall there. To attach a new TNP, you create it in NSX and then update the cluster draft in vCenter.
 
-VCP compares each host with the cluster document, so a static TEP address that differs from host to host could look like drift. I think that is the false override detection 9.1.2 removes, but the mechanism isn't explained anywhere, so take it as my reading.
+VCP compares each host with the cluster document, so a static TEP address that differs from host to host could look like drift. That is probably the false override detection 9.1.2 removes, but the mechanism isn't explained anywhere, so take it as an interpretation.
 
 ## 4. A dedicated subnet for Avi Service Engines
 
@@ -231,7 +233,7 @@ If you are already on 9.1.0.x or 9.1.1.x, stay away from *Upgrade All* in VCF Op
 
 While a software depot is being patched, every other patch waits until it finishes, so plan for that.
 
-Of the NSX resolved issues, these are the ones I would read first: VPC creation on the default transit gateway failing on a transport zone mismatch, a centralized transit gateway losing its transit subnet after an upgrade, the Manager upgrade stuck early on controller maintenance mode, and an edge routing deadlock with dynamic BGP neighbors.
+Of the NSX resolved issues, these are the ones to read first: VPC creation on the default transit gateway failing on a transport zone mismatch, a centralized transit gateway losing its transit subnet after an upgrade, the Manager upgrade stuck early on controller maintenance mode, and an edge routing deadlock with dynamic BGP neighbors.
 
 And the known issues worth planning for:
 
@@ -239,7 +241,7 @@ And the known issues worth planning for:
 - Very large DFW IP sets: stay at 1.5 million realized IPs or fewer per host and 800,000 per VM filter (KB 441679).
 - A local backup race can pause the Manager upgrade with "Failed to create Local backup". Just retry it.
 
-## What I would do with this
+## What to do with this
 
 - **Running NSX 4.2.x outside VCF?** You now have a path to 9.1.2 that doesn't start with SDDC Manager. Plan for VCF Operations and a license server anyway, and keep an eye on the 90-day evaluation clock.
 - **Running vSphere Foundation and want vDefend?** You can have it now, with a security-only NSX Manager. Just don't expect overlay networking from it.

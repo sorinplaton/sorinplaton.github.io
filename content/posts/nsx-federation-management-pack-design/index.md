@@ -45,6 +45,8 @@ curl -sk -H "Authorization: OpsToken $TOKEN" -H 'Accept: application/json' \
   "https://$OPS/suite-api/api/adapters?adapterKindKey=NSXTAdapter"
 ```
 
+`$OPS_PW` is a shell variable that holds the password of the VCF Operations `admin` account, set beforehand. On `curl`, `-s` hides the progress output and `-k` skips the check of the server certificate. `jq -r .token` extracts the token from the JSON answer as plain text, and each later call sends it in the `Authorization: OpsToken` header.
+
 What came back:
 
 - Version: VCF Operations 9.1.1.
@@ -65,6 +67,8 @@ Every call below is a GET and was run against the live managers. The Global Mana
 ```bash
 curl -sk -u "$NSX_USER:$NSX_PW" https://nsx-gm-01a.site-a.vcf.lab/api/v1/sites/status
 ```
+
+`-u "$NSX_USER:$NSX_PW"` sends an NSX account with HTTP basic authentication. Both are shell variables set beforehand.
 
 *Output: the Global Manager's response to the call above.*
 
@@ -98,6 +102,8 @@ curl -sk -u "$NSX_USER:$NSX_PW" \
 curl -sk -u "$NSX_USER:$NSX_PW" \
  https://nsx-wld01-a.site-a.vcf.lab/api/v1/transport-nodes/<edge-node-id>/inter-site/statistics
 ```
+
+`<edge-cluster-id>` and `<edge-node-id>` stand for the ID of the edge cluster and the ID of the transport node of an edge node.
 
 The first returns the inter-site BGP sessions of each edge node (2 total, 2 established on `edge-wld01-01a`) with source and neighbor RTEP addresses. The second returns bytes, packets, dropped and blocked packets per tunnel.
 

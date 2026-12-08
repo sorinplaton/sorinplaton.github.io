@@ -88,6 +88,7 @@ params:
 
 <h4>Pourquoi votre VM de workload apparaît en /32</h4>
 <p>En pratique, ce point piège bien du monde. La distributed VXLAN connection de NSX n'annonce pas le <em>subnet</em> du workload. Elle annonce une route d'hôte par VM active. Une VM sur le subnet public NSX <code>10.55.55.0/28</code> arrive donc dans la RIB du VRF FRR sous forme de <strong>/32</strong>, avec le TEP de l'hôte ESX comme next-hop (joignable via le L3VNI), et <em>non</em> comme une route de subnet via une gateway :</p>
+<p><strong>Saisi sur VyOS :</strong></p>
 <pre>evpn-prj-2# show ip route vrf evpn-prj-2 10.55.55.3
 B&gt;* 10.55.55.3/32 [20/0] via 10.1.3.135, br65020 onlink, 21:57:20</pre>
 <p style="font-size:.9rem;color:var(--muted)">Le <code>B&gt;*</code> est la route EVPN Type-5, sélectionnée et installée ; <code>10.1.3.135</code> est le TEP de l'hôte ESX ; <code>[20/0]</code> est la distance administrative eBGP (<code>200</code> si vous aviez gardé le §5 en iBGP). Le <code>/28</code> lui-même ne traverse jamais ; seuls les <code>/32</code> des VM réellement démarrées passent. Le §8 retrace le chemin L3 complet que cette route pilote.</p>
@@ -323,6 +324,7 @@ B&gt;* 10.55.55.3/32 [20/0] via 10.1.3.135, br65020 onlink, 21:57:20</pre>
 <span class="k">set</span> vrf name evpn-prj-1 protocols bgp address-family <span class="s">l2vpn-evpn</span> advertise ipv4 unicast
 <span class="k">set</span> vrf name evpn-prj-1 protocols bgp address-family <span class="s">l2vpn-evpn</span> rd <span class="v">'65000:70001'</span>
 <span class="k">set</span> vrf name evpn-prj-1 protocols bgp address-family <span class="s">l2vpn-evpn</span> route-target both <span class="v">'65000:70001'</span></pre>
+<p style="font-size:.9rem;color:var(--muted)"><code>table</code> est le numéro de la table de routage du noyau qui porte le VRF. <code>parameters nolearning</code> empêche l'interface VXLAN d'ajouter des adresses inconnues à sa table de forwarding à partir du trafic du data plane ; le control plane EVPN les fournit.</p>
 
 <h3 id="5-3-second-tenant-is-the-same-pattern-evpn-prj-2">5.3 · Le second tenant, même modèle : evpn-prj-2</h3>
 <p>Ajouter le tenant B, c'est simplement reprendre le bloc VRF avec son propre VNI, son RD et son RT. Il passe par les sessions overlay du 5.1 : <code>advertise-all-vni</code> couvre déjà tous les VNI, il n'y a donc aucune configuration BGP par VNI à ajouter ; prj-2 utilise simplement son propre VTEP (<code>10.77.77.1</code>) comme source VXLAN, ce qui explique pourquoi le 5.1 porte le second voisin.</p>
@@ -350,6 +352,7 @@ vtysh -c <span class="v">'show evpn vni'</span>
 vtysh -c <span class="v">'show bgp l2vpn evpn'</span>
 <span class="c"># the resulting RIB inside a tenant VRF</span>
 vtysh -c <span class="v">'show ip route vrf evpn-prj-1'</span></pre>
+<p style="font-size:.9rem;color:var(--muted)"><code>vtysh -c '…'</code> lance une seule commande FRR depuis le shell VyOS, puis y revient.</p>
 <div class="note ok"><p><strong>À quoi ressemble « ça marche » :</strong> le résumé montre le voisin <code>Established</code> avec un <code>PfxSnt</code>/<code>PfxRcd</code> non nul ; <code>show evpn vni</code> liste <code>70001</code> comme L3 associé au tenant <code>evpn-prj-1</code> ; et la RIB du VRF de tenant affiche une route <code>B&gt;*</code> apprise du côté NSX (un <code>/32</code> de workload avec le TEP de l'hôte ESXi comme next-hop).</p></div>
 
 <!-- ============================================================= -->
@@ -584,6 +587,7 @@ iptables -t nat -I POSTROUTING -s 10.66.66.0/24 -d 10.1.3.0/24 -j ACCEPT
 iptables -t nat -I POSTROUTING -s 10.1.3.0/24 -d 10.66.66.0/24 -j ACCEPT
 iptables -t nat -I POSTROUTING -s 10.77.77.0/24 -d 10.1.3.0/24 -j ACCEPT
 iptables -t nat -I POSTROUTING -s 10.1.3.0/24 -d 10.77.77.0/24 -j ACCEPT</pre>
+<p style="font-size:.9rem;color:var(--muted)"><code>-t nat</code> sélectionne la table NAT et <code>-I POSTROUTING</code> insère la règle en tête de cette chaîne. <code>-s</code> et <code>-d</code> filtrent sur les subnets source et destination, et <code>-j ACCEPT</code> termine le traitement NAT pour les paquets concernés : ils n'atteignent jamais les règles MASQUERADE situées en dessous.</p>
 <div class="note warn"><p><strong>Deux choses à savoir :</strong> ces éléments sont <strong>uniquement en runtime</strong> : un redémarrage efface toutes les règles et routes de cette section (voir 7.4 pour les rendre persistantes). Et contrairement aux anciennes règles de l'edge classique, celles-ci n'ont <strong>aucune étiquette <code>--comment</code></strong> : au moment du nettoyage, on les identifie par subnet, ou on les rajoute chacune avec <code>-m comment --comment evpn-dgtw</code> pour pouvoir les retrouver avec grep.</p></div>
 
 <h3 id="7-3-verify-roll-back">7.3 · Vérifier et revenir en arrière</h3>
@@ -599,6 +603,7 @@ iptables -t nat -D POSTROUTING -s 10.77.77.0/24 -d 10.1.3.0/24 -j ACCEPT
 iptables -t nat -D POSTROUTING -s 10.1.3.0/24 -d 10.77.77.0/24 -j ACCEPT
 ip route del 10.66.66.0/24 via 10.1.1.250
 ip route del 10.77.77.0/24 via 10.1.1.250</pre>
+<p style="font-size:.9rem;color:var(--muted)"><code>-L POSTROUTING</code> liste la chaîne, <code>-n</code> garde les adresses au format numérique et <code>--line-numbers</code> affiche la position de chaque règle. <code>ip route get</code> affiche la route que le noyau choisit pour une destination, et <code>ping -c1</code> envoie une seule requête echo. <code>-D</code> supprime la règle qui correspond à la même spécification.</p>
 
 <h3 id="7-4-make-it-survive-a-reboot-photon">7.4 · Survivre à un redémarrage (Photon)</h3>
 <p>Placez les deux lignes <code>ip route add</code> et les quatre lignes <code>iptables -I</code> dans un script, et encapsulez-le dans une unité oneshot. Rendez les insertions iptables idempotentes (vérifier, puis ajouter) pour que les exécutions répétées n'empilent pas de doublons.</p>
@@ -611,6 +616,7 @@ RemainAfterExit=yes
 ExecStart=/usr/local/sbin/evpn-holo.sh
 [Install]
 WantedBy=multi-user.target</pre>
+<p style="font-size:.9rem;color:var(--muted)"><code>After=network-online.target</code> ordonne l'unité après la mise en service du réseau. <code>Type=oneshot</code> lance le script une fois jusqu'à son terme, et <code>RemainAfterExit=yes</code> garde ensuite l'unité à l'état actif. <code>systemctl enable --now</code> active l'unité au démarrage et la lance immédiatement.</p>
 
 <h3 id="7-5-reference-holorouter-interfaces-the-rules-rely-on">7.5 · Référence : interfaces du holorouter dont dépendent les règles</h3>
 <div class="wraptbl">

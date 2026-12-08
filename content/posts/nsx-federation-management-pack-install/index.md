@@ -196,6 +196,8 @@ sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plug
 sudo docker run --rm hello-world
 ```
 
+`curl -fsSL` stops on an HTTP error (`-f`), hides the progress meter but still prints errors (`-sS`) and follows redirects (`-L`). `install -m 0755 -d` creates the folder with these permissions. `docker run --rm` deletes the container once it exits.
+
 The addresses, names and passwords that the commands need are kept in one settings file, `~/fedmp.env`. The commands in the steps that follow therefore contain no address and no password. The repository has an example to copy and fill in:
 
 *Run on: the jump host.*
@@ -222,6 +224,8 @@ PROXY_VM=cloud-proxy-vm-name
 PROXY_ROOT_PW='<root password of the cloud proxy>'
 ```
 
+`GOVC_INSECURE=1` tells `govc` not to verify the certificate of vCenter.
+
 Each command block that uses one of these values starts with the line that loads the file and exports them:
 
 ```bash
@@ -247,6 +251,8 @@ curl -fsSL "https://github.com/vmware/govmomi/releases/latest/download/govc_$(un
 govc version
 ```
 
+`$(uname -s)` and `$(uname -m)` return the system name and the CPU architecture, which select the release file. `tar -C /usr/local/bin -xzf - govc` reads the archive from the pipe and extracts only the `govc` binary into `/usr/local/bin`.
+
 ### Build the adapter
 
 The pack uses the VCF Operations Integration SDK 1.3.1, introduced in [part 1](/posts/nsx-federation-management-pack-design/). Its tools need a Python version the jump host does not carry, so they run from a small tooling image:
@@ -259,6 +265,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends docker.io git &
 RUN pip install --no-cache-dir vmware-aria-operations-integration-sdk pytest
 WORKDIR /work
 ```
+
+`--no-install-recommends` limits `apt-get` to the required packages, and `--no-cache-dir` stops `pip` from keeping its download cache. Both keep the image small.
 
 The adapter code is in two Python files:
 
@@ -295,9 +303,16 @@ sudo docker run -d --name fedmp-registry --restart unless-stopped \
   -e REGISTRY_HTTP_TLS_KEY=/certs/registry.key registry:2
 ```
 
+- `-x509` produces a self-signed certificate instead of a certificate request, `-newkey rsa:2048` creates a 2048-bit RSA key with it, and `-nodes` writes the key file without a passphrase.
+- `-subj` sets the subject of the certificate, and `-addext "subjectAltName=..."` lists the addresses and names the certificate is valid for.
+- `-d` runs the registry in the background. Each `-p` publishes port 5000 of the container on one address of the jump host.
+- `-v $PWD/certs:/certs:ro` mounts the certificate folder read-only in the container. `REGISTRY_HTTP_TLS_CERTIFICATE` and `REGISTRY_HTTP_TLS_KEY` tell the registry which certificate and key to serve.
+
 The build pushes the image to `localhost:5000`. The certificate therefore also names `127.0.0.1` and `localhost`, and the registry listens on the local address as well.
 
 The check calls the registry on the address the cloud proxy will use and accepts only the certificate just created. An answer therefore proves both the listener and the certificate:
+
+*Run on: the jump host.*
 
 ```bash
 set -a; source ~/fedmp.env; set +a
@@ -331,6 +346,11 @@ sudo docker run --rm --network host -u $(id -u):$(getent group docker | cut -d: 
   --registry-username lab --registry-password lab
 ```
 
+- `--network host` makes the container use the network of the jump host, so `localhost:5000` inside it is the registry of step 1.
+- `-e HOME=$PWD/.sdkhome` sets the home directory of the container user to a folder inside the clone.
+- `-v $(which docker):/usr/bin/docker` mounts the Docker client of the jump host in the container. `-v $PWD:$PWD -w $PWD/pack` mounts the clone under the same path and starts `mp-build` in its `pack` folder.
+- `-r localhost:5000/nsxfederation` gives `mp-build` the registry and the repository the image is pushed to.
+
 The result is `pack/build/NSXFederation_$VERSION.pak`.
 
 `mp-build` starts the adapter for a test on `127.0.0.1:8080`. When that port is taken on the jump host, the build fails with `Bind for 127.0.0.1:8080 failed: port is already allocated`. The option `-P 18080`, or any other free port, added to the `mp-build` options moves the test port. The pack still uses port 443 on the cloud proxy.
@@ -339,13 +359,19 @@ The image is pushed to `localhost:5000`. Docker accepts the self-signed certific
 
 When the registry address is given as `host:port`, without a domain, `mp-build` writes Docker Hub into the pack. The cloud proxy would then look for the image on Docker Hub, and the account would fail. A short script, `tools/repack.py`, opens the pack and rewrites two lines, `REGISTRY` and `REPOSITORY`, in the `.conf` file inside `adapter.zip`. Nothing else changes. It writes the address the cloud proxy uses, `$IP:5000`:
 
+*Run on: the jump host.*
+
 ```bash
 set -a; source ~/fedmp.env; set +a
 cd ~/vcf-ops-nsx-federation-mp
 python3 tools/repack.py pack/build/NSXFederation_$VERSION.pak $IP:5000 nsxfederation
 ```
 
+The three arguments are the `.pak` file, the registry address and the repository name.
+
 The next two lines extract the adapter configuration from the pack and print the address the cloud proxy will pull from:
+
+*Run on: the jump host.*
 
 ```bash
 set -a; source ~/fedmp.env; set +a
@@ -353,6 +379,8 @@ cd ~/vcf-ops-nsx-federation-mp
 unzip -p pack/build/NSXFederation_$VERSION.pak adapter.zip > /tmp/adapter.zip
 unzip -p /tmp/adapter.zip '*.conf' | grep -E '^(REGISTRY|REPOSITORY)='
 ```
+
+`unzip -p` writes the extracted file to standard output, which the first line redirects to `/tmp/adapter.zip` and the second pipes to `grep`.
 
 The expected result is `REGISTRY=<IP>:5000`, with the value of `IP`, and `REPOSITORY=/nsxfederation`. The file also holds the digest of the image, which the cloud proxy uses for the pull:
 
@@ -365,6 +393,8 @@ DIGEST=sha256:dd80...b4cb
 ```
 
 The last check asks the registry for the image. The answer names the repository `nsxfederation` and its tags:
+
+*Run on: the jump host.*
 
 ```bash
 set -a; source ~/fedmp.env; set +a
@@ -400,6 +430,8 @@ govc guest.upload -vm "$PROXY_VM" -l "root:$PROXY_ROOT_PW" -f ~/fedmp-registry/c
   /etc/docker/certs.d/$IP:5000/ca.crt
 ```
 
+`-vm` names the VM and `-l` gives the guest login as `user:password`. `-p` on `guest.mkdir` also creates the parent folders, and `-f` on `guest.upload` overwrites a file that already exists.
+
 The proof that the cloud proxy trusts the registry comes in step 5, when the account reaches "Collecting".
 
 An upgrade or a redeploy of the cloud proxy may remove this file. The step then has to be repeated.
@@ -432,6 +464,17 @@ The switch applies to the whole VCF Operations instance: while it is on, any uns
 5. Back in the admin console, deactivate unsigned PAK installation again. The console refuses while the install is still running.
 
 The repository also holds a scripted version of these steps: `install/upi.sh enableUPI` turns the switch on, and `install/install_unsigned.sh` uploads the pack, waits for the install to finish and turns the switch off. [docs/INSTALL.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#scripted) describes it.
+
+*Run on: the jump host, with Google Chrome, Node.js and the Python `requests` module installed.*
+
+```bash
+set -a; source ~/fedmp.env; set +a
+cd ~/vcf-ops-nsx-federation-mp
+install/upi.sh enableUPI
+install/install_unsigned.sh pack/build/NSXFederation_$VERSION.pak
+```
+
+Both scripts read the address of VCF Operations and its admin password from `OPS_HOST` and `OPS_PW` in the settings file.
 
 After the install, the adapter kind `NSXFederation` and the solution `iSDK_NSXFederation` appear in VCF Operations. The pack shows under Administration, Integrations, Repository with its version:
 
@@ -497,6 +540,19 @@ An install keeps the alert, symptom and recommendation definitions that the new 
 
 A change in how the adapter identifies an object creates a new object. The old one stays in the inventory without data until it is deleted, which also deletes its history. `cleanup_content.py --legacy-objects` lists the edge nodes, RTEP tunnels and sync channels that are still identified by a name, and `--legacy-objects --delete` deletes them.
 
+*Run on: the jump host.*
+
+```bash
+set -a; source ~/fedmp.env; set +a
+cd ~/vcf-ops-nsx-federation-mp
+python3 install/cleanup_content.py pack/build/NSXFederation_$VERSION.pak            # report only
+python3 install/cleanup_content.py pack/build/NSXFederation_$VERSION.pak --delete   # delete the orphans
+python3 install/cleanup_content.py pack/build/NSXFederation_$VERSION.pak --legacy-objects            # list them
+python3 install/cleanup_content.py pack/build/NSXFederation_$VERSION.pak --legacy-objects --delete   # delete them
+```
+
+The first argument is the `.pak` file whose content the script compares with VCF Operations. Without `--delete`, the script only reports.
+
 ## Sending the alerts
 
 The pack raises the alerts and VCF Operations sends them. That takes two settings, both under Administration, Configurations, in the Alerts group:
@@ -539,6 +595,18 @@ A rule limited to Immediate and Critical sends only those two levels by email. T
 `install/notification_rules.py` creates the same rule for an outbound instance that already exists, with the default template of its plugin type.
 
 It takes the alerts on every object type of the pack, at Immediate and Critical by default (`--min-criticality warning` adds the warnings). It sends them when they are new, updated and cancelled, so a ticket or a chat thread also learns that the alert cleared. `--group` limits it to the members of a group, for example the group of one federation.
+
+*Run on: the jump host.*
+
+```bash
+set -a; source ~/fedmp.env; set +a
+cd ~/vcf-ops-nsx-federation-mp
+python3 install/notification_rules.py --outbound '<outbound instance>'                    # immediate and critical
+python3 install/notification_rules.py --outbound '<outbound instance>' --min-criticality warning \
+        --group 'NSX Federation - <federation>' --name 'NSX Federation - <federation> warnings'
+```
+
+`--outbound` takes the name of the outbound instance, and `--name` sets the name of the rule, which is `NSX Federation - <outbound instance>` by default.
 
 In the lab, the outbound instance was a webhook pointing to a small HTTP listener on the jump host, and the rule was limited to the group of the federation.
 
@@ -649,6 +717,16 @@ On the mock NSX, a federation with 610 stretched objects costs 610 realization c
 
 `install/diagnostics.py` collects what a support request needs into one JSON file, and changes nothing. It covers the versions, each account with its settings and state, the objects per type, the collection health and the open alerts, then lists the problems it found, each with what to check. It reads no credential.
 
+*Run on: the jump host.*
+
+```bash
+set -a; source ~/fedmp.env; set +a
+cd ~/vcf-ops-nsx-federation-mp
+python3 install/diagnostics.py            # nsxfederation-diagnostics-<date>-<time>.json
+```
+
+The script reads `OPS_HOST` and `OPS_PW` from the settings file, and a read-only VCF Operations user is enough.
+
 In the lab it reported one problem: 21 objects of the pack that receive no data. They are edge nodes, RTEP tunnels and sync channels that no longer match an object in NSX. `docs/OPERATIONS.md` has a troubleshooting table for the common cases.
 
 The SDK library pins `cryptography` 44.0.0, which has several published vulnerabilities, and the adapter image replaces it with 50.0.2. CI checks the Python packages of the image against the published vulnerabilities on every push and every week, and produces an SBOM. `SECURITY.md` lists what the pack can do on NSX and on VCF Operations.
@@ -679,6 +757,8 @@ docker run --rm -u $(id -u):$(id -g) -v $PWD:/work -w /work fedmp-tooling \
   python -m pytest -q tests -p no:cacheprovider
 ```
 
+`-u $(id -u):$(id -g)` runs the container as the current user, and `-v $PWD:/work -w /work` mounts the clone as its working folder. `-q` shortens the `pytest` output, and `-p no:cacheprovider` turns off the `pytest` cache, so the run writes no cache folder into the clone.
+
 The local run needs network access to the managers and a read-only NSX account. It prints the objects, metrics and properties of one cycle. `LM_USER` and `LM_PASSWORD` set a separate account for the Local Managers.
 
 *Run on: the jump host, from the root of a clone of the repository.*
@@ -687,6 +767,8 @@ The local run needs network access to the managers and a read-only NSX account. 
 docker run --rm --network host -v $PWD:/work -e GM_HOSTS=<gm1>,<gm2> \
   -e NSX_USER=audit -e NSX_PASSWORD='<password>' fedmp-tooling python tools/localrun.py
 ```
+
+`GM_HOSTS` takes the addresses of the Global Managers, separated by a comma. `NSX_USER` and `NSX_PASSWORD` are the read-only NSX account.
 
 Results on the lab:
 

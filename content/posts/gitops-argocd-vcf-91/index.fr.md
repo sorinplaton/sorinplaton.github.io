@@ -146,7 +146,7 @@ Autour se trouvent les deux routeurs que fournit Holodeck : le **holorouter** (u
 
 | Composant | Où il se trouve | Adresse |
 |---|---|---|
-| Hôte de rebond (Ubuntu) | Réseau externe du lab | route `10.1.0.0/20` via `10.0.6.33`, DNS `10.0.4.17` |
+| Jumphost (Ubuntu) | Réseau externe du lab | route `10.1.0.0/20` via `10.0.6.33`, DNS `10.0.4.17` |
 | VyOS | Réseau externe du lab, en bordure de Holodeck | `10.0.6.33` ; route statique `10.200.200.0/24` vers le holorouter |
 | Holorouter | Entre le réseau externe et chaque VLAN Holodeck | `eth1.10` `10.1.1.1/24`, `eth1.24` `10.1.8.129/25`, `eth1.200` `10.200.200.1/24` |
 | Technitium DNS | Pod en réseau hôte sur le holorouter | `10.1.1.1`, ne répond en UDP qu'aux VLAN directement connectés |
@@ -171,7 +171,7 @@ C'est tout le réseau dont vous avez besoin pour suivre les étapes. La façon d
 | Argo CD | Argo CD Supervisor Service 1.2.0, qui embarque Argo CD 3.4.4 upstream |
 | Tenant | Organisation VCF Automation `holo-east` avec deux vSphere Namespaces, chacun sur son propre VPC dans le projet NSX `holo-east` |
 | Connectivité externe | Une Distributed VLAN Connection sur le VLAN 200, gateway `10.200.200.1/24`, bloc externe `10.200.200.0/24` |
-| Hôte de rebond | Ubuntu sur le réseau externe avec `kubectl` et la VCF CLI, dont le plugin `argocd` fournit les commandes Argo CD ; sa configuration fait l'objet de l'annexe A dans la partie 2 |
+| Jumphost | Ubuntu sur le réseau externe avec `kubectl` et la VCF CLI, dont le plugin `argocd` fournit les commandes Argo CD ; sa configuration fait l'objet de l'annexe A dans la partie 2 |
 | Application | podinfo 6.15.0 (`ghcr.io/stefanprodan/podinfo`), une petite application web qui affiche quel pod a servi la page |
 | CLI | VCF CLI 9.0.2 avec le plugin argocd v1.2.0. Il n'y a pas de binaire argocd autonome : chaque commande Argo CD de ce billet se tape donc vcf argocd … |
 | Images de nodes | Bibliothèque de contenu abonnée VKS-1 (138 éléments, download à la demande), définie comme bibliothèque de contenu du Kubernetes Service du Supervisor |
@@ -211,7 +211,7 @@ Tout ce que ce billet applique se trouve dans Git, et les liens pointent vers le
 
 ### Vérifications préalables : huit contrôles avant l'étape 1 {#preflight-eight-checks-before-step-1}
 
-Chaque ligne du tableau est un test tenant en une seule commande, que vous pouvez lancer depuis l'hôte de rebond, avec l'endroit de ce billet qui explique la correction. Les lignes marquées **Holodeck** sont des problèmes propres à un lab imbriqué ; sur un VCF de production, le routeur et le DNS de l'équipe réseau y satisfont normalement déjà, mais lancez le test quand même.
+Chaque ligne du tableau est un test tenant en une seule commande, que vous pouvez lancer depuis le jumphost, avec l'endroit de ce billet qui explique la correction. Les lignes marquées **Holodeck** sont des problèmes propres à un lab imbriqué ; sur un VCF de production, le routeur et le DNS de l'équipe réseau y satisfont normalement déjà, mais lancez le test quand même.
 
 <div class="tbl">
 
@@ -219,7 +219,7 @@ Chaque ligne du tableau est un test tenant en une seule commande, que vous pouve
 |---|---|---|---|
 | Argo CD Supervisor Service installé | `kubectl api-resources \| grep argocd` | `argocds` apparaît dans la liste | [Étape 1](#step-1-enable-the-argo-cd-supervisor-service) |
 | La gateway DVC répond (**Holodeck**) | `ping 10.200.200.1` | elle répond | [Étape 2](#step-2-namespaces-the-vpc-load-balancer-and-the-network-nobody-documents) |
-| Le DNS répond en UDP depuis le VLAN du VPC (**Holodeck**) | Maintenant, depuis l'hôte de rebond : `dig @10.1.1.1 projects.packages.broadcom.com +tcp`. Plus tard, depuis le VLAN 200 : une résolution UDP depuis un node VKS ou le pull d'image d'un vSphere Pod | TCP répond maintenant ; la résolution depuis le VLAN 200 répond plus tard (un timeout UDP depuis l'hôte de rebond est normal sur Holodeck) | [Étape 2](#step-2-namespaces-the-vpc-load-balancer-and-the-network-nobody-documents) |
+| Le DNS répond en UDP depuis le VLAN du VPC (**Holodeck**) | Maintenant, depuis le jumphost : `dig @10.1.1.1 projects.packages.broadcom.com +tcp`. Plus tard, depuis le VLAN 200 : une résolution UDP depuis un node VKS ou le pull d'image d'un vSphere Pod | TCP répond maintenant ; la résolution depuis le VLAN 200 répond plus tard (un timeout UDP depuis le jumphost est normal sur Holodeck) | [Étape 2](#step-2-namespaces-the-vpc-load-balancer-and-the-network-nobody-documents) |
 | Le VPC de l'organisation a un load balancer | `kubectl get vpcnetworkconfiguration <ns-config> -o jsonpath='{.status.vpcs[0].nsxLoadBalancerPath}'` | un chemin `/vpc-lbs/` | [Étape 2](#step-2-namespaces-the-vpc-load-balancer-and-the-network-nobody-documents) |
 | Des versions de Kubernetes existent | `kubectl get kr` | votre version est READY et COMPATIBLE True | [Étape 4](#before-the-first-commit-three-things-the-supervisor-needs) |
 | Une cluster class prend en charge cette version | `kubectl apply --dry-run=server -f cluster.yaml` | `created (server dry run)` | [Étape 4](#before-the-first-commit-three-things-the-supervisor-needs) |
@@ -242,13 +242,15 @@ Le YAML du service est ce que vous remettez à vCenter ; à l'intérieur, `spec.
 
     projects.packages.broadcom.com/vsphere/supervisor/argocd-service/1.2.0/argocd-service:v1.2.0_vmware.1
 
-Ce bundle est aussi lisible depuis l'hôte de rebond, ce qui est le moyen le plus rapide de voir exactement ce que l'Operator va déployer et quelles valeurs de `spec.version` il connaît :
+Ce bundle est aussi lisible depuis le jumphost, ce qui est le moyen le plus rapide de voir exactement ce que l'Operator va déployer et quelles valeurs de `spec.version` il connaît :
 
     # copy the exact image reference from the service YAML you downloaded
     grep -A2 imgpkgBundle supervisor-service-argocd-1.2.0-*.yml
     imgpkg pull -b projects.packages.broadcom.com/vsphere/supervisor/argocd-service/1.2.0/argocd-service:v1.2.0_vmware.1 \
       -o ~/argocd-service-1.2.0
     ls ~/argocd-service-1.2.0/          # package YAML, CRD, sample ArgoCD manifests
+
+`grep -A2` affiche les deux lignes qui suivent chaque correspondance. `imgpkg pull -b` désigne le bundle à récupérer et `-o` le répertoire dans lequel il est extrait.
 
 Dans un lab air-gapped, c'est cette même référence qui est copiée dans un software depot local avant l'enregistrement du YAML `-depot-` ; le guide air-gapped listé dans les sources décrit la procédure, et VCF Download Tool 9.1.1 récupère tout le bundle avec `artifacts download --component SUPERVISOR_SERVICE_ARGOCD`.
 
@@ -260,10 +262,12 @@ Ensuite, dans le vSphere Client, allez dans **Supervisor Management \> Services*
 
 *La carte ArgoCD Service sous Supervisor Management \> Services une fois installée : une version active, un Supervisor. C'est la seule étape d'installation de tout le billet.*
 
-Vérifiez depuis l'hôte de rebond que le Supervisor connaît maintenant ce nouveau nom :
+Vérifiez depuis le jumphost que le Supervisor connaît maintenant ce nouveau nom :
 
     vcf context use sv-a:argocd-demo-wqfbg
     kubectl api-resources | grep argocd
+
+`sv-a` est le contexte du Supervisor créé dans l'annexe A ; `sv-a:argocd-demo-wqfbg` y sélectionne le namespace d'hébergement.
 
 `argocds` dans le groupe `argocd-service.vsphere.vmware.com` signifie que l'Operator a enregistré son type. Une mise en garde pour plus tard : un upgrade du Supervisor est bloqué si un Supervisor Service comme Argo CD ou Harbor est dans une version que le Supervisor cible ne prend pas en charge ; gardez donc le service à jour depuis la même page Services.
 
@@ -289,22 +293,22 @@ Trois conditions doivent être réunies avant que le premier pod démarre, et au
 
 **La gateway DVC (Distributed VLAN Connection) doit exister.** VCF Automation inscrit le VLAN, l'adresse de gateway et le bloc externe dans NSX, et s'arrête là.
 
-Quelqu'un doit posséder `10.200.200.1` sur le VLAN 200, sinon chaque paquet passé par le SNAT quitte le VNA vers une adresse MAC qui n'existe pas. Vérifiez depuis l'hôte de rebond, qui se trouve sur le réseau externe du lab, avant d'aller plus loin :
+Quelqu'un doit posséder `10.200.200.1` sur le VLAN 200, sinon chaque paquet passé par le SNAT quitte le VNA vers une adresse MAC qui n'existe pas. Vérifiez depuis le jumphost, qui se trouve sur le réseau externe du lab, avant d'aller plus loin :
 
     ping 10.200.200.1          # the DVC gateway: must answer
     ip route get 10.200.200.3  # the SNAT address: must have a route
 
 **Le DNS doit répondre en UDP depuis le nouveau VLAN.** Le récupérateur d'images d'ESXi (image fetcher) résout d'abord le registry par une requête UDP.
 
-Le client n'est pas l'hôte de rebond. La résolution du registry est une requête UDP qui part du VLAN 200 : l'image fetcher d'ESXi l'envoie pour les vSphere Pods, les VM des nodes l'envoient pour un cluster VKS.
+Le client n'est pas le jumphost. La résolution du registry est une requête UDP qui part du VLAN 200 : l'image fetcher d'ESXi l'envoie pour les vSphere Pods, les VM des nodes l'envoient pour un cluster VKS.
 
-Un serveur DNS qui ne répond en UDP qu'à ses propres VLAN, comme celui de Holodeck, laisse expirer chacune de ces requêtes alors que `dig +tcp` depuis l'hôte de rebond réussit et masque le problème. Testez donc en UDP, depuis le VLAN 200 :
+Un serveur DNS qui ne répond en UDP qu'à ses propres VLAN, comme celui de Holodeck, laisse expirer chacune de ces requêtes alors que `dig +tcp` depuis le jumphost réussit et masque le problème. Testez donc en UDP, depuis le VLAN 200 :
 
 <div class="tbl">
 
 | Lancé depuis | Quand | Ce que ça prouve |
 |---|---|---|
-| L'hôte de rebond, sur le réseau externe du lab | Avant que quoi que ce soit existe | Seulement que le serveur DNS est en marche. Sur Holodeck, l'UDP depuis cet endroit expire même une fois le VLAN 200 corrigé, parce que l'hôte de rebond n'est pas sur l'un des VLAN propres au holorouter |
+| Le jumphost, sur le réseau externe du lab | Avant que quoi que ce soit existe | Seulement que le serveur DNS est en marche. Sur Holodeck, l'UDP depuis cet endroit expire même une fois le VLAN 200 corrigé, parce que le jumphost n'est pas sur l'un des VLAN propres au holorouter |
 | Un node VKS, sur le VLAN 200 | Une fois le cluster créé (étape 5) | Le vrai chemin client pour les clusters VKS. Un timeout ici est ce que corrige la modification DNS de l'étape 5 |
 | Les pods eux-mêmes | Après le premier déploiement de vSphere Pods | Pour les vSphere Pods, le pull d'image fait office de test : pods Running et aucun `ErrImagePull` |
 
@@ -320,6 +324,8 @@ Un serveur DNS qui ne répond en UDP qu'à ses propres VLAN, comme celui de Holo
 
     # 3. vSphere Pods: the image pull is the test
     kubectl -n podinfo-demo-vkjhr get pods             # Running, no ErrImagePull
+
+`@10.1.1.1` envoie la requête au DNS du lab sur le holorouter, et `+tcp` force TCP au lieu de l'UDP par défaut. `kubectl exec ds/antrea-agent -c antrea-agent --` exécute ce qui suit dans le container `antrea-agent` d'un pod de ce DaemonSet, qui utilise le réseau du node ; `--context demo-vks-cluster` est le contexte kube du cluster VKS, créé à l'étape 5.
 
 Dans ce lab, les deux ont été corrigés d'un coup en faisant du VLAN 200 une sous-interface du holorouter, si bien que le VPC est devenu un client local du DNS :
 
@@ -362,9 +368,13 @@ Si le VPC existe déjà sans load balancer, ajoutez-en un depuis l'interface de 
 
 <!-- -->
 
+**Saisi sur le jumphost, dans le contexte du Supervisor :**
+
     kubectl get vpcnetworkconfiguration <ns-config> \
       -o jsonpath='{.status.vpcs[0].nsxLoadBalancerPath}'
     # /orgs/default/projects/.../vpcs/vpc-argocd-demo-.../vpc-lbs/lb-...
+
+`<ns-config>` est le nom de l'objet `VPCNetworkConfiguration` du namespace ; `kubectl get vpcnetworkconfiguration` les liste, et le nom commence par celui du namespace.
 
 Dans un cas comme dans l'autre, le load balancer doit exister avant qu'`argocd-server` puisse obtenir une VIP.
 
@@ -384,6 +394,8 @@ Dans un cas comme dans l'autre, le load balancer doit exister avant qu'`argocd-s
 
 Un petit objet, c'est tout ce dont l'Operator a besoin. Le manifeste minimal ci-dessous est celui de la page *Example Argo CD Manifests* de Broadcom pour le Supervisor Service, avec les noms du lab ; la liste complète des champs se trouve dans l'*Argo CD Custom Resource Reference* et, une fois l'Operator installé, le Supervisor peut vous l'afficher :
 
+**Saisi sur le jumphost, dans le contexte du Supervisor :**
+
     kubectl explain argocd.spec --recursive        # every field the 1.2.0 Operator accepts
     kubectl get crd argocds.argocd-service.vsphere.vmware.com -o yaml | less
 
@@ -401,9 +413,13 @@ Voici l'objet tel qu'il tourne dans le lab, exporté dans [`platform/argocd/argo
       enableLoadBalancer: true          # argocd-server gets a VIP from the VPC load balancer
       serverSideDiff: true
 
+**Saisi sur le jumphost :**
+
     vcf context use sv-a:argocd-demo-wqfbg
     kubectl apply -f argocd-instance.yaml
     kubectl get argocd -n argocd-demo-wqfbg -w
+
+`-w` laisse la commande tourner et affiche chaque changement d'état jusqu'à Ctrl+C.
 
 Ce qui se passe en dessous mérite d'être connu avant que quelque chose tourne mal. L'Operator n'exécute pas Argo CD directement ; il génère un **`PackageInstall` kapp** (Carvel), qui se réconcilie toutes les 10 minutes et possède les véritables objets Kubernetes.
 
@@ -416,6 +432,8 @@ Ce qui se passe en dessous mérite d'être connu avant que quelque chose tourne 
 Ces objets sont les déploiements Argo CD upstream (`argocd-server`, `argocd-repo-server`, `argocd-application-controller`, `argocd-redis`), un Job ponctuel `argocd-redis-secret-init` qui écrit le secret `argocd-redis`, et un service `LoadBalancer` pour l'interface.
 
 Sur un Supervisor, chaque pod est une petite VM ; chacun de ces composants tourne donc comme une PodVM dans le namespace d'hébergement : les pulls d'images sont faits par l'image fetcher d'ESXi à travers le SNAT du VPC, et un pod dont le secret monté est manquant passe directement à la phase terminale `ProviderFailed` au lieu d'attendre en `ContainerCreating`.
+
+**Saisi sur le jumphost, dans le contexte du Supervisor :**
 
     kubectl get packageinstall,pods,svc -n argocd-demo-wqfbg
 
@@ -441,11 +459,15 @@ Dans l'inventaire vCenter : `argocd-demo-wqfbg` est le namespace d'hébergement 
 
 Connectez-vous. L'Operator prend en charge deux modes d'authentification : les comptes locaux Argo CD, ou l'authentification unique OIDC auprès de votre propre fournisseur d'identité. Le lab utilise le compte local `admin` ; son mot de passe initial se trouve dans le secret que l'instance crée dans le namespace d'hébergement (vérifiez `kubectl get secrets -n <hosting-ns>` pour le nom exact selon la version de votre Operator ; upstream, il s'appelle `argocd-initial-admin-secret`).
 
+**Saisi sur le jumphost, dans le contexte du Supervisor :**
+
     kubectl -n argocd-demo-wqfbg get secret argocd-initial-admin-secret \
       -o jsonpath='{.data.password}' | base64 -d; echo
     vcf argocd login 10.200.200.5 --username admin --insecure
     # 'admin:login' logged in successfully
     vcf argocd version          # the plugin, v1.2.0; the UI's top-left shows the server, v3.4.4
+
+`-o jsonpath='{.data.password}'` n'affiche que le champ password du secret et `base64 -d` le décode. `--insecure` désactive la vérification du certificat TLS du serveur Argo CD.
 
 Un détail propre à ce build : l'instance est déployée avec `cluster.inClusterEnabled=false`, si bien que, contrairement à Argo CD upstream, elle ne s'enregistre pas elle-même comme cible.
 
@@ -473,11 +495,15 @@ Connectez d'abord le repo, puis configurez la cible 1. La CLI personnalisée rec
 
 C'est cette URL que vous passerez désormais à `--dest-server`.
 
+**Saisi sur le jumphost :**
+
     vcf argocd repo add https://github.com/sorinplaton/vcf-gitops.git --name vcf-gitops
     # Repository 'https://github.com/sorinplaton/vcf-gitops.git' added   (public repo: no token)
     vcf argocd cluster add <supervisor-context> \
       --namespace podinfo-demo-vkjhr --kubeconfig ~/.kube/config
     vcf argocd cluster list
+
+`<supervisor-context>` est le nom du contexte kube du Supervisor (`10.1.8.132` dans le lab, voir l'annexe A ; `kubectl config get-contexts` les liste), et `--kubeconfig` désigne le fichier qui le contient.
 
 <figure class="shot">
 <img src="/images/gitops/p1-11.webp" loading="lazy" alt="Argo CD Settings &gt; Clusters avec une cible enregistrée : le namespace du Supervisor, URL https://kubernetes.default.svc/?context=podinfo-demo-vkjhr, version v1.32.9, statut de connexion Successful" />
@@ -497,6 +523,8 @@ Gardez à l'esprit qu'il s'agit d'un raccourci de lab : une seule bibliothèque 
 
 Les versions sont apparues 39 secondes plus tard :
 
+**Saisi sur le jumphost, dans le contexte du Supervisor :**
+
     kubectl get kr
     NAME                       VERSION                  READY   COMPATIBLE   CREATED
     v1.35.5---vmware.1-vkr.1   v1.35.5+vmware.1-vkr.1   True    True         14h
@@ -509,20 +537,26 @@ Les versions sont apparues 39 secondes plus tard :
 
 **Une cluster class assez récente pour cette version.** Les namespaces du tenant ne contenaient que `builtin-generic-v3.1.0` à `v3.3.0`, toutes étiquetées `max-version-supported: v1.32`. Les classes plus récentes se trouvent dans `vmware-system-vks-public`, et un Cluster peut les référencer d'un namespace à l'autre. `builtin-generic-v3.6.0` n'a pas de limite supérieure ; elle s'associe donc à v1.35.5 :
 
+**Saisi sur le jumphost, depuis la racine du clone du repo, dans le contexte du Supervisor :**
+
     kubectl get clusterclass -A --show-labels | grep max-version
     kubectl apply --dry-run=server -f clusters/demo-vks-cluster/cluster.yaml   # must say "created (server dry run)"
+
+`-A` liste les classes de tous les namespaces et `--show-labels` ajoute leurs labels. Avec `--dry-run=server`, le serveur d'API valide l'objet sans le créer.
 
 **De la place dans le namespace pour six VM.** Chaque VM de node reçoit un disque de 20 Gio, et les six VM demandent 18 Gio de mémoire au total.
 
 La classe de namespace `small` appliquée par VCF Automation autorise 100000Mi de stockage (environ 98 Gio) et 10000Mi de mémoire ; la cinquième VM a donc été refusée par le webhook d'admission du quota de stockage.
 
-Augmentez les deux avant de lancer le sync. Dans le portail d'organisation VCF Automation, les limites apparaissent sous **Manage & Govern \> Namespaces \>** le namespace, la mémoire sous Capacity et le stockage sous Storage class, en Go (20000Mi s'affiche sous la forme 19.53 GB, 200000Mi sous la forme 195.31 GB). En tant qu'organization admin depuis l'hôte de rebond, la modification est la suivante :
+Augmentez les deux avant de lancer le sync. Dans le portail d'organisation VCF Automation, les limites apparaissent sous **Manage & Govern \> Namespaces \>** le namespace, la mémoire sous Capacity et le stockage sous Storage class, en Go (20000Mi s'affiche sous la forme 19.53 GB, 200000Mi sous la forme 195.31 GB). En tant qu'organization admin depuis le jumphost, la modification est la suivante :
 
     kubectl --server https://auto-a.site-a.vcf.lab/cci/kubernetes -n default-project \
       patch supervisornamespace podinfo-demo-vkjhr --type json -p '[
       {"op":"replace","path":"/spec/classConfigOverrides/storageClasses/0/limit","value":"200000Mi"},
       {"op":"replace","path":"/spec/classConfigOverrides/zones/0/memoryLimit","value":"20000Mi"}]'
     kubectl -n podinfo-demo-vkjhr get storagepolicyquota    # limit: 200000Mi
+
+`--server` dirige `kubectl` vers l'API CCI de VCF Automation au lieu du Supervisor, `-n default-project` est le projet VCF Automation qui contient le namespace, et `--type json -p` envoie un patch JSON qui remplace les deux limites.
 
 <figure class="shot">
 <img src="/images/gitops/p1-13.webp" loading="lazy" alt="VCF Automation, organisation holo-east, namespace podinfo-demo-vkjhr, section Capacity avec une limite de mémoire de 19.53 GB" />
@@ -562,6 +596,8 @@ L'annotation `argocd.argoproj.io/sync-wave: '0'` du fichier complet fait en sort
 
 Créez l'Application qui cible le namespace du Supervisor et synchronisez-la. Laissez celle-ci en sync manuel : elle construit de l'infrastructure, et vous voulez qu'une personne appuie sur le bouton.
 
+**Saisi sur le jumphost, dans le contexte du Supervisor :**
+
     vcf argocd app create demo-vks-cluster \
       --repo https://github.com/sorinplaton/vcf-gitops.git --path clusters/demo-vks-cluster \
       --dest-server 'https://kubernetes.default.svc/?context=podinfo-demo-vkjhr' \
@@ -569,6 +605,8 @@ Créez l'Application qui cible le namespace du Supervisor et synchronisez-la. La
     vcf argocd app sync demo-vks-cluster
     vcf argocd app wait demo-vks-cluster --timeout 3600
     kubectl -n podinfo-demo-vkjhr get cluster,machines -o wide     # the real finish line
+
+`--path` est le dossier du repo que l'Application surveille, et `--timeout` est en secondes.
 
 **Durée.** Environ 30 minutes pour une construction 3 + 3 sans incident. Ce lab a pris plus de temps à cause d'échecs de démarrage et d'un quota de stockage, deux sujets traités dans la partie 2.
 
@@ -614,6 +652,8 @@ Enregistrez maintenant la cible 2. **Ce qui change par rapport à la cible 1 :**
 
 Les droits changent en même temps. Au lieu d'un RoleBinding limité à un vSphere Namespace, la CLI crée un service account `argocd-manager` dans `kube-system` avec un ClusterRole, un ClusterRoleBinding et un token de longue durée. C'est le comportement upstream standard, et c'est ce qu'il faut garder en tête en lisant la section RBAC plus bas.
 
+**Saisi sur le jumphost :**
+
     kubectl vsphere login --server 10.1.8.132 --vsphere-username administrator@vsphere.local \
       --insecure-skip-tls-verify \
       --tanzu-kubernetes-cluster-namespace podinfo-demo-vkjhr \
@@ -629,6 +669,8 @@ Les droits changent en même temps. Au lieu d'un RoleBinding limité à un vSphe
     https://kubernetes.default.svc/?context=podinfo-demo-vkjhr (1 namespaces)  podinfo-demo      v1.32.9  Successful
     https://10.200.200.7:6443                                                  demo-vks-cluster  v1.35.5  Successful
 
+`--server 10.1.8.132` est l'adresse du Supervisor, `--insecure-skip-tls-verify` désactive la vérification de son certificat, et `-y` répond à la demande de confirmation de `cluster add`.
+
 <figure class="shot">
 <img src="/images/gitops/p1-20.webp" loading="lazy" alt="Interface Argo CD, Settings, Clusters : demo-vks-cluster sur 10.200.200.7:6443 et podinfo-demo sur kubernetes.default.svc, tous deux Successful" />
 </figure>
@@ -638,6 +680,8 @@ Les droits changent en même temps. Au lieu d'un RoleBinding limité à un vSphe
 > **En 9.1.1, pourquoi pas l'auto-attach ?** Un composant d'auto-attach VKSM peut enregistrer les nouveaux clusters VKS pour vous, mais seulement une fois qu'une politique existe, et il n'y en a aucune par défaut. Si `kubectl get entitymanagementpolicies -A` ne renvoie rien, enregistrez à la main comme ci-dessus. Détails dans la partie 2, *L'auto-attach en 9.1.1*.
 
 **Propre à Holodeck : le DNS des nodes.** Les nodes VKS résolvent les registries via `10.1.1.1`. Sans la redirection DNS de l'étape 2, le premier pod a échoué avec `lookup ghcr.io on 127.0.0.53:53 ... i/o timeout`. Une fois celle-ci en place, vérifiez depuis un node avant de déployer :
+
+**Saisi sur le jumphost ; la commande s'exécute dans le pod `antrea-agent` d'un node :**
 
     kubectl --context demo-vks-cluster -n kube-system exec ds/antrea-agent -c antrea-agent -- \
       getent hosts ghcr.io                              # must print an address
@@ -675,6 +719,8 @@ Gardez le security context ; c'est lui qui permet au pod de tourner sous la Pod 
       type: LoadBalancer
       ports: [{name: http, port: 9898, targetPort: http}]
 
+**Saisi sur le jumphost :**
+
     vcf argocd app create podinfo-vks \
       --repo https://github.com/sorinplaton/vcf-gitops.git --path apps/podinfo \
       --dest-server https://10.200.200.7:6443 --dest-namespace podinfo \
@@ -683,6 +729,8 @@ Gardez le security context ; c'est lui qui permet au pod de tourner sous la Pod 
     vcf argocd app wait podinfo-vks
     kubectl --context demo-vks-cluster -n podinfo get svc podinfo
     # EXTERNAL-IP 10.200.200.8   PORT(S) 9898
+
+`--sync-option CreateNamespace=true` laisse Argo CD créer le namespace `podinfo` dans le cluster. `--sync-policy automated` applique Git dès qu'il change, `--self-heal` annule la dérive manuelle et `--auto-prune` supprime ce que Git ne contient plus.
 
 Le load balancer a attribué `10.200.200.8` après le sync, et la page répondait sur `http://10.200.200.8:9898` une seconde plus tard.
 
@@ -702,6 +750,8 @@ Le load balancer a attribué `10.200.200.8` après le sync, et la page répondai
 
 Jusqu'ici, rien que `kubectl apply` n'aurait pu faire. Deux changements prouvent le contraire. `podinfo-vks` a déjà le sync automatisé, le self-heal et le prune activés ; pour une application qui ne les a pas, une seule commande suffit :
 
+**Saisi sur le jumphost :**
+
     vcf argocd app set podinfo-vks --sync-policy automated --self-heal --auto-prune
 
 Modifiez maintenant `apps/podinfo/podinfo.yaml` dans Git, remplacez `replicas: 1` par `replicas: 3`, faites le commit et le push. Ne faites rien d'autre. Argo CD fait du polling sur le repo (`timeout.reconciliation`, trois minutes par défaut ; le bouton Refresh de l'interface accélère les choses), si bien que le délai dépend du moment du cycle où tombe le push. Ici, le push du commit `448b0d3` a été fait et trois pods tournaient 16 secondes plus tard, sans que personne ait tapé de sync.
@@ -714,6 +764,8 @@ Modifiez maintenant `apps/podinfo/podinfo.yaml` dans Git, remplacez `replicas: 1
 
 Ensuite, cassez-le à la main et regardez-le se réparer :
 
+**Saisi sur le jumphost :**
+
     kubectl --context demo-vks-cluster -n podinfo scale deployment podinfo --replicas=1
     kubectl --context demo-vks-cluster -n podinfo get pods -w
 
@@ -722,6 +774,11 @@ Le nombre tombe à un, Argo CD détecte la dérive et, quatre secondes plus tard
 Git a gagné.
 
 Cherchez ce sync au bon endroit : `argocd app history` ne liste que les syncs vers de nouvelles révisions, alors qu'un self-heal est consigné dans le statut de l'Application sous la forme `initiatedBy: automated`.
+
+**Saisi sur le jumphost :**
+
+    vcf argocd app history podinfo-vks
+    kubectl -n argocd-demo-wqfbg get application podinfo-vks -o jsonpath='{.status.operationState}'
 
 <figure class="shot">
 <img src="/images/gitops/p1-25.gif" loading="lazy" alt="Animation : vue Network de podinfo-vks dans Argo CD ; après une mise à l'échelle manuelle à un réplica, deux pods se terminent, l'application passe OutOfSync et, en six secondes environ, deux nouveaux pods apparaissent et elle revient à Synced et Healthy" />
@@ -749,6 +806,8 @@ Ensuite, une ligne a changé dans `cluster.yaml`, de `replicas: 3` à `replicas:
 
 *Argo CD voit le merge et attend : `demo-vks-cluster` est OutOfSync par rapport à `038e8a7` et le reste, parce que l'infrastructure est en sync manuel.*
 
+**Saisi sur le jumphost :**
+
     vcf argocd app sync demo-vks-cluster
 
 <figure class="shot">
@@ -772,6 +831,8 @@ Un upgrade du cluster fonctionne de la même façon : modifiez la ligne `version
 Les commandes `vcf argocd app create` sont pratiques, mais elles laissent les Applications elles-mêmes en dehors de Git.
 
 Le repo contient les trois en YAML dans [`argocd-apps/`](https://github.com/sorinplaton/vcf-gitops/tree/blog-part1/argocd-apps), exportées à partir des objets en service. `kubectl diff -f argocd-apps/` n'a rien affiché ; les fichiers décrivent donc exactement ce qui tourne, et reconstruire le côté Argo CD du lab tient en une commande :
+
+**Saisi sur le jumphost, depuis la racine du clone du repo, dans le contexte du Supervisor :**
 
     kubectl -n argocd-demo-wqfbg apply -f argocd-apps/demo-vks-cluster.yaml \
       -f argocd-apps/podinfo-vks.yaml -f argocd-apps/podinfo.yaml
@@ -818,12 +879,16 @@ Il n'y a aucun cluster à construire : chaque pod devient un vSphere Pod, une pe
 >
 > Les vSphere Pods nécessitent un Supervisor adossé à NSX, comme dans ce lab.
 
+**Saisi sur le jumphost :**
+
     vcf argocd app create podinfo \
       --repo https://stefanprodan.github.io/podinfo --helm-chart podinfo --revision '6.*' \
       --dest-server 'https://kubernetes.default.svc/?context=podinfo-demo-vkjhr' \
       --dest-namespace podinfo-demo-vkjhr \
       --sync-policy automated --auto-prune
     vcf argocd app list      # argocd-demo-wqfbg/podinfo   Synced  Healthy  Auto-Prune
+
+`--helm-chart` désigne le chart dans le repo Helm indiqué par `--repo`, et `--revision '6.*'` accepte n'importe quelle version 6.x du chart.
 
 <figure class="shot">
 <img src="/images/gitops/p1-32.webp" loading="lazy" alt="vSphere Client, namespace podinfo-demo-vkjhr, onglet Compute, Core Kubernetes Pods : trois pods podinfo Running, vSphere Pod Yes" />
@@ -900,7 +965,7 @@ Lisez ensuite la partie 2 : c'est là que se trouvent les questions de l'équipe
 - [Deploy a VKS Cluster and Configure VKS Add-ons by Using Argo CD](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-consumption/latest/argo-cd/deploy-a-vks-custer-by-using-argo-cd.html) et [Deploy an Example Guestbook Application on a VKS Cluster with Argo CD](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-consumption/latest/argo-cd/deploy-an-example-guestbook-application-on-a-vks-cluster-with-argo-cd.html), Broadcom TechDocs
 - Bundle de documentation VMware Cloud Foundation 9.1 (PDF) : notes de version de VCF Automation 9.1.1.0 (p. 632), nomenclature 9.1.1 (p. 565), *VCF Edge: Single Node with Argo CD Design Blueprint*, conception de l'authentification et du dimensionnement (p. 1371–1373), commandes artifacts de VCF Download Tool (p. 3978–3980)
 - [Argo CD RBAC configuration](https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/) et [Projects](https://argo-cd.readthedocs.io/en/stable/user-guide/projects/), documentation Argo CD upstream
-- README de [holodeck-automation](https://github.com/sorinplaton/holodeck-automation), pour les exigences de route et de DNS de l'hôte de rebond
+- README de [holodeck-automation](https://github.com/sorinplaton/holodeck-automation), pour les exigences de route et de DNS du jumphost
 - [Air-gapped VCF 9.1 guide](https://github.com/vmware/vsphere-supervisor/blob/main/airgapped/air-gapped-vcf91.md), vmware/vsphere-supervisor sur GitHub, pour les commandes d'installation de la VCF CLI, les variantes du YAML du Supervisor Service et la référence du bundle `argocd-service`
 - [VCF CLI context command reference](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/building-your-cloud-applications/getting-started-with-the-tools-for-building-applications/installing-and-using-vcf-cli-v9/command-reference2/system-commands(1)/context2.html) et [Connect to a VKS Cluster with VCF CLI](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/vsphere-supervisor-installation-and-configuration/connecting-to-vsphere-with-tanzu-clusters/connect-to-a-tkg-service-cluster-as-a-vcenter-single-sign-on-user-with-kubectl.html), Broadcom TechDocs
 - [Using VCF CLI to login to vSphere Supervisor when configured with VCF Automation](https://williamlam.com/2025/12/quick-tip-using-vcf-cli-to-login-to-vsphere-supervisor-when-configured-with-vcf-automation.html), William Lam
@@ -951,6 +1016,8 @@ C'est pourquoi **une instance Argo CD par équipe constitue une vraie frontière
 La partie 1 enregistre le cluster VKS à la main avec `vcf argocd cluster add`. À partir de 9.1.1, le Supervisor Service livre aussi un composant d'auto-attach VKSM qui peut rattacher lui-même les nouveaux clusters VKS à une instance Argo CD, en créant les credentials de la couche 3 ci-dessus sans que personne lance la CLI. Il n'ajoute pas de nouveau type de cible ; il automatise l'enregistrement de la cible 2.
 
 Il agit selon une politique, et aucune politique n'existe par défaut. Dans ce lab, le pod d'auto-attach tournait dans `svc-auto-attach-5gei8`, et pourtant :
+
+**Saisi sur le jumphost, dans le contexte du Supervisor :**
 
     kubectl get entitymanagementpolicies -A
     # No resources found
@@ -1065,6 +1132,8 @@ Deux choses restent cassées une fois le réseau corrigé :
 
 <!-- -->
 
+**Saisi sur le jumphost, dans le contexte du Supervisor :**
+
     kubectl delete job argocd-redis-secret-init -n argocd-demo-wqfbg
     kubectl delete pods -n argocd-demo-wqfbg --field-selector status.phase=Failed
 
@@ -1074,9 +1143,13 @@ La leçon qui vaut au-delà de Holodeck : l'adresse de gateway d'une Distributed
 
 La partie 1 cite les durées des étapes sans incident. En temps réel, ce lab a mis 11 heures 43 minutes entre le sync et un cluster 3 + 3 prêt, et rien de ce temps n'était imputable à Git ni à Argo CD : l'application était Synced en quelques secondes et l'est restée pendant que le Supervisor se battait contre les problèmes ci-dessous. Argo CD n'aide pas beaucoup ici, parce que l'application ne contient qu'un objet Cluster et affiche Progressing jusqu'à la fin. Surveillez plutôt le Supervisor :
 
+**Saisi sur le jumphost, dans le contexte du Supervisor :**
+
     kubectl -n podinfo-demo-vkjhr get cluster,machines -o wide
     kubectl -n podinfo-demo-vkjhr get vm -o wide
     kubectl -n podinfo-demo-vkjhr get events --sort-by=.lastTimestamp | tail -20
+
+`--sort-by=.lastTimestamp` trie les événements par date ; `tail -20` garde donc les 20 plus récents.
 
 <div class="tbl">
 
@@ -1100,7 +1173,7 @@ La partie 1 cite les durées des étapes sans incident. En temps réel, ce lab a
 
 La leçon pour une démo : construisez le cluster la veille, ou au moins lancez le sync avant l'arrivée du public. Le passage du commit à la VM est réel et rapide ; le stockage d'un lab imbriqué, non.
 
-## Annexe A : l'hôte de rebond {#appendix-a-the-jump-host}
+## Annexe A : le jumphost {#appendix-a-the-jump-host}
 
 Tout ce qui se trouve dans la partie 1 est lancé depuis une VM Ubuntu sur le réseau externe du lab, construite avec cloud-init. Elle n'est pas dans Holodeck ; elle a donc besoin de deux choses avant que le moindre outil VCF fonctionne : une route vers les réseaux Holodeck via le VyOS, et la résolution de noms pour `*.vcf.lab`. Les deux vivent dans netplan, pour survivre à un redémarrage.
 
@@ -1147,6 +1220,8 @@ Les outils, dans l'ordre où ils sont utilisés. Tous les binaires Broadcom prov
     # everything else
     sudo apt-get install -y git dnsutils jq
 
+`--local-source` installe les plugins depuis le dossier du bundle extrait plutôt que depuis une source distante. `curl -sk` s'exécute en silence et désactive la vérification du certificat du Supervisor.
+
 Connectez-vous une fois par Supervisor et une fois par cluster VKS. `vcf context create` écrit les credentials dans `~/.kube/config` (ou `$KUBECONFIG`), si bien que `kubectl` et `argocd` les utilisent sans autre option ; `kubectl vsphere login` est l'équivalent plus ancien et fonctionne toujours.
 
     # Supervisor, as the vSphere admin; the context name is yours to pick
@@ -1168,10 +1243,10 @@ Connectez-vous une fois par Supervisor et une fois par cluster VKS. `vcf context
       --tanzu-kubernetes-cluster-name demo-vks-cluster                # context demo-vks-cluster
 
 <figure class="shot">
-<img src="/images/gitops/p2-35.webp" loading="lazy" alt="Terminal sur l'hôte de rebond : vcf version v9.0.2, vcf plugin list avec argocd v1.2.0, client kubectl v1.31.11, vcf argocd version v1.2.0, vcf context list" />
+<img src="/images/gitops/p2-35.webp" loading="lazy" alt="Terminal sur le jumphost : vcf version v9.0.2, vcf plugin list avec argocd v1.2.0, client kubectl v1.31.11, vcf argocd version v1.2.0, vcf context list" />
 </figure>
 
-*La boîte à outils de l'hôte de rebond : VCF CLI v9.0.2 avec le plugin `argocd` v1.2.0, le `kubectl` du Supervisor (v1.31.11) et les contextes VCF Automation.*
+*La boîte à outils du jumphost : VCF CLI v9.0.2 avec le plugin `argocd` v1.2.0, le `kubectl` du Supervisor (v1.31.11) et les contextes VCF Automation.*
 
 Le repo `holodeck-automation`, sur le même hôte, contient les utilitaires PowerShell employés autour du lab (par exemple pour activer SSH sur les nodes VNA via l'API NSX) ; aucun n'est nécessaire pour ce pas-à-pas.
 

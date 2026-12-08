@@ -88,6 +88,7 @@ params:
 
 <h4>Why your workload VM shows as a /32</h4>
 <p>This trips people up in practice. NSX's distributed VXLAN connection doesn't advertise the workload <em>subnet</em>. It advertises a host route per live VM. So a VM on the NSX public subnet <code>10.55.55.0/28</code> lands in the FRR VRF RIB as a <strong>/32</strong>, with the ESX host TEP as the next-hop (reachable over the L3VNI), <em>not</em> a subnet route via a gateway:</p>
+<p><strong>Entered on VyOS:</strong></p>
 <pre>evpn-prj-2# show ip route vrf evpn-prj-2 10.55.55.3
 B&gt;* 10.55.55.3/32 [20/0] via 10.1.3.135, br65020 onlink, 21:57:20</pre>
 <p style="font-size:.9rem;color:var(--muted)">The <code>B&gt;*</code> is the EVPN Type-5 route, selected and installed; <code>10.1.3.135</code> is the ESX host TEP; <code>[20/0]</code> is the eBGP admin distance (<code>200</code> if you kept §5 as iBGP). The <code>/28</code> itself never crosses; only the <code>/32</code>s of VMs that are actually up do. §8 traces the full L3 path this route drives.</p>
@@ -323,6 +324,7 @@ B&gt;* 10.55.55.3/32 [20/0] via 10.1.3.135, br65020 onlink, 21:57:20</pre>
 <span class="k">set</span> vrf name evpn-prj-1 protocols bgp address-family <span class="s">l2vpn-evpn</span> advertise ipv4 unicast
 <span class="k">set</span> vrf name evpn-prj-1 protocols bgp address-family <span class="s">l2vpn-evpn</span> rd <span class="v">'65000:70001'</span>
 <span class="k">set</span> vrf name evpn-prj-1 protocols bgp address-family <span class="s">l2vpn-evpn</span> route-target both <span class="v">'65000:70001'</span></pre>
+<p style="font-size:.9rem;color:var(--muted)"><code>table</code> is the number of the kernel routing table that backs the VRF. <code>parameters nolearning</code> stops the VXLAN interface from adding unknown addresses to its forwarding database from data-plane traffic; the EVPN control plane supplies them.</p>
 
 <h3 id="5-3-second-tenant-is-the-same-pattern-evpn-prj-2">5.3 · Second tenant, same pattern: evpn-prj-2</h3>
 <p>Adding tenant B is just the VRF block again with its own VNI, RD and RT. It rides the overlay sessions from 5.1: <code>advertise-all-vni</code> already covers every VNI, so there is no per-VNI BGP config to add; prj-2 simply sources its VXLAN from its own VTEP (<code>10.77.77.1</code>), which is why 5.1 carries the second neighbor.</p>
@@ -350,6 +352,7 @@ vtysh -c <span class="v">'show evpn vni'</span>
 vtysh -c <span class="v">'show bgp l2vpn evpn'</span>
 <span class="c"># the resulting RIB inside a tenant VRF</span>
 vtysh -c <span class="v">'show ip route vrf evpn-prj-1'</span></pre>
+<p style="font-size:.9rem;color:var(--muted)"><code>vtysh -c '…'</code> runs one FRR command from the VyOS shell and returns to it.</p>
 <div class="note ok"><p><strong>What "working" looks like:</strong> the summary shows the neighbor <code>Established</code> with a non-zero <code>PfxSnt</code>/<code>PfxRcd</code>; <code>show evpn vni</code> lists <code>70001</code> as L3 against tenant <code>evpn-prj-1</code>; and the tenant VRF RIB shows a <code>B&gt;*</code> route learned from the NSX side (a workload <code>/32</code> with the ESXi host TEP as next-hop).</p></div>
 
 <!-- ============================================================= -->
@@ -584,6 +587,7 @@ iptables -t nat -I POSTROUTING -s 10.66.66.0/24 -d 10.1.3.0/24 -j ACCEPT
 iptables -t nat -I POSTROUTING -s 10.1.3.0/24 -d 10.66.66.0/24 -j ACCEPT
 iptables -t nat -I POSTROUTING -s 10.77.77.0/24 -d 10.1.3.0/24 -j ACCEPT
 iptables -t nat -I POSTROUTING -s 10.1.3.0/24 -d 10.77.77.0/24 -j ACCEPT</pre>
+<p style="font-size:.9rem;color:var(--muted)"><code>-t nat</code> selects the NAT table and <code>-I POSTROUTING</code> inserts the rule at the top of that chain. <code>-s</code> and <code>-d</code> match the source and destination subnets, and <code>-j ACCEPT</code> ends NAT processing for the matching packets, so they never reach the MASQUERADE rules below.</p>
 <div class="note warn"><p><strong>Two things to know:</strong> these are <strong>runtime-only</strong>: a reboot wipes every rule and route in this section (see 7.4 to persist). And unlike the earlier classic-edge rules, these carry <strong>no <code>--comment</code> tag</strong>, so at cleanup you identify them by subnet, or re-add each with <code>-m comment --comment evpn-dgtw</code> to make them greppable.</p></div>
 
 <h3 id="7-3-verify-roll-back">7.3 · Verify &amp; roll back</h3>
@@ -599,6 +603,7 @@ iptables -t nat -D POSTROUTING -s 10.77.77.0/24 -d 10.1.3.0/24 -j ACCEPT
 iptables -t nat -D POSTROUTING -s 10.1.3.0/24 -d 10.77.77.0/24 -j ACCEPT
 ip route del 10.66.66.0/24 via 10.1.1.250
 ip route del 10.77.77.0/24 via 10.1.1.250</pre>
+<p style="font-size:.9rem;color:var(--muted)"><code>-L POSTROUTING</code> lists the chain, <code>-n</code> keeps addresses numeric and <code>--line-numbers</code> shows each rule's position. <code>ip route get</code> prints the route the kernel picks for one destination, and <code>ping -c1</code> sends a single echo request. <code>-D</code> deletes the rule that matches the same specification.</p>
 
 <h3 id="7-4-make-it-survive-a-reboot-photon">7.4 · Make it survive a reboot (Photon)</h3>
 <p>Drop the two <code>ip route add</code> and four <code>iptables -I</code> lines into a script and wrap it in a oneshot unit. Make the iptables inserts idempotent (check-then-add) so re-runs don't stack duplicates.</p>
@@ -611,6 +616,7 @@ RemainAfterExit=yes
 ExecStart=/usr/local/sbin/evpn-holo.sh
 [Install]
 WantedBy=multi-user.target</pre>
+<p style="font-size:.9rem;color:var(--muted)"><code>After=network-online.target</code> orders the unit after the network is up. <code>Type=oneshot</code> runs the script once to completion, and <code>RemainAfterExit=yes</code> keeps the unit reported as active afterwards. <code>systemctl enable --now</code> enables the unit at boot and starts it immediately.</p>
 
 <h3 id="7-5-reference-holorouter-interfaces-the-rules-rely-on">7.5 · Reference: holorouter interfaces the rules rely on</h3>
 <div class="wraptbl">

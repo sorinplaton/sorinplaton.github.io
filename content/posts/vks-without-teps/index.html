@@ -152,7 +152,7 @@ params:
         <rect class="card" x="40" y="48" width="184" height="72" rx="12"/>
         <rect class="icbg" x="54" y="66" width="36" height="36" rx="10.799999999999999"/><use href="#tl-router" x="61.2" y="73.2" width="21.6" height="21.6" class="ic"/>
         <text class="b l" x="102" y="80">holorouter</text>
-        <text class="t11 l" x="102" y="98">gateways · MTU 1500</text>
+        <text class="t11 l" x="102" y="98">gateways · MTU 8000</text>
         <rect class="card" x="40" y="176" width="184" height="60" rx="12"/>
         <text class="b l" x="58" y="200">VLAN 202</text>
         <text class="up r" x="206" y="200">DAY-0</text>
@@ -282,6 +282,13 @@ params:
     <h3 id="a-second-vlan-for-vcf-automation">A second VLAN for VCF Automation</h3>
     <p>SDDC Manager gave the entire VLAN 202 range to its Day-0 block. VCF Automation creates its own IP block in NSX and cannot overlap it, so give the region a Day-1 VLAN: a gateway on the router for VLAN 203, 10.203.203.1/24, on the same trunk.</p>
   </div></div>
+  <p><strong>Script <code>/usr/local/bin/holo-vlan203.sh</code> on the holorouter, run at each boot by the systemd unit <code>holo-vlan203.service</code>:</strong></p>
+<pre>ip link show eth1.203 &gt;/dev/null 2&gt;&amp;1 || ip link add link eth1 name eth1.203 type vlan id 203
+ip link set eth1.203 mtu 8000 up
+ip addr show dev eth1.203 | grep -q "10.203.203.1/24" || ip addr add 10.203.203.1/24 dev eth1.203
+iptables -t nat -C PREROUTING -i eth1.203 -d 10.1.1.1/32 -p udp --dport 53 -j DNAT --to-destination 10.203.203.1:53 2&gt;/dev/null || \
+  iptables -t nat -I PREROUTING -i eth1.203 -d 10.1.1.1/32 -p udp --dport 53 -j DNAT --to-destination 10.203.203.1:53</pre>
+  <p><code>ip link add link eth1 name eth1.203 type vlan id 203</code> creates the VLAN 203 sub-interface on the trunk interface <code>eth1</code>. The second line sets its MTU to 8000 and brings it up, and the third adds the gateway address. The <code>iptables</code> rule works in the NAT table (<code>-t nat</code>): on packets that arrive on <code>eth1.203</code> (<code>-i</code>) for the DNS address <code>10.1.1.1</code> over UDP port 53, it rewrites the destination (<code>-j DNAT --to-destination</code>) to the gateway address of the VLAN. <code>-C</code> checks whether the rule exists and <code>-I</code> inserts it. Each test in front of <code>||</code> skips a step that is already done, so the script can run again without error.</p>
   <figure><img src="/images/tepless/t05-nsx-external-connections.webp" alt="NSX External Connections: d-tepless-203 Distributed VLAN 203 and Day0 Distributed Vlan Connection VLAN 202, both Success" loading="lazy"><figcaption>NSX, Networking → VPC Connectivity → External Connections: the <b>Day-0</b> connection on VLAN 202 and the one VCF Automation created on <b>VLAN 203</b>, both distributed VLAN, both healthy.</figcaption></figure>
 
   <div class="step"><div class="n">4</div><div>
@@ -320,6 +327,7 @@ params:
     <h3 id="the-same-cluster-from-git">The same cluster from Git</h3>
     <p>The wizard writes a Cluster API object. Keeping it in Git makes the build repeatable; the TEP-less part is one variable:</p>
   </div></div>
+  <p><strong>Excerpt of <code>clusters/demo-git/cluster.yaml</code> in the Git repo:</strong></p>
 <pre>  variables:
   - name: networks
     value:
@@ -329,13 +337,15 @@ params:
             apiVersion: crd.nsx.vmware.com/v1alpha1
             kind: SubnetSet
             name: public</pre>
-  <p>Applied with <code>kubectl apply -f</code> straight from the repository, <code>demo-git</code> came up with two running nodes, including the one-time download of the v1.36.2 Ubuntu image. Argo CD, running on the overlay region's Supervisor as described in <a href="/posts/gitops-argocd-vcf-91/">GitOps on VCF 9.1 with the Argo CD Supervisor Service</a>, then deploys the same test app to both networks from one Git path.</p>
+  <p>Applied with <code>kubectl apply -f</code> straight from the repository, in a kubectl context on the Supervisor namespace <code>tepless-demo-4tvk7</code>, <code>demo-git</code> came up with two running nodes, including the one-time download of the v1.36.2 Ubuntu image. Argo CD, running on the overlay region's Supervisor as described in <a href="/posts/gitops-argocd-vcf-91/">GitOps on VCF 9.1 with the Argo CD Supervisor Service</a>, then deploys the same test app to both networks from one Git path.</p>
+  <p><strong>Entered on the jump host, with kubectl in the context of the overlay Supervisor:</strong></p>
 <pre>$ kubectl -n argocd-demo-xxms8 get applications
 NAME               SERVER                       SYNC     HEALTH
 netprobe-tepless   https://10.203.203.5:6443    Synced   Healthy   <span style="color:var(--vlan)"># TEP-less cluster demo-git</span>
 podinfo-tepless    https://10.203.203.5:6443    Synced   Healthy
 netprobe-overlay   https://10.200.200.7:6443    Synced   Healthy   <span style="color:var(--overlay)"># overlay cluster</span>
 podinfo-vks        https://10.200.200.7:6443    Synced   Healthy</pre>
+  <p><code>-n argocd-demo-xxms8</code> is the Supervisor namespace that holds the Argo CD instance and its <code>Application</code> objects.</p>
   <p>One Argo CD instance, two networks: the TEP-less cluster is just another destination, reached on its VLAN address.</p>
 
   <h2 id="what-the-network-does-to-the-same-app">What the network does to the same app</h2>
@@ -431,6 +441,39 @@ podinfo-vks        https://10.200.200.7:6443    Synced   Healthy</pre>
     <div class="w"><h4>Namespaces from the API need more</h4><div class="err">Zone should be specified … / Storage Class should be specified</div><p>If the namespace class does not set them, give the zone (with CPU and memory limits and reservations) and a storage class with a limit.</p></div>
     <div class="w"><h4>Argo CD on another Supervisor</h4><div class="err">automatic registration only covers its own Supervisor</div><p>Register the TEP-less cluster with a standard Argo CD cluster secret, and allow TCP 6443 to the Day-1 range in Argo CD's firewall policy.</p></div>
   </div>
+  <p>The last item takes two objects, both in the Argo CD namespace on the overlay Supervisor.</p>
+  <p><strong>Cluster secret for <code>demo-git</code> (token and CA replaced by <code>...</code>):</strong></p>
+<pre>apiVersion: v1
+kind: Secret
+metadata:
+  name: cluster-demo-git
+  namespace: argocd-demo-xxms8
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+type: Opaque
+stringData:
+  name: demo-git
+  server: https://10.203.203.5:6443
+  config: '{"bearerToken": "...", "tlsClientConfig": {"insecure": false, "caData": "..."}}'</pre>
+  <p>The label <code>argocd.argoproj.io/secret-type: cluster</code> makes Argo CD read the secret as a cluster. <code>bearerToken</code> is the token Argo CD presents to the <code>demo-git</code> API server, and <code>caData</code> is the base64-encoded CA certificate of its API server.</p>
+  <p><strong>Rule in the <code>SecurityPolicy</code> <code>argocd-allow</code> of the Argo CD pods:</strong></p>
+<pre>    - name: out-target-cluster-apis
+      action: Allow
+      direction: Out
+      appliedTo:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [argocd-server, argocd-application-controller]
+      destinations:
+        - ipBlocks:
+            - cidr: 10.200.200.0/24
+            - cidr: 10.203.203.0/24
+      ports:
+        - protocol: TCP
+          port: 6443</pre>
+  <p><code>10.200.200.0/24</code> holds the API addresses of the overlay clusters and <code>10.203.203.0/24</code> is the Day-1 range.</p>
   <p class="note"><strong>Lab tip:</strong> check names against the lab's own DNS. The jump host's resolver had a stale record for the TEP-less NSX Manager, which nearly sent this build in the wrong direction.</p>
 
 

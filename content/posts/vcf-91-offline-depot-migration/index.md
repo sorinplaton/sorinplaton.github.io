@@ -76,6 +76,8 @@ scp -rp admin@old-oda:/var/www/build/PROD/COMP /var/www/build/PROD/
 ls /var/www/build/PROD/COMP         # expect VCENTER, NSX_T_MANAGER, SDDC_MANAGER_VCF, VROPS, ...
 ```
 
+`scp -rp`: `-r` copies directories recursively and `-p` keeps the modification times and modes of the source files.
+
 ---
 
 ## Step 2: Transfer the metadata (`PROD/metadata` + `PROD/vsan`)
@@ -111,6 +113,8 @@ vcf-download-tool configuration generate --software-depot-id
 vcf-download-tool metadata download --depot-download-activation-code-file=<code-file> --depot-store=/tmp/depot
 scp -rp /tmp/depot/PROD/metadata /tmp/depot/PROD/vsan admin@new-oda:~/
 ```
+
+`--depot-store` is the local directory where the tool writes the depot tree (`PROD/...`); `<code-file>` is the file that holds the activation code.
 
 **On new ODA:**
 
@@ -155,7 +159,7 @@ find /var/www/build -type f -exec chmod 0400 {} \;
 chmod 755 /var/www/ /var/www/build/
 ```
 
-Verify:
+Verify **on new ODA**:
 
 ```bash
 stat -c '%U %a %n' /var/www /var/www/build /var/www/build/PROD /var/www/build/PROD/metadata/productVersionCatalog/v1/productVersionCatalog.json
@@ -164,6 +168,8 @@ stat -c '%U %a %n' /var/www /var/www/build /var/www/build/PROD /var/www/build/PR
 #   nginx 500 /var/www/build/PROD
 #   nginx 400 /var/www/build/PROD/metadata/productVersionCatalog/v1/productVersionCatalog.json
 ```
+
+`stat -c '%U %a %n'` prints the owner, the octal mode and the name of each path.
 
 **On old ODA:** restore the documented rights loosened in Step 1 (optional; serving was never affected):
 
@@ -221,7 +227,7 @@ EOF
 
 **Case C: no port-80 block and no `conf.d` include.** Paste the same `server { … }` block inside the `http { … }` section of `/etc/nginx/nginx.conf` with `vi`.
 
-Then test, open the firewall, enable and verify:
+Then, still **on new ODA**, test, open the firewall, enable and verify:
 
 ```bash
 nginx -t                                                                     # expect: syntax is ok / test is successful
@@ -235,6 +241,10 @@ curl -sI http://new-oda/PROD/metadata/productVersionCatalog/v1/productVersionCat
 ```
 
 `HTTP/1.1 200 OK` on the last curl means the depot is serving correctly.
+
+- `sed -i '/^COMMIT/i …'` inserts the rule in front of the `COMMIT` line of `/etc/systemd/scripts/ip4save`, the rules file that the Photon `iptables` service loads when it starts; the restart applies it.
+- `systemctl enable --now` enables nginx at boot and starts it at once.
+- `curl -s` hides the progress output; `-I` asks for the response headers only.
 
 | Result | Cause |
 |---|---|
@@ -258,6 +268,10 @@ curl -sk -X PUT "https://$INST/v1/system/settings/depot" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"depotConfiguration":{"isOfflineDepot":true,"url":"http://new-oda"}}'
 ```
+
+- `<vcf-installer-fqdn>` and `<installer-admin-password>` are placeholders to replace.
+- `curl -k` skips the TLS certificate verification, `-X` sets the HTTP method, `-d` is the JSON body.
+- The `grep -o … | cut` pair extracts the value of `accessToken` from the JSON answer, so that `$TOKEN` holds the bearer token for the second call.
 
 Refresh the Installer UI: the depot shows as connected and the binaries list populates from the copied catalog.
 

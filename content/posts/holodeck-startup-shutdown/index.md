@@ -14,13 +14,15 @@ params:
 
 **In short**
 
-- `holodeck-startup-shutdown` shuts down and starts a VCF 9.1 Holodeck lab in the order of the VCF 9.1 *Shutdown and Startup* documentation, with the documented method for each component.
+- `holodeck-startup-shutdown` shuts down and starts a VCF 9.1 Holodeck lab in the order of the VCF 9.1 [*Shutdown and Startup of VMware Cloud Foundation*](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/vcf-shutdown-and-startup.html) documentation, with the documented method for each component.
 - The tool runs on a Linux machine or directly on the holorouter, with the Python already installed there and nothing to add. The holorouter can also be left alone, so that a shutdown and a start never power it off or on.
 - The run starts from an empty configuration and covers the setup, the discovery, a shutdown and a start. Nothing but the vSphere Pods was forced off.
 - Before the shutdown and after the start, a health check asks every appliance, both VCF runtimes, every service inside them and every VKS cluster to answer.
 - The tool is unofficial and is not affiliated with or supported by Broadcom. It is for lab use only. The source is on GitHub: [sorinplaton/holodeck-startup-shutdown](https://github.com/sorinplaton/holodeck-startup-shutdown).
 
 A Holodeck lab is a full VCF instance on a few physical servers. Shutting it down by hand takes dozens of steps in a strict order across vCenter, NSX, vSAN, the Supervisors and the VCF runtimes, and starting it again takes more. `holodeck-startup-shutdown` does both from a menu.
+
+The official order is in the VCF 9.1 documentation: [Shutting Down VMware Cloud Foundation](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/vcf-shutdown-and-startup/vcf-shutdown.html) and [Starting Up VMware Cloud Foundation](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/vcf-shutdown-and-startup/sddc-startup.html). The tool follows that same order. It drives the steps through the official APIs of vCenter, NSX, SDDC Manager, VCF Operations and the VCF runtime, and uses the commands the documentation gives where there is no API.
 
 ## Where the tool runs
 

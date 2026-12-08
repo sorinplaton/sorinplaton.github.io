@@ -14,13 +14,15 @@ params:
 
 **En bref**
 
-- `holodeck-startup-shutdown` arrête et démarre un lab Holodeck VCF 9.1 dans l'ordre de la documentation VCF 9.1 *Shutdown and Startup*, avec la méthode documentée pour chaque composant.
+- `holodeck-startup-shutdown` arrête et démarre un lab Holodeck VCF 9.1 dans l'ordre de la documentation VCF 9.1 [*Shutdown and Startup of VMware Cloud Foundation*](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/vcf-shutdown-and-startup.html), avec la méthode documentée pour chaque composant.
 - L'outil tourne sur une machine Linux ou directement sur le holorouter, avec le Python déjà installé et rien à ajouter. Le holorouter peut aussi être laissé tranquille : un arrêt et un démarrage ne l'éteignent ni ne l'allument alors jamais.
 - L'exécution part d'une configuration vide et couvre la configuration, la découverte, un arrêt et un démarrage. Seuls les vSphere Pods ont été arrêtés de force.
 - Avant l'arrêt et après le démarrage, une vérification interroge chaque appliance, les deux runtimes VCF, chaque service qu'ils contiennent et chaque cluster VKS.
 - L'outil n'est pas officiel, n'est ni affilié à Broadcom ni supporté par Broadcom, et sert uniquement au lab. Le code source est sur GitHub : [sorinplaton/holodeck-startup-shutdown](https://github.com/sorinplaton/holodeck-startup-shutdown).
 
 Un lab Holodeck est une instance VCF complète sur quelques serveurs physiques. L'arrêter à la main demande des dizaines d'étapes dans un ordre strict, entre vCenter, NSX, vSAN, les Supervisor et les runtimes VCF, et le redémarrer en demande davantage. `holodeck-startup-shutdown` fait les deux depuis un menu.
+
+L'ordre officiel se trouve dans la documentation VCF 9.1 : [Shutting Down VMware Cloud Foundation](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/vcf-shutdown-and-startup/vcf-shutdown.html) et [Starting Up VMware Cloud Foundation](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/vcf-shutdown-and-startup/sddc-startup.html). L'outil suit ce même ordre. Il exécute les étapes par les API officielles de vCenter, NSX, SDDC Manager, VCF Operations et du runtime VCF, et utilise les commandes que donne la documentation là où il n'existe pas d'API.
 
 ## Où tourne l'outil
 

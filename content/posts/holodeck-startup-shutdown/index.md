@@ -164,6 +164,11 @@ export HSS_OUTER_PASSWORD='...' HSS_SDDC_PASSWORD='...'
 python3 -I ./holodeck-startup-shutdown init --yes --outer-url <address>
 ```
 
+- `HSS_OUTER_PASSWORD`: the password of the outer target, the ESXi host or vCenter that runs the Holodeck VMs.
+- `HSS_SDDC_PASSWORD`: the `admin@local` password of SDDC Manager.
+- `--outer-url`: the address of the outer target, an IP address or a name, for example `--outer-url 10.0.6.21`. The tool uses it to power the Holodeck VMs (the holorouter and the nested ESXi hosts) off and on.
+- `--yes`: every other question takes its default. The defaults for the outer target are a vCenter and the user `administrator@vsphere.local`. `--outer-kind esxi` switches to a single ESXi host with the user `root`, and `--outer-user` names another user.
+
 [The passwords file](#the-passwords-file) covers the rest: refreshing the file after a password rotation, the same two API calls with curl, and the few accounts SDDC Manager does not store.
 
 ## Discovery

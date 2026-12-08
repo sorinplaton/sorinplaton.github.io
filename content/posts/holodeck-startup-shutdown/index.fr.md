@@ -211,7 +211,51 @@ Dans un navigateur, le VCF Installer affiche chaque mot de passe généré penda
 
 ### Laisser le holorouter tranquille
 
-Par défaut, un arrêt depuis un jumphost éteint le holorouter en dernier et un démarrage l'allume en premier. Avec `leave_router = true` sous `[behaviour]` dans la configuration, un oui à la question de la configuration, ou `--leave-router` sur `shutdown` et `start`, l'outil n'éteint ni n'allume jamais le routeur. Un démarrage demande alors que le routeur tourne déjà et refuse s'il ne répond pas au DNS.
+Par défaut, un arrêt depuis un jumphost éteint le holorouter en dernier et un démarrage l'allume en premier. Avec `leave_router = true` sous `[behaviour]` dans la configuration, un oui à la question de la configuration, ou `--leave-router` sur `shutdown` et `start`, l'outil n'éteint ni n'allume jamais le routeur. Un démarrage demande alors que le routeur tourne déjà et refuse s'il ne répond pas aux requêtes DNS.
+
+Sans `--execute`, `shutdown` affiche seulement son plan, et la fin de ce plan montre ce qui arrive au routeur. Les trois cas ci-dessous portent sur le même lab et le même plan en 22 étapes. Seules les dernières lignes changent.
+
+**Saisi sur le jumphost**, routeur compris (comportement par défaut) :
+
+```bash
+python3 -I ./holodeck-startup-shutdown shutdown
+```
+
+```text
+  22. vSAN: resync 0, then vSAN Shutdown Cluster (the vSphere Client wizard, VCF 9.1); it also shuts down vc-mgmt-a; hosts holo-esx-01a, holo-esx-02a, holo-esx-03a, holo-esx-04a
+
+last: holorouter-9.1.0.0912
+```
+
+La VM du routeur est éteinte après la dernière étape, par le vCenter externe.
+
+**Saisi sur le jumphost**, routeur laissé tranquille :
+
+```bash
+python3 -I ./holodeck-startup-shutdown shutdown --leave-router
+```
+
+```text
+  22. vSAN: resync 0, then vSAN Shutdown Cluster (the vSphere Client wizard, VCF 9.1); it also shuts down vc-mgmt-a; hosts holo-esx-01a, holo-esx-02a, holo-esx-03a, holo-esx-04a
+
+last: -
+The holorouter stays on: leave_router is set.
+```
+
+**Saisi sur le holorouter**, sans option :
+
+```bash
+python3 -I ./holodeck-startup-shutdown shutdown
+```
+
+```text
+  22. vSAN: resync 0, then vSAN Shutdown Cluster (the vSphere Client wizard, VCF 9.1); it also shuts down vc-mgmt-a; hosts holo-esx-01a, holo-esx-02a, holo-esx-03a, holo-esx-04a
+
+last: -
+The holorouter stays on: the tool runs on the holorouter.
+```
+
+Sur le holorouter, l'outil détecte que l'adresse du routeur est celle de sa propre machine et le laisse tranquille de lui-même, si bien que `--leave-router` n'y change rien. Le plan de `start` suit la même règle : sa première étape nomme la VM du routeur quand l'outil l'allume, et affiche `1. router: left alone (...); it must be running` quand il ne l'allume pas.
 
 ## L'exécution enregistrée
 

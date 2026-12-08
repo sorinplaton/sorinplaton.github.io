@@ -213,6 +213,50 @@ In a browser, the VCF Installer shows each generated password during the deploym
 
 By default a shutdown from a jump host powers the holorouter off last and a start powers it on first. With `leave_router = true` under `[behaviour]` in the config, a yes to the setup question, or `--leave-router` on `shutdown` and `start`, the tool never powers the router off or on. A start then needs the router running and refuses if it does not answer DNS.
 
+Without `--execute`, `shutdown` only prints its plan, and the end of that plan shows what happens to the router. The three cases below use the same lab and the same 22-step plan. Only the last lines differ.
+
+**Entered on the jump host**, the router included (the default):
+
+```bash
+python3 -I ./holodeck-startup-shutdown shutdown
+```
+
+```text
+  22. vSAN: resync 0, then vSAN Shutdown Cluster (the vSphere Client wizard, VCF 9.1); it also shuts down vc-mgmt-a; hosts holo-esx-01a, holo-esx-02a, holo-esx-03a, holo-esx-04a
+
+last: holorouter-9.1.0.0912
+```
+
+The router VM is powered off after the last step, through the outer vCenter.
+
+**Entered on the jump host**, the router left alone:
+
+```bash
+python3 -I ./holodeck-startup-shutdown shutdown --leave-router
+```
+
+```text
+  22. vSAN: resync 0, then vSAN Shutdown Cluster (the vSphere Client wizard, VCF 9.1); it also shuts down vc-mgmt-a; hosts holo-esx-01a, holo-esx-02a, holo-esx-03a, holo-esx-04a
+
+last: -
+The holorouter stays on: leave_router is set.
+```
+
+**Entered on the holorouter**, with no option:
+
+```bash
+python3 -I ./holodeck-startup-shutdown shutdown
+```
+
+```text
+  22. vSAN: resync 0, then vSAN Shutdown Cluster (the vSphere Client wizard, VCF 9.1); it also shuts down vc-mgmt-a; hosts holo-esx-01a, holo-esx-02a, holo-esx-03a, holo-esx-04a
+
+last: -
+The holorouter stays on: the tool runs on the holorouter.
+```
+
+On the holorouter the tool detects that the router address is its own machine and leaves it alone without being asked, so `--leave-router` changes nothing there. The plan of `start` follows the same rule: its first step names the router VM when the tool powers it on, and reads `1. router: left alone (...); it must be running` when it does not.
+
 ## The recorded run
 
 The run below was recorded on a Holodeck lab with VCF 9.1:

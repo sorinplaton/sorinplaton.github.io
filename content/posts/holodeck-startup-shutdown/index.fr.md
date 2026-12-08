@@ -297,7 +297,7 @@ python3 -I ./holodeck-startup-shutdown discover
 
 Le résultat est enregistré comme inventaire. La configuration affiche ensuite le plan d'arrêt (en lecture seule) et ouvre le menu.
 
-![Le menu : plan, arrêt, démarrage, démarrage après une coupure de courant, état et vérification, contrôle et réparations du Supervisor, réactivation VKS, découverte, configuration, page web et sortie](/images/holodeck-power/menu.webp)
+![Le menu : plan, arrêt, démarrage, démarrage après une coupure de courant, état et vérification, services des runtimes VCF, contrôle et réparations du Supervisor, réactivation VKS, découverte, configuration, page web et sortie](/images/holodeck-power/menu.webp)
 
 ## La vérification avant l'arrêt
 
@@ -351,7 +351,7 @@ python3 -I ./holodeck-startup-shutdown shutdown --execute --require-healthy
 
 L'entrée du menu affiche d'abord le plan, puis pose ses questions : vérifier d'abord et refuser si quelque chose ne va pas (oui par défaut, `--require-healthy`), arrêter de force une VM dont l'arrêt propre ne se termine pas (non par défaut, `--allow-force-off`), et sauvegarder d'abord les NSX Manager et SDDC Manager (oui par défaut ; un non ajoute `--no-backups`). Sur un jumphost dont la configuration ne laisse pas déjà le routeur tranquille, une dernière question propose de laisser le holorouter allumé (non par défaut, `--leave-router`). Une confirmation à taper vient en dernier.
 
-![Les questions de l'arrêt : vérification d'abord, pas d'arrêt forcé, sauvegardes NSX et SDDC Manager, la vérification qui répond all healthy, et la confirmation tapée shutdown](/images/holodeck-power/shutdown-questions.webp)
+![Les questions de l'arrêt : vérification d'abord, pas d'arrêt forcé, sauvegardes NSX et SDDC Manager, et le holorouter qui n'est pas laissé allumé](/images/holodeck-power/shutdown-questions.webp)
 
 Le domaine de workload s'arrête en premier, puis le domaine de management, dans l'ordre de la documentation VCF 9.1.
 

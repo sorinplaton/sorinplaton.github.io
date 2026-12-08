@@ -185,7 +185,7 @@ python3 -I ./holodeck-startup-shutdown init --yes --outer-url <adresse>
 
 ## La découverte
 
-La découverte est en lecture seule. Elle demande à SDDC Manager les domaines, les clusters, les hôtes et les NSX Manager, à chaque vCenter son Supervisor et ses clusters VKS, et au vCenter externe les VM Holodeck. Elle liste aussi ce qu'elle ne gère pas : les hôtes imbriqués hors de tout domaine, laissés tels quels, et un Global Manager NSX Federation, qu'elle arrête et démarre comme une simple VM.
+La découverte est en lecture seule. Elle demande à SDDC Manager les domaines, les clusters, les hôtes et les NSX Manager, à chaque vCenter son Supervisor et ses clusters VKS, et au vCenter externe les VM Holodeck. Elle liste aussi ce qu'elle ne gère pas : les hôtes imbriqués hors de tout domaine, laissés tels quels, et les appliances NSX que SDDC Manager ne connaît pas, comme un Global Manager NSX Federation, qu'elle arrête et démarre comme de simples VM. La découverte se connecte aussi à la cible externe : la commande seule demande donc le mot de passe externe, dans `HSS_OUTER_PASSWORD` ou dans le `password_file` de la configuration.
 
 Dans cette exécution, la découverte faisait partie de la configuration. Ensuite, c'est l'entrée 8 du menu, ou la commande.
 
@@ -195,7 +195,7 @@ Dans cette exécution, la découverte faisait partie de la configuration. Ensuit
 python3 -I ./holodeck-startup-shutdown discover
 ```
 
-![Le résultat de la découverte : le domaine de management avec 4 hôtes et un Supervisor RUNNING/READY avec un cluster VKS, wld01-a avec 3 hôtes et deux clusters VKS, wld03-a avec son vCenter éteint, le runtime des services VCF avec 7 nodes, VCF Automation avec 1 node, VCF Operations, et les hôtes et appliances NSX laissés de côté](/images/holodeck-power/discovery.webp)
+![Le résultat de la découverte : le domaine de management avec 4 hôtes et un Supervisor RUNNING/READY avec un cluster VKS, wld01-a avec 3 hôtes et deux clusters VKS, wld03-a avec son vCenter éteint, le runtime des services VCF avec 7 nodes, VCF Automation avec 1 node, VCF Operations, les trois hôtes imbriqués hors domaine laissés tels quels, et deux appliances NSX absentes de SDDC Manager arrêtées et démarrées comme de simples VM](/images/holodeck-power/discovery.webp)
 
 Le résultat est enregistré comme inventaire. La configuration affiche ensuite le plan d'arrêt (en lecture seule) et ouvre le menu.
 

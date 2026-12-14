@@ -24,6 +24,27 @@ La plupart des explications d'un service mesh tiennent en une phrase : il gère,
 
 L'application d'exemple est un petit serveur web qui répond « Hello » suivi de sa version. Elle n'a pas été modifiée pour ces tests, et elle ne contient ni code TLS, ni logique de relance, ni bibliothèque de métriques.
 
+## À quoi il sert en entreprise
+
+Une entreprise adopte le plus souvent un mesh pour régler l'un de cinq problèmes. Le lab de cet article montre la réponse d'Istio à chacun d'eux.
+
+| Le problème | Sans mesh | Ce que fait Istio | Dans cet article |
+|---|---|---|---|
+| **Le chiffrement entre tous les services.** Un audit ou une réglementation comme le RGPD exige que chaque appel entre services soit chiffré et authentifié | Chaque équipe ajoute TLS à son propre service, dans son propre langage, et quelqu'un doit délivrer et renouveler des centaines de certificats | Istio place un proxy à côté de chaque pod, et les proxies chiffrent chaque appel en TLS mutuel, où chaque extrémité présente un certificat. `istiod`, le control plane d'Istio, délivre et renouvelle les certificats | Rôle 2, « Chiffrement et identité par défaut » |
+| **Qui peut appeler quoi.** Le service de paiement doit accepter les appels du service de commande et d'aucun autre service | Les règles de firewall et de network policy portent sur des adresses IP, l'adresse d'un pod change à chaque redémarrage, et les règles s'arrêtent à la frontière du cluster | Une règle désigne l'appelant par l'identité inscrite dans son certificat, et la même règle vaut dans tous les clusters du mesh | Rôle 2, « Règles d'accès par identité » |
+| **Les mises en production progressives.** Une nouvelle version doit d'abord recevoir 10 % du trafic | La nouvelle version remplace l'ancienne pour tout le monde, et un retour arrière est un déploiement de plus | Une règle répartit le trafic par poids entre les versions, et il suffit de quelques secondes pour la modifier ou la supprimer | Rôle 1, « Répartir par poids » |
+| **La perte d'un cluster ou d'un site.** L'application s'exécute dans deux clusters et doit survivre à la perte de l'un d'eux | Le failover dépend du DNS ou d'un load balancer global, de délais d'expiration et de clients qui se reconnectent | Chaque proxy connaît les copies des deux clusters, préfère la copie locale et bascule vers l'autre quand la copie locale ne répond plus | Rôle 1, « Rester en local, basculer au besoin » |
+| **Les mêmes chiffres pour toutes les équipes.** L'exploitation a besoin du taux de requêtes, des erreurs et de la latence de chaque service, et d'un moyen de voir qui appelle qui | Chaque équipe instrumente son code à sa façon, et certaines ne l'instrumentent pas du tout | Chaque proxy remonte les mêmes métriques pour chaque requête, avec la source et la destination | Rôle 3, l'observabilité |
+
+Le lab ne montre pas un sixième usage courant, le contrôle des appels sortants. Un egress gateway devient la seule sortie du mesh, et des règles indiquent quel workload peut joindre quelle API externe.
+
+Istio publie des études de cas d'entreprises qui l'utilisent en production. Quatre d'entre elles correspondent aux problèmes ci-dessus :
+
+- **Auto Trader UK** avait besoin du TLS mutuel entre tous ses microservices à cause du RGPD, et a jugé que l'ajouter service par service représenterait un travail important. L'étude de cas décrit environ 400 microservices qui traitent plus de 30 000 requêtes par seconde, et 200 à 250 déploiements par jour à travers un pipeline qui utilise la répartition du trafic, les relances et l'outlier detection.
+- **bol.com**, un distributeur qui compte plus de 11 millions de clients aux Pays-Bas et en Belgique, a consommé en un an 80 % de la plage d'adresses de services d'un cluster et a dû se répartir sur plusieurs clusters. L'entreprise exploite un mesh multi-cluster, a remplacé les network policies propres à chaque cluster par des règles d'autorisation fondées sur l'identité des workloads, et contrôle l'accès aux API tierces avec un egress gateway.
+- **Splunk** exploite Istio sur plus de 40 clusters répartis sur plusieurs régions et fournisseurs, pour l'ingress, les règles et l'authentification.
+- **T-Mobile** décrit l'adoption d'Istio sur plus de 100 clusters, pour des applications comme la détection de fraude, la facturation et les ventes.
+
 ## L'idée : un proxy à côté de chaque application
 
 <figure class="themefig">
@@ -338,6 +359,7 @@ Le mesh fonctionne sur deux clusters dans un seul workload domain. La même conc
 ## Sources
 
 - [Istio architecture](https://istio.io/latest/docs/ops/deployment/architecture/)
+- Études de cas Istio : [index](https://istio.io/latest/about/case-studies/), [Auto Trader UK](https://istio.io/latest/about/case-studies/autotrader/), [bol.com](https://istio.io/latest/about/case-studies/bol.com/), [Splunk](https://istio.io/latest/about/case-studies/splunk/), [T-Mobile](https://istio.io/latest/about/case-studies/t-mobile/)
 - [Install multi-primary on different networks](https://istio.io/latest/docs/setup/install/multicluster/multi-primary_multi-network/)
 - [DestinationRule reference](https://istio.io/latest/docs/reference/config/networking/destination-rule/)
 - [AuthorizationPolicy reference](https://istio.io/latest/docs/reference/config/security/authorization-policy/)

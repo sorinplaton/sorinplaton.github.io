@@ -12,7 +12,7 @@ params:
   seoDescription: "Ce que fait Istio, montré sur deux clusters VKS dans VCF 9.1 : failover entre clusters, répartition du trafic, TLS mutuel, accès par identité et métriques."
 ---
 
-Un service mesh gère, sécurise et observe le trafic entre les services. Le lab décrit ici réunit deux clusters vSphere Kubernetes Service (VKS) dans VCF 9.1 en un seul mesh Istio. Pour chacun des trois rôles, la règle appliquée dans le lab est donnée avec une capture d'écran du résultat.
+Un service mesh gère, sécurise et observe le trafic entre les services. Le lab décrit ici réunit deux clusters vSphere Kubernetes Service (VKS) dans VCF 9.1 en un seul mesh Istio.
 
 ## La réponse courte
 
@@ -60,15 +60,15 @@ Une règle est un objet Kubernetes. Quatre types sont utilisés dans le lab :
 <img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-02-sidecar.fr.dark.svg" alt="L&#x27;intérieur d&#x27;un pod. Le pod contient deux conteneurs qui partagent le même espace de noms réseau : le sidecar Envoy et l&#x27;application. Le trafic entrant arrive en TLS mutuel, atteint d&#x27;abord Envoy, puis est remis à l&#x27;application en HTTP en clair sur localhost. Le trafic sortant quitte l&#x27;application en HTTP en clair sur localhost, atteint Envoy, puis sort du pod en TLS mutuel. Envoy vérifie l&#x27;appelant, applique les règles, compte et chronomètre les requêtes, et chiffre ce qui sort. L&#x27;application ne parle que du HTTP en clair, s&#x27;adresse à localhost et n&#x27;est pas modifiée. Trois faits en dessous : le sidecar est ajouté automatiquement quand le namespace porte le label istio-injection=enabled ; il est invisible pour l&#x27;application, car le plugin Istio CNI redirige le trafic du pod vers Envoy ; et il a sa propre identité, un certificat délivré par istiod et renouvelé automatiquement." loading="lazy">
 </figure>
 
-Le proxy est Envoy. Dans le lab, il s'exécute comme un second conteneur dans le même pod que l'application, et ce conteneur est le *sidecar*.
+Le proxy est Envoy. Il s'exécute comme un second conteneur dans le même pod que l'application, et ce conteneur est le *sidecar*.
 
 Istio l'ajoute automatiquement. Dès qu'un namespace porte le label `istio-injection=enabled`, chaque pod créé dans ce namespace reçoit le conteneur Envoy. C'est ce qu'on appelle l'injection, et le manifeste de déploiement de l'application n'est pas modifié.
 
-L'application ne peut pas contourner le sidecar. Les deux conteneurs partagent le réseau du pod, et le plugin Istio CNI, activé dans le lab, pose des règles de redirection au démarrage du pod. Chaque connexion qui entre dans le pod ou qui en sort arrive alors d'abord sur Envoy. L'application croit toujours appeler `http://helloworld:5000` directement.
+L'application ne peut pas contourner le sidecar. Les deux conteneurs partagent le réseau du pod, et le plugin Istio CNI pose des règles de redirection au démarrage du pod. Chaque connexion qui entre dans le pod ou qui en sort arrive alors d'abord sur Envoy. L'application croit toujours appeler `http://helloworld:5000` directement.
 
 Le sidecar a aussi sa propre identité : un certificat délivré par `istiod` pour son workload. Le nom inscrit dans ce certificat est ce que l'autre extrémité vérifie.
 
-Un pod avec sidecar affiche deux conteneurs, et dans le lab `kubectl get pods` indique `2/2` pour chaque pod du namespace `sample`.
+Un pod avec sidecar affiche deux conteneurs, et `kubectl get pods` indique `2/2` pour chaque pod du namespace `sample`.
 
 ## Les modes d'Istio
 
@@ -213,7 +213,7 @@ Une mise à zéro du déploiement est le cas facile, car Kubernetes retire le po
 
 ### Répartir par poids
 
-Un déploiement progressif envoie une petite part du trafic vers une nouvelle version. Dans le lab, la nouvelle version s'exécute dans l'autre cluster, et la règle est la même.
+Un déploiement progressif envoie une petite part du trafic vers une nouvelle version. Ici, la nouvelle version s'exécute dans l'autre cluster, et la règle est la même.
 
 ```yaml
 apiVersion: networking.istio.io/v1

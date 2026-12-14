@@ -12,7 +12,7 @@ params:
   seoDescription: "What Istio does, shown on two VKS clusters in VCF 9.1: failover between clusters, traffic split, mutual TLS, access rules by identity and metrics."
 ---
 
-A service mesh manages, secures and observes the traffic between services. The lab here is two vSphere Kubernetes Service (VKS) clusters in VCF 9.1 joined as one Istio mesh. For each of the three jobs, the rule applied in the lab is given with a screenshot of the result.
+A service mesh manages, secures and observes the traffic between services. The lab here is two vSphere Kubernetes Service (VKS) clusters in VCF 9.1 joined as one Istio mesh.
 
 ## The short answer
 
@@ -60,15 +60,15 @@ A rule is a Kubernetes object. Four kinds are used in the lab:
 <img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-02-sidecar.dark.svg" alt="Inside one pod. The pod holds two containers that share one network namespace: the Envoy sidecar and the application. Inbound traffic arrives in mutual TLS, reaches Envoy first, and is handed to the application in plain HTTP over localhost. Outbound traffic leaves the application in plain HTTP over localhost, reaches Envoy, and leaves the pod in mutual TLS. Envoy checks the caller, applies the rules, counts and times the requests, and encrypts what leaves. The application speaks plain HTTP only, talks to localhost and is unchanged. Three facts below: the sidecar is added automatically when the namespace carries the label istio-injection=enabled; it is invisible to the application, because the Istio CNI plugin redirects the pod&#x27;s traffic to Envoy; and it has its own identity, a certificate from istiod that is renewed automatically." loading="lazy">
 </figure>
 
-The proxy is Envoy. In the lab it runs as a second container in the same pod as the application, and that container is the *sidecar*.
+The proxy is Envoy. It runs as a second container in the same pod as the application, and that container is the *sidecar*.
 
 Istio adds it automatically. Once a namespace is labelled `istio-injection=enabled`, every pod created in that namespace gets the Envoy container. This is called injection, and the deployment manifest of the application is not edited.
 
-The application cannot go around the sidecar. The two containers share the pod's network, and the Istio CNI plugin, enabled in the lab, sets redirect rules when the pod starts. Every connection into or out of the pod then lands on Envoy first. The application still believes it is calling `http://helloworld:5000` directly.
+The application cannot go around the sidecar. The two containers share the pod's network, and the Istio CNI plugin sets redirect rules when the pod starts. Every connection into or out of the pod then lands on Envoy first. The application still believes it is calling `http://helloworld:5000` directly.
 
 The sidecar also has its own identity: a certificate issued by `istiod` for its workload. The name in that certificate is what the other side checks.
 
-A pod with a sidecar shows two containers, and in the lab `kubectl get pods` reports `2/2` for every pod of the `sample` namespace.
+A pod with a sidecar shows two containers, and `kubectl get pods` reports `2/2` for every pod of the `sample` namespace.
 
 ## Istio's modes
 
@@ -213,7 +213,7 @@ A scale-down is the gentle case, because Kubernetes removes the pod in an orderl
 
 ### Split by weight
 
-A gradual rollout sends a small share of the traffic to a new version. In the lab the new version runs in the other cluster, and the rule is the same.
+A gradual rollout sends a small share of the traffic to a new version. Here the new version runs in the other cluster, and the rule is the same.
 
 ```yaml
 apiVersion: networking.istio.io/v1

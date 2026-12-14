@@ -138,6 +138,8 @@ Three links join the clusters into one mesh:
 2. Discovery. Each `istiod` holds a read-only token for the other cluster's Kubernetes API. Through it, `mesh-a` learns that `helloworld` also runs in `mesh-b`.
 3. An east-west gateway per cluster. It is an Envoy proxy exposed on a load balancer address, and it is the only way in for the other cluster's traffic.
 
+> **Build steps.** Two clusters, a shared root CA, the Istio add-on, an east-west gateway in each cluster, a remote secret in each direction and the test application. Every manifest is in [Building an Istio mesh across two VKS clusters, step by step](/posts/istio-mesh-vks-build-step-by-step/).
+
 ## One request, five steps
 
 <figure class="themefig">

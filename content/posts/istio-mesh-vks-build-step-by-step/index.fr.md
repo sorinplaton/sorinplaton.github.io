@@ -368,6 +368,21 @@ Pour `mesh-b`, `network-a` devient `network-b` à quatre endroits. Appliquer le 
 
 ![Capture de terminal. Dans mesh-a, le Service istio-eastwestgateway est de type LoadBalancer avec l'adresse externe 10.200.200.33 et les ports 15021, 15443, 15012 et 15017. Dans mesh-b, le même Service a l'adresse externe 10.200.200.34. La Gateway cross-network-gateway existe dans les deux clusters.](/images/istio-mesh-vks-build-step-by-step/shot-eastwest-gateway.png)
 
+### Comment l'adresse de load balancer est créée
+
+Rien n'est configuré à la main dans NSX. Le Service `LoadBalancer` du cluster déclenche une chaîne de trois contrôleurs :
+
+1. Dans le cluster, le cloud provider (`guest-cluster-cloud-provider`, namespace `vmware-system-cloud-provider`) voit le Service et crée un `VirtualMachineService` dans le namespace du Supervisor, nommé d'après le cluster : `mesh-b-9fcc008200932b2d1aa55`.
+2. Sur le Supervisor, cet objet devient un Service de type `LoadBalancer` dont les endpoints sont les nodes worker du cluster et les node ports du Service. Pour `mesh-b` : 10.17.17.35 avec `tls=31628`, `tls-istiod=30938`, `tls-webhook=30686` et `status-port=32189`.
+3. NSX prend la prochaine adresse libre du bloc External IP, ici 10.200.200.34, et configure le load balancer du VPC avec cette adresse devant les node ports.
+
+L'adresse apparaît ensuite comme IP externe du Service dans le cluster. La même chaîne a créé les adresses de l'API Kubernetes et celles de Prometheus.
+
+```bash
+kubectl --context sup -n podinfo-demo-dx643 get virtualmachineservice
+kubectl --context sup -n podinfo-demo-dx643 get endpoints mesh-b-9fcc008200932b2d1aa55
+```
+
 ## Étape 6 : laisser chaque istiod lire l'autre cluster
 
 Chaque `istiod` a besoin d'un accès en lecture à l'API Kubernetes de l'autre cluster pour connaître ses services. Cet accès est un kubeconfig stocké dans un Secret qui porte le label `istio/multiCluster: "true"`. L'add-on crée déjà le compte de service `istio-reader-service-account` à cet effet.

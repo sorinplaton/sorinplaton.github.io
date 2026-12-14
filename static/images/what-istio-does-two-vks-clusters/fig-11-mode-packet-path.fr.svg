@@ -32,10 +32,10 @@
 <circle cx="600" cy="215" r="15.0" fill="#ffffff" stroke="#2b7770" stroke-opacity=".6"/>
 <path d="M595.5,214.0 v-3.5 a4.5,4.5 0 0 1 9.0,0 v3.5" fill="none" stroke="#2b7770" stroke-width="1.8"/><rect x="593.0" y="213.5" width="14.0" height="10.0" rx="2.0" fill="#2b7770"/>
 <text x="600" y="192" font-size="12.4" fill="#56606d" text-anchor="middle" font-weight="700">overlay Antrea · Geneve</text>
-<rect x="54" y="150" width="262" height="166" rx="14" fill="none" stroke="#b9c0ca" stroke-width="1.5" stroke-dasharray="5 5"/>
-<text x="70" y="175" font-size="13" fill="#56606d" text-anchor="start" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">pod</text>
-<rect x="884" y="150" width="262" height="166" rx="14" fill="none" stroke="#b9c0ca" stroke-width="1.5" stroke-dasharray="5 5"/>
-<text x="1130" y="175" font-size="13" fill="#56606d" text-anchor="end" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">pod</text>
+<rect x="54" y="150" width="278" height="166" rx="14" fill="none" stroke="#b9c0ca" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="70" y="175" font-size="13" fill="#56606d" text-anchor="start" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">pod 100.96.0.x</text>
+<rect x="868" y="150" width="278" height="166" rx="14" fill="none" stroke="#b9c0ca" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="1130" y="175" font-size="13" fill="#56606d" text-anchor="end" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">pod 100.96.1.8</text>
 <circle cx="112" cy="216" r="29" fill="#ffffff" stroke="#2f5c99" stroke-opacity=".55" stroke-width="1.4" filter="url(#sh)"/>
 <polygon points="124.5,223.2 112.0,230.4 99.5,223.2 99.5,208.8 112.0,201.6 124.5,208.8" fill="#2f5c99" fill-opacity="0.18" stroke="#2f5c99" stroke-width="1.6"/>
 <circle cx="256" cy="216" r="29" fill="#ffffff" stroke="#2b7770" stroke-opacity=".55" stroke-width="1.4" filter="url(#sh)"/>
@@ -53,19 +53,19 @@
 <circle cx="1088" cy="216" r="29" fill="#ffffff" stroke="#2f5c99" stroke-opacity=".55" stroke-width="1.4" filter="url(#sh)"/>
 <polygon points="1100.5,223.2 1088.0,230.4 1075.5,223.2 1075.5,208.8 1088.0,201.6 1100.5,208.8" fill="#2f5c99" fill-opacity="0.18" stroke="#2f5c99" stroke-width="1.6"/>
 <text x="112" y="272" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">app</text>
-<text x="112" y="291" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">100.96.0.x</text>
+<text x="112" y="291" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">conteneur</text>
 <text x="256" y="272" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">Envoy</text>
-<text x="256" y="291" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">100.96.0.x:15001</text>
-<text x="256" y="309" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">adresse du pod</text>
+<text x="256" y="291" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">conteneur · 15001</text>
+<text x="256" y="309" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">partage l'IP du pod</text>
 <text x="420" y="272" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">node</text>
 <text x="420" y="291" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">10.17.17.66</text>
 <text x="780" y="272" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">node</text>
 <text x="780" y="291" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">10.17.17.67</text>
 <text x="944" y="272" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">Envoy</text>
-<text x="944" y="291" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">100.96.1.8:15006</text>
-<text x="944" y="309" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">adresse du pod</text>
+<text x="944" y="291" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">conteneur · 15006</text>
+<text x="944" y="309" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">partage l'IP du pod</text>
 <text x="1088" y="272" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">helloworld</text>
-<text x="1088" y="291" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">100.96.1.8:5000</text>
+<text x="1088" y="291" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">conteneur · 5000</text>
 <text x="60" y="330" font-size="11.4" fill="#56606d" text-anchor="start" font-weight="700" letter-spacing="1.2">SUR LE RÉSEAU ENTRE LES NODES</text>
 <rect x="60" y="338" width="316" height="30" rx="6" fill="#56606d" fill-opacity=".12" stroke="#56606d" stroke-opacity=".75" stroke-width="1.3"/>
 <text x="218.0" y="357.4" font-size="12.2" fill="#1f2933" text-anchor="middle" font-weight="600" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">Geneve · 10.17.17.66 → 10.17.17.67</text>
@@ -114,15 +114,15 @@
 <text x="112" y="584" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">app</text>
 <text x="112" y="603" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">100.96.0.x</text>
 <text x="256" y="584" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">ztunnel</text>
-<text x="256" y="603" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">100.96.0.x:15001</text>
-<text x="256" y="621" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">dans le netns du pod</text>
+<text x="256" y="603" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">son pod 100.96.0.y</text>
+<text x="256" y="621" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">émet en 100.96.0.x</text>
 <text x="420" y="584" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">node</text>
 <text x="420" y="603" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">10.17.17.66</text>
 <text x="780" y="584" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">node</text>
 <text x="780" y="603" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">10.17.17.67</text>
 <text x="944" y="584" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">ztunnel</text>
-<text x="944" y="603" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">100.96.1.8:15008</text>
-<text x="944" y="621" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">dans le netns du pod</text>
+<text x="944" y="603" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">son pod 100.96.1.y</text>
+<text x="944" y="621" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">en 100.96.1.8:15008</text>
 <text x="1088" y="584" font-size="13.4" fill="#1f2933" text-anchor="middle" font-weight="700">helloworld</text>
 <text x="1088" y="603" font-size="11.8" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">100.96.1.8:5000</text>
 <circle cx="600" cy="448" r="27" fill="#ffffff" stroke="#5b5890" stroke-opacity=".55" stroke-width="1.4" filter="url(#sh)"/>

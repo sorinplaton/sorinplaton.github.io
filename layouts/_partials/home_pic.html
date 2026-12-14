@@ -1,0 +1,19 @@
+{{- /* One post's picture on the home page. Context: dict "m" (entry of data/home.yaml posts), "lang", "alt", "eager".
+       A light SVG diagram is inverted by CSS in the dark theme (class inv); a post may give its own dark file (imgDark);
+       a screenshot or cover (photo: true) is shown as it is, and so is an SVG that already follows the colour scheme (adaptive: true). The French file (.fr.svg) is used when it exists. */ -}}
+{{- $m := .m -}}{{- $lang := .lang -}}{{- $load := cond .eager "eager" "lazy" -}}
+{{- $pick := dict -}}
+{{- range $k := (slice "img" "imgDark") }}
+  {{- with index $m $k }}
+    {{- $f := . -}}
+    {{- if eq $lang "fr" }}{{ $c := replaceRE `\.svg$` ".fr.svg" $f }}{{ $c = replaceRE `\.dark\.fr\.svg$` ".fr.dark.svg" $c }}{{ if fileExists (printf "static/images/%s" $c) }}{{ $f = $c }}{{ end }}{{ end -}}
+    {{- $pick = merge $pick (dict $k $f) -}}
+  {{- end }}
+{{- end }}
+{{- if $pick.imgDark -}}
+<img class="pic-light" src="{{ printf "images/%s" $pick.img | relURL }}" alt="{{ .alt }}" loading="{{ $load }}"><img class="pic-dark" src="{{ printf "images/%s" $pick.imgDark | relURL }}" alt="{{ .alt }}" loading="{{ $load }}">
+{{- else if $pick.img -}}
+<img class="{{ if $m.photo }}photo{{ else if $m.adaptive }}self{{ else }}inv{{ end }}" src="{{ printf "images/%s" $pick.img | relURL }}" alt="{{ .alt }}" loading="{{ $load }}">
+{{- else -}}
+<span class="pic-text" aria-hidden="true">ODA → scp → ODA</span>
+{{- end -}}

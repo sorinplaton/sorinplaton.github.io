@@ -29,48 +29,106 @@ posts:
     fr: "Cloner une appliance offline depot avec scp et la servir en HTTP simple."
   evpn-nsx-vyos:
     layer: nsx
+    img: "evpn/fig-01.webp"
+    photo: true
     en: "NSX transit gateways meshed to a VyOS border with EVPN Type-5 routes."
     fr: "Des transit gateways NSX raccordés à une bordure VyOS en routes EVPN Type-5."
   vcf9-ip-pools-explained:
     layer: nsx
+    img: "ip-pools/fig-01-pool-map.svg"
     en: "Seven things VCF calls a pool, and the component that consumes each one."
     fr: "Sept objets que VCF appelle pool, et le composant qui consomme chacun."
   vcf91-fleet-overlay-dr:
     layer: nsx
+    img: "fleet-overlay-dr/fig-02-dr-topology.svg"
     en: "Fleet components on an overlay segment, then DR over a Federation-stretched segment."
     fr: "Les composants du fleet sur un segment overlay, puis la reprise sur un segment étiré par Federation."
   nsx-912-standalone-nsx:
     layer: nsx
+    img: "nsx-912/fig-01-standalone-vs-full-stack.svg"
     en: "NSX 9.1.2 brings standalone NSX back. Four smaller changes, and the upgrade order."
     fr: "NSX 9.1.2 ramène le NSX autonome. Quatre changements plus modestes, et l'ordre de mise à niveau."
   vks-without-teps:
     layer: vks
+    img: "tepless/share.jpg"
+    photo: true
     en: "VKS on a VLAN-backed VPC. The network team provides one VLAN and a /24."
     fr: "VKS sur un VPC VLAN-backed. L'équipe réseau fournit un VLAN et un /24."
   supervisor-sre-role:
     layer: vks
+    img: "sre/i1-register.webp"
+    photo: true
     en: "Read-only kubectl on the Supervisor from one service and one SSO group."
     fr: "kubectl en lecture seule sur le Supervisor avec un service et un groupe SSO."
   gitops-argocd-vcf-91:
     layer: vcfa
+    img: "gitops/diagram-gitops-loop.svg"
     en: "One commit, six VMs: Argo CD builds a VKS cluster and deploys an app into it."
     fr: "Un commit, six VM : Argo CD construit un cluster VKS et y déploie une application."
   argocd-vcf-service-tech-preview:
     layer: vcfa
+    img: "argocd-tp/diagram-lab-architecture.svg"
     en: "Argo CD ordered from VCF Automation like a namespace, with SSO instead of a shared password."
     fr: "Argo CD commandé depuis VCF Automation comme un namespace, avec le SSO au lieu d'un mot de passe partagé."
   vcf-ops-super-metrics:
     layer: ops
+    img: "super-metrics/fig-01-one-kpi.svg"
     en: "Many objects into one stored KPI, and when 2-second real-time data fits better."
     fr: "Plusieurs objets en un KPI stocké, et quand les données temps réel à 2 secondes conviennent mieux."
   vcf-ops-private-llm:
     layer: ops
+    img: "vcf-ops-llm/architecture.svg"
+    adaptive: true
     en: "The Ops AI Assistant on your own Ollama, behind 30 lines of Caddy."
     fr: "L'AI Assistant d'Ops sur votre propre Ollama, derrière 30 lignes de Caddy."
+  what-istio-does-two-vks-clusters:
+    layer: vks
+    img: "what-istio-does-two-vks-clusters/fig-05-lab-topology.svg"
+    imgDark: "what-istio-does-two-vks-clusters/fig-05-lab-topology.dark.svg"
+    en: "A proxy beside every pod: failover in 2 seconds, mutual TLS, access by identity."
+    fr: "Un proxy à côté de chaque pod : failover en 2 secondes, TLS mutuel, accès par identité."
+  grafana-claude-ai-lab:
+    layer: ops
+    img: "grafana-ai/claude-through-grafana.svg"
+    adaptive: true
+    en: "Alerts reach the phone with an explanation built from live metrics."
+    fr: "Les alertes arrivent sur le téléphone avec une explication tirée des métriques en direct."
+  vcf-lab-monitoring-argocd:
+    layer: ops
+    img: "lab-monitoring/architecture.svg"
+    adaptive: true
+    en: "Argo CD creates a VKS cluster from Git and installs the monitoring stack on it."
+    fr: "Argo CD crée un cluster VKS depuis Git et y installe la pile de supervision."
+  nsx-redirect-friendly-url-vcf-automation:
+    layer: vcfa
+    img: "nsx-redirect-friendly-url-vcf-automation/fig-01-redirect-logical.svg"
+    en: "A CNAME gives a certificate error, then a 404. An NSX L7 virtual server fixes both."
+    fr: "Un CNAME donne une erreur de certificat, puis un 404. Un virtual server L7 NSX règle les deux."
+  holodeck-startup-shutdown:
+    layer: vsphere
+    img: "holodeck-power/share.jpg"
+    photo: true
+    en: "A tool that follows the documented order and method for each component."
+    fr: "Un outil qui suit l'ordre et la méthode documentés pour chaque composant."
+  nsx-federation-management-pack-install:
+    layer: ops
+    img: "nsx-federation-mp/build-topology.svg"
+    en: "What it takes to run the adapter inside VCF Operations 9.1.1."
+    fr: "Ce qu'il faut pour faire tourner l'adaptateur dans VCF Operations 9.1.1."
+  nsx-federation-management-pack-design:
+    layer: ops
+    img: "nsx-federation-mp/lab-topology.svg"
+    en: "A two-location Federation runs in the lab and VCF Operations shows none of it."
+    fr: "Une Federation à deux emplacements tourne dans le lab et VCF Operations n'en montre rien."
+  nsx-edp-performance-per-host:
+    layer: nsx
+    img: "edp-perf/fig-01-mode-transitions.svg"
+    en: "EDP Standard and EDP Performance, enabled on a running cluster."
+    fr: "EDP Standard et EDP Performance, activés sur un cluster en service."
 
 strings:
   en:
-    pageTitle: "Sorin Platon · VMware Cloud Foundation, written down"
+    pageTitle: "Sorin Platon · VMware Cloud Foundation, drawn and written down"
     nav_posts: "All posts"
     nav_about: "About"
     nav_projects: "Projects"
@@ -109,8 +167,26 @@ strings:
     sub_note: "Buttondown sends a confirmation email first; every email has an unsubscribe link."
     sub_rss: "Or follow the RSS feed"
     stack_where: "Where this post sits in the VCF stack"
+    hero_kicker: "Field notes · VCF 9.1 · English and French"
+    hero_a: "VMware Cloud Foundation,"
+    hero_em: "drawn"
+    hero_b: "and written down."
+    hero_sub: "Every post starts from a diagram and ends with a configuration that ran on a nested VCF 9.1 home lab."
+    cta_latest: "Read the latest post"
+    cta_browse: "Browse the diagrams"
+    stack_aria: "The VCF stack drawn as six layers, from the lab host up to VCF Operations"
+    host_sub: "two Dell servers"
+    stat_posts: "posts, each in English and French"
+    stat_layers: "layers of the VCF stack covered"
+    stat_lab: "home lab where all of it ran first"
+    wall_title: "The diagram wall"
+    wall_count: "%d of %d posts, newest first"
+    wall_all: "All"
+    wall_filter: "Filter by layer"
+    read_post: "Read the post"
+    small_home: "Built with Hugo and PaperMod."
   fr:
-    pageTitle: "Sorin Platon · VMware Cloud Foundation, noir sur blanc"
+    pageTitle: "Sorin Platon · VMware Cloud Foundation, en schémas et noir sur blanc"
     nav_posts: "Tous les articles"
     nav_about: "À propos"
     nav_projects: "Projets"
@@ -149,3 +225,21 @@ strings:
     sub_note: "Buttondown envoie d'abord un email de confirmation ; chaque email contient un lien de désabonnement."
     sub_rss: "Ou suivre le flux RSS"
     stack_where: "La place de cet article dans la pile VCF"
+    hero_kicker: "Notes de terrain · VCF 9.1 · anglais et français"
+    hero_a: "VMware Cloud Foundation,"
+    hero_em: "en schémas"
+    hero_b: "et noir sur blanc."
+    hero_sub: "Chaque article part d'un schéma et aboutit à une configuration qui a tourné sur un lab VCF 9.1 imbriqué."
+    cta_latest: "Lire le dernier article"
+    cta_browse: "Parcourir les schémas"
+    stack_aria: "La pile VCF dessinée en six couches, de l'hôte du lab jusqu'à VCF Operations"
+    host_sub: "deux serveurs Dell"
+    stat_posts: "articles, chacun en anglais et en français"
+    stat_layers: "couches de la pile VCF couvertes"
+    stat_lab: "lab personnel où tout a d'abord tourné"
+    wall_title: "Le mur de schémas"
+    wall_count: "%d articles sur %d, du plus récent au plus ancien"
+    wall_all: "Tous"
+    wall_filter: "Filtrer par couche"
+    read_post: "Lire l'article"
+    small_home: "Généré avec Hugo et PaperMod."

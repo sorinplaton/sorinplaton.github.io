@@ -114,6 +114,10 @@ Both clusters were available 29 minutes after the apply.
 
 ![Terminal capture of the two clusters during provisioning on the Supervisor: mesh-a and mesh-b in namespace podinfo-demo-dx643, with their control plane and worker machines.](/images/istio-mesh-vks-build-step-by-step/shot-clusters-provisioning.png)
 
+The vSphere Client shows both clusters under the Supervisor namespace once their resource pools exist.
+
+![vSphere Client, Hosts and Clusters view. Under the namespace podinfo-demo-dx643, mesh-a and mesh-b appear next to two older clusters. The Summary of mesh-a is tagged Consumer Managed and counts 2 of 2 virtual machines powered on.](/images/istio-mesh-vks-build-step-by-step/shot-vsphere-client-clusters.png)
+
 ## Step 2: make a shared root CA
 
 Workloads in the two clusters trust each other only if their certificates lead to the same root. One root CA signs one intermediate CA per cluster, and each `istiod` signs workload certificates with its own intermediate.
@@ -521,6 +525,12 @@ VCF Operations picks up both clusters without any action. Through its Supervisor
 | Request rate, error codes, latency, mutual TLS, caller identity | Not collected | Only in Prometheus |
 
 The cluster summary reads zero for both mesh clusters. The Telegraf agent sends its metrics to a Supervisor address, `supervisor-management-proxy` on port 10093, and every send times out from inside these clusters. Other VKS clusters on the same Supervisor report real counts. The cause is not found yet.
+
+![VCF Operations, Inventory, VKS Cluster mesh-a, Summary tab. The CPU and Memory usage tiles show a question mark, the counts of DaemonSets, Deployments and Pods are 0, and the CPU, Memory and Storage charts say No data to display.](/images/istio-mesh-vks-build-step-by-step/shot-ops-mesh-a.png)
+
+The page of `overlay-public`, another cluster on the same Supervisor, has the counts filled in. Its inventory tree also lists Kubernetes nodes, namespaces, DaemonSets and Deployments under the cluster, object types that do not exist for the two mesh clusters.
+
+![VCF Operations, Inventory, VKS Cluster overlay-public, Summary tab. The cluster counts 6 DaemonSets and 16 Deployments, and the inventory tree on the left lists Kubernetes DaemonSet, Kubernetes Node, Kubernetes Namespace and Kubernetes Deployment objects.](/images/istio-mesh-vks-build-step-by-step/shot-ops-overlay-public.png)
 
 VCF Operations holds no Istio metric. Its view stops at the cluster, the nodes and the Kubernetes object counts. What the mesh does with each request is visible only in the Prometheus servers of step 8.
 

@@ -114,6 +114,10 @@ Les deux clusters étaient disponibles 29 minutes après l'application des manif
 
 ![Capture de terminal des deux clusters en cours de provisionnement sur le Supervisor : mesh-a et mesh-b dans le namespace podinfo-demo-dx643, avec leurs machines de control plane et leurs workers.](/images/istio-mesh-vks-build-step-by-step/shot-clusters-provisioning.png)
 
+Le vSphere Client affiche les deux clusters sous le namespace du Supervisor dès que leurs resource pools existent.
+
+![vSphere Client, vue Hosts and Clusters. Sous le namespace podinfo-demo-dx643, mesh-a et mesh-b apparaissent à côté de deux clusters plus anciens. Le Summary de mesh-a porte la mention Consumer Managed et compte 2 machines virtuelles sur 2 sous tension.](/images/istio-mesh-vks-build-step-by-step/shot-vsphere-client-clusters.png)
+
 ## Étape 2 : créer une CA racine commune
 
 Les workloads des deux clusters ne se font confiance que si leurs certificats remontent à la même racine. Une CA racine signe une CA intermédiaire par cluster, et chaque `istiod` signe les certificats des workloads avec sa propre CA intermédiaire.
@@ -521,6 +525,12 @@ VCF Operations prend en compte les deux clusters sans aucune action. Par son int
 | Débit de requêtes, codes d'erreur, latence, TLS mutuel, identité de l'appelant | Non collecté | Uniquement dans Prometheus |
 
 Le résumé du cluster vaut zéro pour les deux clusters du mesh. L'agent Telegraf envoie ses métriques à une adresse du Supervisor, `supervisor-management-proxy` sur le port 10093, et chaque envoi expire depuis l'intérieur de ces clusters. D'autres clusters VKS du même Supervisor remontent des décomptes réels. La cause n'est pas encore trouvée.
+
+![VCF Operations, Inventory, VKS Cluster mesh-a, onglet Summary. Les tuiles d'usage CPU et Memory affichent un point d'interrogation, les nombres de DaemonSets, de Deployments et de Pods valent 0, et les graphiques CPU, Memory et Storage indiquent No data to display.](/images/istio-mesh-vks-build-step-by-step/shot-ops-mesh-a.png)
+
+La page d'`overlay-public`, un autre cluster du même Supervisor, a ses décomptes renseignés. Son arbre d'inventaire liste aussi des nodes, des namespaces, des DaemonSets et des Deployments Kubernetes sous le cluster, des types d'objets qui n'existent pas pour les deux clusters du mesh.
+
+![VCF Operations, Inventory, VKS Cluster overlay-public, onglet Summary. Le cluster compte 6 DaemonSets et 16 Deployments, et l'arbre d'inventaire à gauche liste des objets Kubernetes DaemonSet, Kubernetes Node, Kubernetes Namespace et Kubernetes Deployment.](/images/istio-mesh-vks-build-step-by-step/shot-ops-overlay-public.png)
 
 VCF Operations ne détient aucune métrique Istio. Sa vue s'arrête au cluster, aux nodes et aux décomptes d'objets Kubernetes. Ce que le mesh fait de chaque requête n'est visible que dans les serveurs Prometheus de l'étape 8.
 

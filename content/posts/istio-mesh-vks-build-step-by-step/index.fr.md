@@ -580,7 +580,7 @@ Le serveur a démarré quatre minutes plus tard sur une adresse de load balancer
 
 > **Côté réseau.** L'adresse de Prometheus est créée comme celle de la gateway : 10.200.200.36 port 80 renvoie vers le node worker de `mesh-a`, 10.17.17.67, sur le node port 31454.
 
-Les graphiques ont besoin de trafic. Un petit Deployment dans `sample`, appliqué dans les deux clusters, appelle `helloworld` deux fois par seconde :
+Les graphiques ont besoin de trafic. Un petit Deployment dans `sample`, appliqué dans les deux clusters, appelle `helloworld` environ une fois par seconde :
 
 ```yaml
 apiVersion: apps/v1

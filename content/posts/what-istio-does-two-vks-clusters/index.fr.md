@@ -89,6 +89,17 @@ En mode ambient, les pods ne contiennent que l'application : un proxy nommé `zt
 | Pour ajouter un workload | Redémarrer ses pods | Poser un label sur le namespace, sans redémarrage |
 | Coût | Un proxy par pod | Un proxy par node |
 
+Sur le réseau, les deux modes diffèrent par l'endroit où le trafic est intercepté et par ce qui circule entre deux nodes.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-11-mode-packet-path.fr.svg" alt="Le chemin d&#x27;un paquet dans chaque mode, entre un pod du node A et un pod du node B. Mode sidecar : des règles dans le pod redirigent le trafic de l&#x27;application vers Envoy sur le port 15001, les deux proxies Envoy se parlent en TLS mutuel de pod à pod, sur l&#x27;adresse du pod et le port de l&#x27;application, et le trafic entre dans la destination par Envoy sur le port 15006. Mode ambient : les pods ne contiennent que l&#x27;application, Istio CNI redirige le pod vers le ztunnel de son node, les deux proxies ztunnel transportent le trafic dans un tunnel HBONE en TLS mutuel vers l&#x27;adresse du pod sur le port 15008, et un proxy waypoint optionnel se place sur le chemin quand des règles HTTP s&#x27;appliquent. Un firewall entre les nodes voit les ports de l&#x27;application en mode sidecar et seulement le port 15008 en mode ambient." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-11-mode-packet-path.fr.dark.svg" alt="Le chemin d&#x27;un paquet dans chaque mode, entre un pod du node A et un pod du node B. Mode sidecar : des règles dans le pod redirigent le trafic de l&#x27;application vers Envoy sur le port 15001, les deux proxies Envoy se parlent en TLS mutuel de pod à pod, sur l&#x27;adresse du pod et le port de l&#x27;application, et le trafic entre dans la destination par Envoy sur le port 15006. Mode ambient : les pods ne contiennent que l&#x27;application, Istio CNI redirige le pod vers le ztunnel de son node, les deux proxies ztunnel transportent le trafic dans un tunnel HBONE en TLS mutuel vers l&#x27;adresse du pod sur le port 15008, et un proxy waypoint optionnel se place sur le chemin quand des règles HTTP s&#x27;appliquent. Un firewall entre les nodes voit les ports de l&#x27;application en mode sidecar et seulement le port 15008 en mode ambient." loading="lazy">
+</figure>
+
+En mode sidecar, des règles dans le namespace réseau du pod redirigent chaque connexion sortante vers Envoy sur le port 15001 et chaque connexion entrante vers le port 15006. Les deux proxies Envoy ouvrent le TLS mutuel directement vers l'adresse du pod de destination, sur le port de l'application.
+
+En mode ambient, le plugin Istio CNI redirige le trafic du pod vers le `ztunnel` de son node. Les deux proxies `ztunnel` le transportent dans un tunnel nommé HBONE, c'est-à-dire du HTTP/2 CONNECT sur TLS mutuel, toujours sur le port 15008. Quand des règles HTTP s'appliquent, `ztunnel` fait d'abord passer le trafic par le proxy waypoint.
+
 Le lab utilise le mode sidecar, parce que c'est le seul mode que Broadcom prend en charge entre clusters.
 
 ### Clusters : un seul, primary-remote ou multi-primary

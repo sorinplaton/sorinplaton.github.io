@@ -44,7 +44,7 @@ A mesh moves that work out of the application and into a proxy that sits next to
 - It acts as a certificate authority. Each proxy gets a certificate that carries the identity of its workload, and `istiod` renews it automatically.
 - It translates Istio's rules into proxy configuration and pushes them to every proxy.
 
-A rule is a Kubernetes object. Four kinds are used in the lab:
+A rule is a Kubernetes object. Four kinds are used here:
 
 | Object | What it controls |
 |---|---|
@@ -315,7 +315,7 @@ During the failover test, while `helloworld-v2` served both clusters alone, its 
 
 ## What it costs
 
-| Cost | In the lab |
+| Cost | Measured |
 |---|---|
 | A sidecar in every pod | About 40 MiB of memory and 15 to 20 millicores each, at one request per second |
 | A control plane per cluster | `istiod` uses about 75 MiB and 13 millicores with a handful of workloads |

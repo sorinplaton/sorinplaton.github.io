@@ -13,7 +13,7 @@ params:
   seoDescription: "Runbook : deux clusters VKS dans VCF 9.1 réunis en un mesh Istio avec l'add-on de Broadcom. Manifestes, CA racine, gateways, secrets distants, Prometheus."
 ---
 
-Neuf étapes construisent le mesh utilisé dans [Ce que fait réellement Istio, montré sur deux clusters VKS](/fr/posts/what-istio-does-two-vks-clusters/), qui en explique les concepts.
+Neuf étapes construisent le mesh utilisé dans [Ce que fait réellement Istio, montré sur deux clusters VKS](/fr/posts/what-istio-does-two-vks-clusters/), qui explique le rôle de chaque composant et montre les tests de trafic, de sécurité et de métriques réalisés sur ce mesh.
 
 ## Ce qui est construit
 
@@ -120,7 +120,7 @@ Le vSphere Client affiche les deux clusters sous le namespace du Supervisor dès
 
 ## Étape 2 : créer une CA racine commune
 
-Les workloads des deux clusters ne se font confiance que si leurs certificats remontent à la même racine. Une CA racine signe une CA intermédiaire par cluster, et chaque `istiod` signe les certificats des workloads avec sa propre CA intermédiaire.
+Une CA racine signe une CA intermédiaire par cluster, afin que les certificats des workloads des deux clusters remontent à la même racine.
 
 ```bash
 # root CA, 10 years
@@ -269,7 +269,7 @@ Le log d'`istiod` doit contenir « Use root cert from etc/cacerts ». Cette lign
 
 ## Étape 5 : ajouter une gateway east-west dans chaque cluster
 
-L'add-on installe `istiod` et le plugin CNI. Il n'installe pas de gateway. La gateway east-west se compose d'un déploiement Envoy qui utilise le modèle d'injection `gateway` d'Istio, d'un Service de type `LoadBalancer` et d'un objet `Gateway` qui laisse passer le TLS mutuel sur le port 15443.
+L'add-on installe `istiod` et le plugin CNI, sans gateway. La gateway east-west se compose d'un déploiement Envoy qui utilise le modèle d'injection `gateway` d'Istio, d'un Service de type `LoadBalancer` et d'un objet `Gateway` qui laisse passer le TLS mutuel sur le port 15443.
 
 ```yaml
 apiVersion: v1
@@ -477,9 +477,9 @@ kubectl --context mesh-a -n sample exec deploy/curl -c istio-proxy -- \
   pilot-agent request GET clusters | grep helloworld | grep health_flags
 ```
 
-![Capture de terminal. Dix appels depuis le pod curl de mesh-a renvoient un mélange de "Hello version: v1" et de "Hello version: v2". La liste des endpoints Envoy pour helloworld montre deux cibles saines : le pod local 100.96.1.8:5000 et la gateway east-west de mesh-b, 10.200.200.34:15443.](/images/istio-mesh-vks-build-step-by-step/shot-cross-cluster-traffic.png)
-
 La seconde commande liste les endpoints que détient le sidecar : le pod local, et l'adresse de la gateway de l'autre cluster à la place du pod distant.
+
+![Capture de terminal. Dix appels depuis le pod curl de mesh-a renvoient un mélange de "Hello version: v1" et de "Hello version: v2". La liste des endpoints Envoy pour helloworld montre deux cibles saines : le pod local 100.96.1.8:5000 et la gateway east-west de mesh-b, 10.200.200.34:15443.](/images/istio-mesh-vks-build-step-by-step/shot-cross-cluster-traffic.png)
 
 ## Étape 8 : activer Prometheus
 
@@ -511,7 +511,31 @@ spec:
         type: LoadBalancer
 ```
 
-Le serveur a démarré quatre minutes plus tard sur une adresse de load balancer, 10.200.200.36 pour `mesh-a` et 10.200.200.35 pour `mesh-b`. Son job par défaut `kubernetes-pods` trouve chaque sidecar, `istiod` et la gateway east-west grâce à leurs annotations `prometheus.io`. Aucune configuration de collecte n'est nécessaire. Les graphiques se trouvent dans l'article explicatif.
+Le serveur a démarré quatre minutes plus tard sur une adresse de load balancer, 10.200.200.36 pour `mesh-a` et 10.200.200.35 pour `mesh-b`. Son job par défaut `kubernetes-pods` trouve chaque sidecar, `istiod` et la gateway east-west grâce à leurs annotations `prometheus.io`. Aucune configuration de collecte n'est nécessaire. Les graphiques tirés de ces serveurs se trouvent dans [l'article explicatif](/fr/posts/what-istio-does-two-vks-clusters/).
+
+Les graphiques ont besoin de trafic. Un petit Deployment dans `sample`, appliqué dans les deux clusters, appelle `helloworld` deux fois par seconde :
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: sample
+  labels: {app: loadgen}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: loadgen}}
+  template:
+    metadata:
+      labels: {app: loadgen, version: v1}
+    spec:
+      containers:
+      - name: loadgen
+        image: docker.io/curlimages/curl:8.11.1
+        command: ["/bin/sh","-c","while true; do curl -s -o /dev/null -m 3 http://helloworld:5000/hello; sleep 0.5; done"]
+        resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}
+        securityContext: {allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 100, capabilities: {drop: [ALL]}, seccompProfile: {type: RuntimeDefault}}
+```
 
 ## Étape 9 : ce que montre VCF Operations
 
@@ -524,15 +548,13 @@ VCF Operations prend en compte les deux clusters sans aucune action. Par son int
 | Résumé du cluster : nombre de nodes, de namespaces, de pods, de déploiements et de conteneurs, capacité CPU et mémoire, nodes hors service, kubelets hors service | Un agent Telegraf que VCF Operations déploie dans le cluster, dans `tanzu-system-telegraf` | Les métriques existent et valent zéro |
 | Débit de requêtes, codes d'erreur, latence, TLS mutuel, identité de l'appelant | Non collecté | Uniquement dans Prometheus |
 
-Le résumé du cluster vaut zéro pour les deux clusters du mesh. L'agent Telegraf envoie ses métriques à une adresse du Supervisor, `supervisor-management-proxy` sur le port 10093, et chaque envoi expire depuis l'intérieur de ces clusters. D'autres clusters VKS du même Supervisor remontent des décomptes réels. La cause n'est pas encore trouvée.
+Le résumé du cluster vaut zéro pour les deux clusters du mesh : l'agent Telegraf envoie ses métriques à une adresse du Supervisor, `supervisor-management-proxy` sur le port 10093, et chaque envoi expire depuis l'intérieur de ces clusters. D'autres clusters VKS du même Supervisor remontent des décomptes réels. La cause n'est pas encore trouvée.
 
 ![VCF Operations, Inventory, VKS Cluster mesh-a, onglet Summary. Les tuiles d'usage CPU et Memory affichent un point d'interrogation, les nombres de DaemonSets, de Deployments et de Pods valent 0, et les graphiques CPU, Memory et Storage indiquent No data to display.](/images/istio-mesh-vks-build-step-by-step/shot-ops-mesh-a.png)
 
 La page d'`overlay-public`, un autre cluster du même Supervisor, a ses décomptes renseignés. Son arbre d'inventaire liste aussi des nodes, des namespaces, des DaemonSets et des Deployments Kubernetes sous le cluster, des types d'objets qui n'existent pas pour les deux clusters du mesh.
 
 ![VCF Operations, Inventory, VKS Cluster overlay-public, onglet Summary. Le cluster compte 6 DaemonSets et 16 Deployments, et l'arbre d'inventaire à gauche liste des objets Kubernetes DaemonSet, Kubernetes Node, Kubernetes Namespace et Kubernetes Deployment.](/images/istio-mesh-vks-build-step-by-step/shot-ops-overlay-public.png)
-
-VCF Operations ne détient aucune métrique Istio. Sa vue s'arrête au cluster, aux nodes et aux décomptes d'objets Kubernetes. Ce que le mesh fait de chaque requête n'est visible que dans les serveurs Prometheus de l'étape 8.
 
 ## Pièges rencontrés pendant la mise en place
 
@@ -541,7 +563,7 @@ VCF Operations ne détient aucune métrique Istio. Sa vue s'arrête au cluster, 
 | L'installation de l'add-on échoue avec « Expected to find at least one version » | Le dépôt de packages du cluster pointe vers un Supervisor Service Harbor qui est arrêté | Réparer Harbor, ou ajouter un `PackageRepository` sur le registre public de Broadcom |
 | Les deux clusters ne se font pas confiance | `istiod` a démarré avant l'existence du Secret `cacerts` et a créé sa propre racine | Créer `istio-system`, son label et `cacerts` avant l'installation de l'add-on |
 | Un sidecar ne liste que des endpoints locaux | Le secret distant est absent, ou sa clé ne correspond pas à `multiCluster.clusterName` | Vérifier le label du Secret, l'annotation et le nom de la clé |
-| Les appels vers l'autre cluster expirent | Le port 15443 de l'autre gateway n'est pas joignable | Vérifier l'adresse de load balancer et toute règle de firewall entre les deux blocs External IP |
+| Les appels vers l'autre cluster expirent | Le port 15443 de l'autre gateway n'est pas joignable | Vérifier l'adresse de load balancer et toute règle de firewall entre les adresses des deux gateways |
 | Les décomptes du cluster valent zéro dans VCF Operations | L'agent Telegraf ne peut pas joindre le Supervisor sur le port 10093 | Ouvert dans ce lab |
 
 ## Sources

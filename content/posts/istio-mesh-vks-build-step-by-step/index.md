@@ -13,7 +13,7 @@ params:
   seoDescription: "Runbook: two VKS clusters in VCF 9.1 joined as one Istio mesh with Broadcom's add-on. Manifests, shared root CA, gateways, remote secrets, Prometheus."
 ---
 
-Nine steps build the mesh used in [What Istio actually does, shown on two VKS clusters](/posts/what-istio-does-two-vks-clusters/), which explains the concepts.
+Nine steps build the mesh used in [What Istio actually does, shown on two VKS clusters](/posts/what-istio-does-two-vks-clusters/), which explains what each component does and shows the traffic, security and metrics tests run on it.
 
 ## What gets built
 
@@ -120,7 +120,7 @@ The vSphere Client shows both clusters under the Supervisor namespace once their
 
 ## Step 2: make a shared root CA
 
-Workloads in the two clusters trust each other only if their certificates lead to the same root. One root CA signs one intermediate CA per cluster, and each `istiod` signs workload certificates with its own intermediate.
+One root CA signs one intermediate CA per cluster, so that the workload certificates of both clusters lead to the same root.
 
 ```bash
 # root CA, 10 years
@@ -269,7 +269,7 @@ The `istiod` log must contain "Use root cert from etc/cacerts". It confirms that
 
 ## Step 5: add an east-west gateway in each cluster
 
-The add-on installs `istiod` and the CNI plugin. It does not install a gateway. The east-west gateway is an Envoy deployment that uses Istio's `gateway` injection template, a `LoadBalancer` Service, and a `Gateway` object that passes mutual TLS through on port 15443.
+The add-on installs `istiod` and the CNI plugin, and no gateway. The east-west gateway is made of an Envoy deployment that uses Istio's `gateway` injection template, a `LoadBalancer` Service, and a `Gateway` object that passes mutual TLS through on port 15443.
 
 ```yaml
 apiVersion: v1
@@ -477,9 +477,9 @@ kubectl --context mesh-a -n sample exec deploy/curl -c istio-proxy -- \
   pilot-agent request GET clusters | grep helloworld | grep health_flags
 ```
 
-![Terminal capture. Ten calls from the curl pod in mesh-a return a mix of "Hello version: v1" and "Hello version: v2". The Envoy endpoint list for helloworld shows two healthy targets: the local pod 100.96.1.8:5000 and the east-west gateway of mesh-b, 10.200.200.34:15443.](/images/istio-mesh-vks-build-step-by-step/shot-cross-cluster-traffic.png)
-
 The second command lists the endpoints the sidecar holds: the local pod, and the gateway address of the other cluster in place of the remote pod.
+
+![Terminal capture. Ten calls from the curl pod in mesh-a return a mix of "Hello version: v1" and "Hello version: v2". The Envoy endpoint list for helloworld shows two healthy targets: the local pod 100.96.1.8:5000 and the east-west gateway of mesh-b, 10.200.200.34:15443.](/images/istio-mesh-vks-build-step-by-step/shot-cross-cluster-traffic.png)
 
 ## Step 8: turn on Prometheus
 
@@ -511,7 +511,31 @@ spec:
         type: LoadBalancer
 ```
 
-The server came up four minutes later on a load balancer address, 10.200.200.36 for `mesh-a` and 10.200.200.35 for `mesh-b`. Its default `kubernetes-pods` job finds every sidecar, `istiod` and the east-west gateway through their `prometheus.io` annotations. No scrape configuration is needed. The explainer post shows the graphs.
+The server came up four minutes later on a load balancer address, 10.200.200.36 for `mesh-a` and 10.200.200.35 for `mesh-b`. Its default `kubernetes-pods` job finds every sidecar, `istiod` and the east-west gateway through their `prometheus.io` annotations. No scrape configuration is needed. The graphs drawn from these servers are in [the explainer](/posts/what-istio-does-two-vks-clusters/).
+
+The graphs need traffic. A small Deployment in `sample`, applied in both clusters, calls `helloworld` twice a second:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: sample
+  labels: {app: loadgen}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: loadgen}}
+  template:
+    metadata:
+      labels: {app: loadgen, version: v1}
+    spec:
+      containers:
+      - name: loadgen
+        image: docker.io/curlimages/curl:8.11.1
+        command: ["/bin/sh","-c","while true; do curl -s -o /dev/null -m 3 http://helloworld:5000/hello; sleep 0.5; done"]
+        resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}
+        securityContext: {allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 100, capabilities: {drop: [ALL]}, seccompProfile: {type: RuntimeDefault}}
+```
 
 ## Step 9: what VCF Operations shows
 
@@ -524,15 +548,13 @@ VCF Operations picks up both clusters without any action. Through its Supervisor
 | Cluster summary: node, namespace, pod, deployment and container counts, CPU and memory capacity, nodes down, kubelets down | A Telegraf agent that VCF Operations deploys in the cluster, in `tanzu-system-telegraf` | Metrics exist and read zero |
 | Request rate, error codes, latency, mutual TLS, caller identity | Not collected | Only in Prometheus |
 
-The cluster summary reads zero for both mesh clusters. The Telegraf agent sends its metrics to a Supervisor address, `supervisor-management-proxy` on port 10093, and every send times out from inside these clusters. Other VKS clusters on the same Supervisor report real counts. The cause is not found yet.
+The cluster summary reads zero for both mesh clusters: the Telegraf agent sends its metrics to a Supervisor address, `supervisor-management-proxy` on port 10093, and every send times out from inside these clusters. Other VKS clusters on the same Supervisor report real counts. The cause is not found yet.
 
 ![VCF Operations, Inventory, VKS Cluster mesh-a, Summary tab. The CPU and Memory usage tiles show a question mark, the counts of DaemonSets, Deployments and Pods are 0, and the CPU, Memory and Storage charts say No data to display.](/images/istio-mesh-vks-build-step-by-step/shot-ops-mesh-a.png)
 
 The page of `overlay-public`, another cluster on the same Supervisor, has the counts filled in. Its inventory tree also lists Kubernetes nodes, namespaces, DaemonSets and Deployments under the cluster, object types that do not exist for the two mesh clusters.
 
 ![VCF Operations, Inventory, VKS Cluster overlay-public, Summary tab. The cluster counts 6 DaemonSets and 16 Deployments, and the inventory tree on the left lists Kubernetes DaemonSet, Kubernetes Node, Kubernetes Namespace and Kubernetes Deployment objects.](/images/istio-mesh-vks-build-step-by-step/shot-ops-overlay-public.png)
-
-VCF Operations holds no Istio metric. Its view stops at the cluster, the nodes and the Kubernetes object counts. What the mesh does with each request is visible only in the Prometheus servers of step 8.
 
 ## Traps met during the build
 
@@ -541,7 +563,7 @@ VCF Operations holds no Istio metric. Its view stops at the cluster, the nodes a
 | Add-on install fails with "Expected to find at least one version" | The cluster's package repository points at a Harbor Supervisor Service that is down | Repair Harbor, or add a `PackageRepository` on Broadcom's public registry |
 | The two clusters do not trust each other | `istiod` started before the `cacerts` secret existed and made its own root | Create `istio-system`, its label and `cacerts` before the add-on install |
 | A sidecar lists only local endpoints | The remote secret is missing, or its key does not match `multiCluster.clusterName` | Check the Secret label, the annotation and the key name |
-| Calls to the other cluster time out | Port 15443 of the other gateway is not reachable | Check the load balancer address and any firewall rule between the two External IP blocks |
+| Calls to the other cluster time out | Port 15443 of the other gateway is not reachable | Check the load balancer address and any firewall rule between the two gateway addresses |
 | Cluster counts read zero in VCF Operations | The Telegraf agent cannot reach the Supervisor on port 10093 | Open in this lab |
 
 ## Sources

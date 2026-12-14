@@ -104,7 +104,7 @@ In *primary-remote*, one cluster hosts `istiod` and programs the proxies of the 
 
 On the *same network*, pod addresses are routable between clusters and a sidecar calls the remote pod directly. On *different networks* they are not routable, and traffic enters the other cluster through an *east-west gateway*. VKS clusters keep their pod networks private, so the lab is on different networks.
 
-> **In production.** bol.com, a retailer with more than 11 million customers in the Netherlands and Belgium, used 80% of a cluster's service address range in one year and had to spread over several clusters, which it runs as one mesh. Splunk runs Istio on more than 40 clusters across several regions and providers. T-Mobile describes its adoption across more than 100 clusters, for applications such as fraud detection, billing and sales.
+> **In production.** A large online retailer used 80% of a cluster's service address range in one year and had to spread over several clusters, which it runs as one mesh. A software company runs Istio on more than 40 clusters across several regions and providers. A mobile operator runs it on more than 100 clusters, for applications such as fraud detection, billing and sales.
 
 ### Mutual TLS: permissive or strict
 
@@ -254,7 +254,7 @@ The receiving sidecar records the encryption and the caller's identity for every
 
 ![Prometheus table from mesh-b, before any access rule. The query sums the request rate received by helloworld by source cluster, source principal, destination workload, connection security policy and response code. Two rows: requests to helloworld-v2 from source cluster mesh-a and from source cluster mesh-b. Both rows show connection_security_policy mutual_tls, response code 200 and the source principal spiffe://cluster.local/ns/sample/sa/default.](/images/what-istio-does-two-vks-clusters/shot-mtls-identity.png)
 
-> **In production.** Auto Trader UK needed mutual TLS between all its microservices because of GDPR, and judged that adding it service by service would be a significant amount of work. With Istio the proxies do it for about 400 microservices that handle over 30,000 requests per second.
+> **In production.** An online marketplace needed mutual TLS between all its microservices because of GDPR, and judged that adding it service by service would be a significant amount of work. With Istio the proxies do it for about 400 microservices that handle over 30,000 requests per second.
 
 ### Access rules by identity
 
@@ -293,7 +293,7 @@ The 403 answer does not name the copy that refused the call, but the Prometheus 
 
 The sidecar of `helloworld-v2` in `mesh-b` refused a caller located in `mesh-a` by its name. The Prometheus in `mesh-a` shows the same refusals at `helloworld-v1`. The source IP address would have been useless for that decision, because by the time the request reaches `mesh-b` it comes from the load balancer.
 
-> **In production.** bol.com replaced its per-cluster network policies with authorization policies based on workload identity. It also controls access to third-party APIs with an egress gateway, which this lab does not show.
+> **In production.** A retailer that runs several clusters replaced its per-cluster network policies with authorization policies based on workload identity. It also controls access to third-party APIs with an egress gateway, which this lab does not show.
 
 ## Job 3: observability
 
@@ -340,7 +340,7 @@ The mesh runs on two clusters in one workload domain. The same design applies to
 ## Sources
 
 - [Istio architecture](https://istio.io/latest/docs/ops/deployment/architecture/)
-- Istio case studies: [index](https://istio.io/latest/about/case-studies/), [Auto Trader UK](https://istio.io/latest/about/case-studies/autotrader/), [bol.com](https://istio.io/latest/about/case-studies/bol.com/), [Splunk](https://istio.io/latest/about/case-studies/splunk/), [T-Mobile](https://istio.io/latest/about/case-studies/t-mobile/)
+- [Istio case studies](https://istio.io/latest/about/case-studies/), the source of the production examples
 - [Install multi-primary on different networks](https://istio.io/latest/docs/setup/install/multicluster/multi-primary_multi-network/)
 - [DestinationRule reference](https://istio.io/latest/docs/reference/config/networking/destination-rule/)
 - [AuthorizationPolicy reference](https://istio.io/latest/docs/reference/config/security/authorization-policy/)

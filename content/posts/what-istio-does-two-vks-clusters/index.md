@@ -38,12 +38,7 @@ Companies usually adopt a mesh to solve one of five problems. The lab in this po
 
 The lab does not show a sixth common use, the control of outbound calls. An egress gateway becomes the only way out of the mesh, and rules say which workload may reach which external API.
 
-Istio publishes case studies from companies that run it in production. Four of them match the problems above:
-
-- **Auto Trader UK** needed mutual TLS between all its microservices because of GDPR, and judged that adding it service by service would be a significant amount of work. The case study describes about 400 microservices that handle over 30,000 requests per second, and 200 to 250 deployments per day through a pipeline that uses traffic splitting, retries and outlier detection.
-- **bol.com**, a retailer with more than 11 million customers in the Netherlands and Belgium, used 80% of a cluster's service address range in one year and had to spread over several clusters. It runs a multi-cluster mesh, replaced per-cluster network policies with authorization policies based on workload identity, and controls access to third-party APIs with an egress gateway.
-- **Splunk** runs Istio on more than 40 clusters across several regions and providers, for ingress, policy and authentication.
-- **T-Mobile** describes the adoption of Istio across more than 100 clusters, for applications such as fraud detection, billing and sales.
+Istio publishes case studies from companies that run it in production. Four of them appear further down in short "In production" notes, each placed after the part of the lab it relates to.
 
 ## The idea: a proxy beside every application
 
@@ -126,6 +121,8 @@ Two questions define a multi-cluster mesh.
 The first is where `istiod` runs. In *primary-remote*, one cluster hosts `istiod` and programs the proxies of the other. In *multi-primary*, each cluster has its own `istiod`, and each one reads the other cluster's Kubernetes API to learn its services. The lab is multi-primary, so neither cluster depends on the other's control plane.
 
 The second is whether the pods can reach each other. On the *same network*, pod addresses are routable between clusters and a sidecar calls the remote pod directly. On *different networks* they are not routable, and traffic enters the other cluster through an *east-west gateway*. VKS clusters keep their pod networks private, so the lab is on different networks.
+
+> **In production.** The lab joins two clusters, and the published case studies describe many more. bol.com, a retailer with more than 11 million customers in the Netherlands and Belgium, used 80% of a cluster's service address range in one year and had to spread over several clusters, which it runs as one mesh. Splunk runs Istio on more than 40 clusters across several regions and providers. T-Mobile describes its adoption across more than 100 clusters, for applications such as fraud detection, billing and sales.
 
 ### Mutual TLS: permissive or strict
 
@@ -263,6 +260,8 @@ The subsets `v1` and `v2` are defined in a `DestinationRule` by the pod label `v
 
 Thirty-three answers out of 39 came from v1, close to the 90/10 target for so small a sample. Changing the two weights moves the traffic without redeploying anything.
 
+> **In production.** Auto Trader UK makes 200 to 250 deployments per day through a pipeline that uses traffic splitting, as in this test, together with retries and outlier detection.
+
 ## Job 2: security
 
 ### Encryption and identity by default
@@ -274,6 +273,8 @@ Each certificate carries a name of the form `spiffe://cluster.local/ns/<namespac
 The receiving sidecar records the encryption and the caller's identity for every request. This table comes from the Prometheus in `mesh-b`:
 
 ![Prometheus table from mesh-b, before any access rule. The query sums the request rate received by helloworld by source cluster, source principal, destination workload, connection security policy and response code. Two rows: requests to helloworld-v2 from source cluster mesh-a and from source cluster mesh-b. Both rows show connection_security_policy mutual_tls, response code 200 and the source principal spiffe://cluster.local/ns/sample/sa/default.](/images/what-istio-does-two-vks-clusters/shot-mtls-identity.png)
+
+> **In production.** Auto Trader UK needed mutual TLS between all its microservices because of GDPR, and judged that adding it service by service would be a significant amount of work. With Istio the proxies do it for about 400 microservices that handle over 30,000 requests per second.
 
 ### Access rules by identity
 
@@ -313,6 +314,8 @@ The 403 answer does not name the copy that refused the call, but the Prometheus 
 The sidecar of `helloworld-v2` in `mesh-b` refused a caller located in `mesh-a`, on its name alone. The Prometheus in `mesh-a` shows the same refusals at `helloworld-v1`. The source IP address would have been useless for that decision, because by the time the request reaches `mesh-b` it comes from the load balancer.
 
 A network firewall cannot express this rule, because it sees only addresses and ports, while the mesh sees who is calling and, for HTTP, what is asked.
+
+> **In production.** bol.com replaced its per-cluster network policies with authorization policies based on workload identity. It also controls access to third-party APIs with an egress gateway, the use this lab does not show.
 
 ## Job 3: observability
 

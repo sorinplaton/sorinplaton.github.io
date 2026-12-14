@@ -37,23 +37,23 @@ Broadcom prend en charge Istio entre clusters en mode sidecar uniquement, sur de
 
 ## Le réseau en dessous
 
-Les deux clusters sont dans un seul VPC NSX, `vpc-podinfo-demo-9r65t`, qui appartient au namespace du Supervisor. Chaque cluster reçoit son propre subnet /27 pris dans le bloc privé du VPC, 10.17.17.0/24. Les adresses de load balancer viennent du bloc External IP, 10.200.200.0/24, et le load balancer NSX du VPC y répond.
+Les deux clusters sont dans un seul VPC NSX, `vpc-podinfo-demo-9r65t`, qui appartient au namespace du Supervisor.
 
 <figure class="themefig">
-<img class="fig-light" src="/images/istio-mesh-vks-build-step-by-step/fig-10-network.fr.svg" alt="Schéma réseau. Un VPC, vpc-podinfo-demo-9r65t, avec le bloc privé 10.17.17.0/24, contient deux subnets : 10.17.17.64/27 pour mesh-a et 10.17.17.32/27 pour mesh-b. Chaque cluster a un node worker, 10.17.17.67 et 10.17.17.35, qui porte un overlay Antrea Geneve pour les pods en 100.96.0.0/11. Entre les deux, la gateway du VPC route les deux subnets et son load balancer NSX porte les adresses 10.200.200.33 et 10.200.200.34. Un appel du pod curl de mesh-a traverse en quatre sauts jusqu'à helloworld-v2 dans mesh-b. Sous l'ensemble, l'overlay NSX Geneve entre les hôtes ESXi transporte les subnets du VPC." loading="lazy">
-<img class="fig-dark" src="/images/istio-mesh-vks-build-step-by-step/fig-10-network.fr.dark.svg" alt="Schéma réseau. Un VPC, vpc-podinfo-demo-9r65t, avec le bloc privé 10.17.17.0/24, contient deux subnets : 10.17.17.64/27 pour mesh-a et 10.17.17.32/27 pour mesh-b. Chaque cluster a un node worker, 10.17.17.67 et 10.17.17.35, qui porte un overlay Antrea Geneve pour les pods en 100.96.0.0/11. Entre les deux, la gateway du VPC route les deux subnets et son load balancer NSX porte les adresses 10.200.200.33 et 10.200.200.34. Un appel du pod curl de mesh-a traverse en quatre sauts jusqu'à helloworld-v2 dans mesh-b. Sous l'ensemble, l'overlay NSX Geneve entre les hôtes ESXi transporte les subnets du VPC." loading="lazy">
+<img class="fig-light" src="/images/istio-mesh-vks-build-step-by-step/fig-12-network-topology.fr.svg" alt="Topologie réseau. Un nuage pour le réseau du lab, qui route le bloc External IP 10.200.200.0/24, est relié par la distributed VLAN connection d-vlan-1 à la Default Transit Gateway, subnet de transit 100.64.0.0/21. En dessous, la gateway du VPC vpc-podinfo-demo-9r65t fait le SNAT de 10.17.17.0/24 vers 10.200.200.4. À côté, sur le Services Subnet 100.64.32.0/24, le load balancer NSX, taille SMALL, one-arm en 100.64.32.3, porte les adresses 10.200.200.15 et .32 à .36. Sous la gateway du VPC, deux switches : le subnet mesh-a 10.17.17.64/27 avec la gateway .65, et le subnet mesh-b 10.17.17.32/27 avec la gateway .33. Chacun relie un node control plane et un node worker. Chaque worker porte un overlay Antrea Geneve pour les pods en 100.96.0.0/11. En bas, l'overlay NSX Geneve entre les hôtes ESXi esx-05a, esx-06a et esx-07a transporte tous les subnets du VPC." loading="lazy">
+<img class="fig-dark" src="/images/istio-mesh-vks-build-step-by-step/fig-12-network-topology.fr.dark.svg" alt="Topologie réseau. Un nuage pour le réseau du lab, qui route le bloc External IP 10.200.200.0/24, est relié par la distributed VLAN connection d-vlan-1 à la Default Transit Gateway, subnet de transit 100.64.0.0/21. En dessous, la gateway du VPC vpc-podinfo-demo-9r65t fait le SNAT de 10.17.17.0/24 vers 10.200.200.4. À côté, sur le Services Subnet 100.64.32.0/24, le load balancer NSX, taille SMALL, one-arm en 100.64.32.3, porte les adresses 10.200.200.15 et .32 à .36. Sous la gateway du VPC, deux switches : le subnet mesh-a 10.17.17.64/27 avec la gateway .65, et le subnet mesh-b 10.17.17.32/27 avec la gateway .33. Chacun relie un node control plane et un node worker. Chaque worker porte un overlay Antrea Geneve pour les pods en 100.96.0.0/11. En bas, l'overlay NSX Geneve entre les hôtes ESXi esx-05a, esx-06a et esx-07a transporte tous les subnets du VPC." loading="lazy">
 </figure>
 
-Deux overlays sont empilés. Antrea fait du Geneve entre les nodes d'un même cluster et transporte le réseau de pods, 100.96.0.0/11, la même plage dans les deux clusters, jamais routée hors d'un cluster. NSX fait du Geneve entre les hôtes ESXi et transporte les subnets du VPC : un node joint n'importe quel autre node, quel que soit l'hôte qui le porte.
+| Composant | Adresse ou plage | Rôle |
+|---|---|---|
+| Default Transit Gateway | subnet de transit 100.64.0.0/21 | Relie le VPC au réseau du lab |
+| Gateway du VPC | bloc privé 10.17.17.0/24 | Route les subnets du VPC |
+| Règle SNAT | 10.17.17.0/24 vers 10.200.200.4 | Le trafic qui quitte le VPC sort avec une seule adresse |
+| Load balancer NSX | 100.64.32.3 sur le Services Subnet 100.64.32.0/24 | Porte toutes les adresses prises dans le bloc External IP, 10.200.200.0/24 |
+| Subnets des clusters | 10.17.17.64/27 (`mesh-a`), 10.17.17.32/27 (`mesh-b`) | Un subnet par cluster pour ses nodes |
+| Overlay Antrea | pods 100.96.0.0/11 | Réseau de pods, la même plage dans les deux clusters |
 
-Un appel de `mesh-a` vers `mesh-b` n'utilise que des adresses routables entre les clusters :
-
-1. Le sidecar du pod appelant ouvre le TLS mutuel vers l'adresse de la gateway east-west de `mesh-b`, 10.200.200.34 sur le port 15443.
-2. Antrea sort le paquet du node avec l'adresse du node, 10.17.17.67, vers la gateway du subnet, 10.17.17.65.
-3. Le load balancer NSX transmet la connexion au node worker de `mesh-b`, 10.17.17.35, sur le node port 31628.
-4. Le node la livre au pod de la gateway, 100.96.1.7, qui l'envoie à `helloworld-v2` à l'intérieur du cluster.
-
-Le pod de la gateway east-west a l'adresse 100.96.1.7 dans les deux clusters, ce qui montre pourquoi les adresses de pods ne peuvent pas servir entre eux.
+Deux overlays sont empilés. Antrea fait du Geneve entre les nodes d'un même cluster et transporte le réseau de pods, jamais routé hors d'un cluster. NSX fait du Geneve entre les hôtes ESXi et transporte les subnets du VPC : un node joint n'importe quel autre node, quel que soit l'hôte qui le porte.
 
 ## Avant de commencer
 
@@ -136,6 +136,8 @@ Les deux clusters étaient disponibles 29 minutes après l'application des manif
 Le vSphere Client affiche les deux clusters sous le namespace du Supervisor dès que leurs resource pools existent.
 
 ![vSphere Client, vue Hosts and Clusters. Sous le namespace podinfo-demo-dx643, mesh-a et mesh-b apparaissent à côté de deux clusters plus anciens. Le Summary de mesh-a porte la mention Consumer Managed et compte 2 machines virtuelles sur 2 sous tension.](/images/istio-mesh-vks-build-step-by-step/shot-vsphere-client-clusters.png)
+
+> **Côté réseau.** Chaque cluster reçoit son propre subnet /27 dans le VPC, et son API Kubernetes est publiée sur le load balancer NSX : 10.200.200.32 port 6443 renvoie vers le node control plane de `mesh-a`, 10.17.17.66, et 10.200.200.15 vers celui de `mesh-b`, 10.17.17.34.
 
 ## Étape 2 : créer une CA racine commune
 
@@ -368,15 +370,31 @@ Pour `mesh-b`, `network-a` devient `network-b` à quatre endroits. Appliquer le 
 
 ![Capture de terminal. Dans mesh-a, le Service istio-eastwestgateway est de type LoadBalancer avec l'adresse externe 10.200.200.33 et les ports 15021, 15443, 15012 et 15017. Dans mesh-b, le même Service a l'adresse externe 10.200.200.34. La Gateway cross-network-gateway existe dans les deux clusters.](/images/istio-mesh-vks-build-step-by-step/shot-eastwest-gateway.png)
 
-### Comment l'adresse de load balancer est créée
+### Côté réseau : comment le load balancer est créé
 
-Rien n'est configuré à la main dans NSX. Le Service `LoadBalancer` du cluster déclenche une chaîne de trois contrôleurs :
+Rien n'est configuré à la main dans NSX. Le Service `LoadBalancer` déclenche une chaîne de trois contrôleurs.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/istio-mesh-vks-build-step-by-step/fig-13-load-balancer.fr.svg" alt="Schéma en deux parties. Création, une fois par Service : un Service de type LoadBalancer dans le cluster est vu par le cloud provider, qui crée un VirtualMachineService sur le Supervisor avec le node et le node port comme endpoints ; NSX prend une adresse dans le bloc External IP et crée un virtual server et un pool par port ; l'adresse revient comme IP externe du Service. Chaque connexion : le sidecar appelant de mesh-a, la gateway du VPC, le virtual server 10.200.200.34 port 15443 en L4 TCP avec round robin, puis, avec SNAT auto map, le node worker de mesh-b 10.17.17.35 port 31628, qui voit la source 100.64.32.3, puis le pod de la gateway east-west 100.96.1.7 port 15443." loading="lazy">
+<img class="fig-dark" src="/images/istio-mesh-vks-build-step-by-step/fig-13-load-balancer.fr.dark.svg" alt="Schéma en deux parties. Création, une fois par Service : un Service de type LoadBalancer dans le cluster est vu par le cloud provider, qui crée un VirtualMachineService sur le Supervisor avec le node et le node port comme endpoints ; NSX prend une adresse dans le bloc External IP et crée un virtual server et un pool par port ; l'adresse revient comme IP externe du Service. Chaque connexion : le sidecar appelant de mesh-a, la gateway du VPC, le virtual server 10.200.200.34 port 15443 en L4 TCP avec round robin, puis, avec SNAT auto map, le node worker de mesh-b 10.17.17.35 port 31628, qui voit la source 100.64.32.3, puis le pod de la gateway east-west 100.96.1.7 port 15443." loading="lazy">
+</figure>
 
 1. Dans le cluster, le cloud provider (`guest-cluster-cloud-provider`, namespace `vmware-system-cloud-provider`) voit le Service et crée un `VirtualMachineService` dans le namespace du Supervisor, nommé d'après le cluster : `mesh-b-9fcc008200932b2d1aa55`.
-2. Sur le Supervisor, cet objet devient un Service de type `LoadBalancer` dont les endpoints sont les nodes worker du cluster et les node ports du Service. Pour `mesh-b` : 10.17.17.35 avec `tls=31628`, `tls-istiod=30938`, `tls-webhook=30686` et `status-port=32189`.
-3. NSX prend la prochaine adresse libre du bloc External IP, ici 10.200.200.34, et configure le load balancer du VPC avec cette adresse devant les node ports.
+2. Sur le Supervisor, cet objet devient un Service de type `LoadBalancer` dont les endpoints sont les nodes worker du cluster et les node ports du Service.
+3. NSX prend la prochaine adresse libre du bloc External IP, ici 10.200.200.34, et crée un virtual server et un pool pour chaque port du Service sur le load balancer du VPC.
 
-L'adresse apparaît ensuite comme IP externe du Service dans le cluster. La même chaîne a créé les adresses de l'API Kubernetes et celles de Prometheus.
+L'adresse apparaît ensuite comme IP externe du Service dans le cluster. Voici ce que NSX contient pour la gateway east-west de `mesh-b` :
+
+| Virtual server | Adresse : port | Membre du pool |
+|---|---|---|
+| `mesh-b-9fcc…_15443_TCP` | 10.200.200.34 : 15443 | 10.17.17.35 : 31628 |
+| `mesh-b-9fcc…_15012_TCP` | 10.200.200.34 : 15012 | 10.17.17.35 : 30938 |
+| `mesh-b-9fcc…_15017_TCP` | 10.200.200.34 : 15017 | 10.17.17.35 : 30686 |
+| `mesh-b-9fcc…_15021_TCP` | 10.200.200.34 : 15021 | 10.17.17.35 : 32189 |
+
+Chaque pool utilise round robin et SNAT auto map : le load balancer remplace l'adresse source d'une connexion par la sienne, 100.64.32.3, et le node répond donc par lui. Il travaille en couche 4 : la session TLS mutuel du mesh le traverse sans modification.
+
+La partie Supervisor de la chaîne se vérifie avec :
 
 ```bash
 kubectl --context sup -n podinfo-demo-dx643 get virtualmachineservice
@@ -433,6 +451,8 @@ CA=$(kubectl --context mesh-b -n istio-system get secret istio-reader-service-ac
 ```
 
 ![Capture de terminal sur mesh-a. Un Secret nommé istio-remote-secret-mesh-b porte le label istio/multiCluster=true. Le log d'istiod signale un cluster distant et "Created mesh watcher for remote cluster mesh-b".](/images/istio-mesh-vks-build-step-by-step/shot-remote-cluster-discovered.png)
+
+> **Côté réseau.** La découverte a besoin d'une adresse par cluster, l'adresse d'API publiée à l'étape 1, et d'aucune route vers les pods de l'autre cluster.
 
 ## Étape 7 : déployer une application de test
 
@@ -515,6 +535,17 @@ La seconde commande liste les endpoints que détient le sidecar : le pod local, 
 
 ![Capture de terminal. Dix appels depuis le pod curl de mesh-a renvoient un mélange de "Hello version: v1" et de "Hello version: v2". La liste des endpoints Envoy pour helloworld montre deux cibles saines : le pod local 100.96.1.8:5000 et la gateway east-west de mesh-b, 10.200.200.34:15443.](/images/istio-mesh-vks-build-step-by-step/shot-cross-cluster-traffic.png)
 
+### Côté réseau : un appel entre les clusters
+
+Un appel de `mesh-a` vers `mesh-b` n'utilise que des adresses routables entre les clusters. La seconde partie du schéma du load balancer, à l'étape 5, montre le même chemin.
+
+1. Le sidecar du pod appelant ouvre le TLS mutuel vers l'adresse de la gateway east-west de `mesh-b`, 10.200.200.34 sur le port 15443.
+2. Antrea sort le paquet du node avec l'adresse du node, 10.17.17.67, vers la gateway du subnet, 10.17.17.65.
+3. La gateway du VPC le remet au load balancer NSX, qui le transmet au node worker de `mesh-b`, 10.17.17.35, sur le node port 31628, avec 100.64.32.3 comme source.
+4. Le node le livre au pod de la gateway, 100.96.1.7, qui l'envoie à `helloworld-v2` à l'intérieur du cluster.
+
+Le pod de la gateway east-west a la même adresse, 100.96.1.7, dans les deux clusters : les adresses de pods ne peuvent donc pas servir entre eux.
+
 ## Étape 8 : activer Prometheus
 
 VCF Operations avait déjà installé l'add-on Prometheus de Broadcom dans les deux clusters, avec les exporters seulement et sans serveur Prometheus. Un `AddonConfig` par cluster active le serveur :
@@ -546,6 +577,8 @@ spec:
 ```
 
 Le serveur a démarré quatre minutes plus tard sur une adresse de load balancer, 10.200.200.36 pour `mesh-a` et 10.200.200.35 pour `mesh-b`. Son job par défaut `kubernetes-pods` trouve chaque sidecar, `istiod` et la gateway east-west grâce à leurs annotations `prometheus.io`. Aucune configuration de collecte n'est nécessaire. Les graphiques tirés de ces serveurs se trouvent dans [l'article explicatif](/fr/posts/what-istio-does-two-vks-clusters/).
+
+> **Côté réseau.** L'adresse de Prometheus est créée comme celle de la gateway : 10.200.200.36 port 80 renvoie vers le node worker de `mesh-a`, 10.17.17.67, sur le node port 31454.
 
 Les graphiques ont besoin de trafic. Un petit Deployment dans `sample`, appliqué dans les deux clusters, appelle `helloworld` deux fois par seconde :
 

@@ -138,6 +138,8 @@ Trois liens réunissent les clusters en un seul mesh :
 2. La découverte. Chaque `istiod` détient un token en lecture seule pour l'API Kubernetes de l'autre cluster. Par ce token, `mesh-a` apprend que `helloworld` s'exécute aussi dans `mesh-b`.
 3. Une gateway east-west par cluster. C'est un proxy Envoy exposé sur une adresse de load balancer, et c'est le seul point d'entrée pour le trafic de l'autre cluster.
 
+> **Étapes de construction.** Deux clusters, une CA racine commune, l'add-on Istio, une gateway east-west dans chaque cluster, un remote secret dans chaque sens et l'application de test. Tous les manifestes sont dans [Construire un mesh Istio sur deux clusters VKS, étape par étape](/fr/posts/istio-mesh-vks-build-step-by-step/).
+
 ## Une requête, cinq étapes
 
 <figure class="themefig">

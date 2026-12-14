@@ -87,6 +87,12 @@ posts:
     imgDark: "what-istio-does-two-vks-clusters/fig-05-lab-topology.dark.svg"
     en: "A proxy beside every pod: failover in 2 seconds, mutual TLS, access by identity."
     fr: "Un proxy à côté de chaque pod : failover en 2 secondes, TLS mutuel, accès par identité."
+  istio-mesh-vks-build-step-by-step:
+    layer: vks
+    img: "istio-mesh-vks-build-step-by-step/fig-10-network.svg"
+    imgDark: "istio-mesh-vks-build-step-by-step/fig-10-network.dark.svg"
+    en: "Nine steps and every manifest: one VPC, a shared root CA, gateways, remote secrets."
+    fr: "Neuf étapes et tous les manifestes : un VPC, une CA racine commune, des gateways, des remote secrets."
   grafana-claude-ai-lab:
     layer: ops
     img: "grafana-ai/claude-through-grafana.svg"

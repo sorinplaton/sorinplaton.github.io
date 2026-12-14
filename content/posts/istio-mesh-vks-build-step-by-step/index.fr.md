@@ -1,7 +1,6 @@
 ---
 title: "Construire un mesh Istio sur deux clusters VKS, étape par étape"
 date: 2026-12-14
-draft: true
 description: "Deux clusters vSphere Kubernetes Service dans VCF 9.1 réunis en un seul mesh multi-primary avec l'add-on Istio de Broadcom. Neuf étapes avec tous les manifestes : les clusters, une CA racine commune, les valeurs de l'add-on, les gateways east-west, les secrets distants, une application de test, Prometheus, et ce que VCF Operations montre du résultat."
 summary: "Neuf étapes pour réunir deux clusters VKS en un seul mesh Istio avec l'add-on de Broadcom : manifestes des clusters, CA racine commune créée avec openssl, valeurs de l'add-on pour le multi-primary sur des réseaux différents, gateways east-west écrites à la main, secrets distants, application de test et Prometheus. VCF Operations liste les deux clusters sans intervention, mais ne détient aucune métrique Istio."
 tags: ["VCF 9.1", "VKS", "Istio", "Service Mesh", "Kubernetes", "Prometheus", "VCF Operations", "Multi-cluster", "Runbook"]

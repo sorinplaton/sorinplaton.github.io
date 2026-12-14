@@ -36,6 +36,26 @@ Nine steps build the mesh used in [What Istio actually does, shown on two VKS cl
 
 Broadcom supports Istio across clusters in sidecar mode only, on different networks, from add-on version 1.28.2.
 
+## The network underneath
+
+Both clusters sit in one NSX VPC, `vpc-podinfo-demo-9r65t`, which belongs to the Supervisor namespace. Each cluster gets its own /27 subnet from the VPC's private block, 10.17.17.0/24. The load balancer addresses come from the External IP block, 10.200.200.0/24, and the VPC's NSX load balancer answers on them.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/istio-mesh-vks-build-step-by-step/fig-10-network.svg" alt="Network diagram. One VPC, vpc-podinfo-demo-9r65t, with the private block 10.17.17.0/24, holds two subnets: 10.17.17.64/27 for mesh-a and 10.17.17.32/27 for mesh-b. Each cluster has a worker node, 10.17.17.67 and 10.17.17.35, running an Antrea Geneve overlay for pods in 100.96.0.0/11. Between them the VPC gateway routes the two subnets and its NSX load balancer holds the addresses 10.200.200.33 and 10.200.200.34. A call from the curl pod in mesh-a crosses in four hops to helloworld-v2 in mesh-b. Under everything, the NSX Geneve overlay between the ESXi hosts carries the VPC subnets." loading="lazy">
+<img class="fig-dark" src="/images/istio-mesh-vks-build-step-by-step/fig-10-network.dark.svg" alt="Network diagram. One VPC, vpc-podinfo-demo-9r65t, with the private block 10.17.17.0/24, holds two subnets: 10.17.17.64/27 for mesh-a and 10.17.17.32/27 for mesh-b. Each cluster has a worker node, 10.17.17.67 and 10.17.17.35, running an Antrea Geneve overlay for pods in 100.96.0.0/11. Between them the VPC gateway routes the two subnets and its NSX load balancer holds the addresses 10.200.200.33 and 10.200.200.34. A call from the curl pod in mesh-a crosses in four hops to helloworld-v2 in mesh-b. Under everything, the NSX Geneve overlay between the ESXi hosts carries the VPC subnets." loading="lazy">
+</figure>
+
+Two overlays are stacked. Antrea runs Geneve between the nodes of one cluster and carries the pod network, 100.96.0.0/11, which is the same range in both clusters and is never routed outside a cluster. NSX runs Geneve between the ESXi hosts and carries the VPC subnets, so a node reaches any other node whatever host it runs on.
+
+A call from `mesh-a` to `mesh-b` uses only routable addresses between the clusters:
+
+1. The sidecar of the calling pod opens mutual TLS to the east-west gateway address of `mesh-b`, 10.200.200.34 on port 15443.
+2. Antrea sends the packet out of the node with the node's address, 10.17.17.67, to the subnet gateway, 10.17.17.65.
+3. The NSX load balancer forwards the connection to the `mesh-b` worker node, 10.17.17.35, on node port 31628.
+4. The node delivers it to the gateway pod, 100.96.1.7, which sends it to `helloworld-v2` inside the cluster.
+
+The east-west gateway pod has the address 100.96.1.7 in both clusters, which shows why pod addresses cannot be used between them.
+
 ## Before starting
 
 - A Supervisor with a namespace that can hold two small clusters. Each cluster here uses one `best-effort-small` control plane node and one `best-effort-medium` worker.

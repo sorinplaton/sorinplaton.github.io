@@ -98,6 +98,8 @@ En mode sidecar, des règles dans le namespace réseau du pod redirigent chaque 
 
 En mode ambient, le plugin Istio CNI redirige le trafic du pod vers le `ztunnel` de son node. Les deux proxies `ztunnel` le transportent dans un tunnel nommé HBONE, c'est-à-dire du HTTP/2 CONNECT sur TLS mutuel, toujours sur le port 15008. Quand des règles HTTP s'appliquent, `ztunnel` fait d'abord passer le trafic par le proxy waypoint.
 
+Un sidecar n'a pas d'adresse propre : il partage le namespace réseau du pod, et son trafic porte donc l'adresse du pod. `ztunnel` s'exécute dans son propre pod sur chaque node, mais il écoute dans le namespace réseau de chaque pod applicatif : son trafic porte donc aussi l'adresse du pod applicatif.
+
 Entre deux nodes, le trafic des deux modes circule dans l'overlay d'Antrea, le plugin réseau du cluster. Un en-tête Geneve entre les nodes enveloppe la connexion TCP entre les deux adresses de pods, qui transporte le TLS mutuel autour des données de l'application.
 
 Le lab utilise le mode sidecar, parce que c'est le seul mode que Broadcom prend en charge entre clusters.

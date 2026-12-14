@@ -38,12 +38,7 @@ Une entreprise adopte le plus souvent un mesh pour régler l'un de cinq problèm
 
 Le lab ne montre pas un sixième usage courant, le contrôle des appels sortants. Un egress gateway devient la seule sortie du mesh, et des règles indiquent quel workload peut joindre quelle API externe.
 
-Istio publie des études de cas d'entreprises qui l'utilisent en production. Quatre d'entre elles correspondent aux problèmes ci-dessus :
-
-- **Auto Trader UK** avait besoin du TLS mutuel entre tous ses microservices à cause du RGPD, et a jugé que l'ajouter service par service représenterait un travail important. L'étude de cas décrit environ 400 microservices qui traitent plus de 30 000 requêtes par seconde, et 200 à 250 déploiements par jour à travers un pipeline qui utilise la répartition du trafic, les relances et l'outlier detection.
-- **bol.com**, un distributeur qui compte plus de 11 millions de clients aux Pays-Bas et en Belgique, a consommé en un an 80 % de la plage d'adresses de services d'un cluster et a dû se répartir sur plusieurs clusters. L'entreprise exploite un mesh multi-cluster, a remplacé les network policies propres à chaque cluster par des règles d'autorisation fondées sur l'identité des workloads, et contrôle l'accès aux API tierces avec un egress gateway.
-- **Splunk** exploite Istio sur plus de 40 clusters répartis sur plusieurs régions et fournisseurs, pour l'ingress, les règles et l'authentification.
-- **T-Mobile** décrit l'adoption d'Istio sur plus de 100 clusters, pour des applications comme la détection de fraude, la facturation et les ventes.
+Istio publie des études de cas d'entreprises qui l'utilisent en production. Quatre d'entre elles reviennent plus bas dans de courtes notes « En production », chacune placée après la partie du lab à laquelle elle se rapporte.
 
 ## L'idée : un proxy à côté de chaque application
 
@@ -126,6 +121,8 @@ Deux questions définissent un mesh sur plusieurs clusters.
 La première porte sur l'endroit où s'exécute `istiod`. En *primary-remote*, un cluster héberge `istiod` et programme les proxies de l'autre. En *multi-primary*, chaque cluster a son propre `istiod`, et chacun lit l'API Kubernetes de l'autre cluster pour connaître ses services. Le lab est en multi-primary, donc aucun des deux clusters ne dépend du control plane de l'autre.
 
 La seconde est de savoir si les pods peuvent se joindre. Sur le *même réseau*, les adresses des pods sont routables entre clusters et un sidecar appelle directement le pod distant. Sur des *réseaux différents*, elles ne sont pas routables, et le trafic entre dans l'autre cluster par une *gateway east-west*. Les clusters VKS gardent leurs réseaux de pods privés, le lab est donc sur des réseaux différents.
+
+> **En production.** Le lab réunit deux clusters, et les études de cas publiées en décrivent bien davantage. bol.com, un distributeur qui compte plus de 11 millions de clients aux Pays-Bas et en Belgique, a consommé en un an 80 % de la plage d'adresses de services d'un cluster et a dû se répartir sur plusieurs clusters, exploités comme un seul mesh. Splunk exploite Istio sur plus de 40 clusters répartis sur plusieurs régions et fournisseurs. T-Mobile décrit l'adoption d'Istio sur plus de 100 clusters, pour des applications comme la détection de fraude, la facturation et les ventes.
 
 ### TLS mutuel : permissif ou strict
 
@@ -263,6 +260,8 @@ Les sous-ensembles `v1` et `v2` sont définis dans une `DestinationRule` à part
 
 Trente-trois réponses sur 39 proviennent de v1, ce qui est proche de la cible 90/10 pour un échantillon aussi petit. Modifier les deux poids déplace le trafic sans rien redéployer.
 
+> **En production.** Auto Trader UK réalise 200 à 250 déploiements par jour à travers un pipeline qui utilise la répartition du trafic, comme dans ce test, ainsi que les relances et l'outlier detection.
+
 ## Rôle 2 : la sécurité
 
 ### Chiffrement et identité par défaut
@@ -274,6 +273,8 @@ Chaque certificat porte un nom de la forme `spiffe://cluster.local/ns/<namespace
 Le sidecar qui reçoit la requête enregistre le chiffrement et l'identité de l'appelant pour chaque requête. Ce tableau provient du Prometheus de `mesh-b` :
 
 ![Tableau Prometheus de mesh-b, avant toute règle d'accès. La requête additionne le débit de requêtes reçu par helloworld par cluster source, principal source, workload de destination, politique de sécurité de la connexion et code de réponse. Deux lignes : les requêtes vers helloworld-v2 depuis le cluster source mesh-a et depuis le cluster source mesh-b. Les deux lignes affichent connection_security_policy mutual_tls, le code de réponse 200 et le principal source spiffe://cluster.local/ns/sample/sa/default.](/images/what-istio-does-two-vks-clusters/shot-mtls-identity.png)
+
+> **En production.** Auto Trader UK avait besoin du TLS mutuel entre tous ses microservices à cause du RGPD, et a jugé que l'ajouter service par service représenterait un travail important. Avec Istio, les proxies s'en chargent pour environ 400 microservices qui traitent plus de 30 000 requêtes par seconde.
 
 ### Règles d'accès par identité
 
@@ -313,6 +314,8 @@ La réponse 403 n'indique pas quelle copie a refusé l'appel, mais le Prometheus
 Le sidecar de `helloworld-v2` dans `mesh-b` a refusé un appelant situé dans `mesh-a`, sur la seule base de son nom. Le Prometheus de `mesh-a` montre les mêmes refus au niveau de `helloworld-v1`. L'adresse IP source n'aurait servi à rien pour cette décision, car la requête provient du load balancer quand elle atteint `mesh-b`.
 
 Un firewall réseau ne peut pas exprimer cette règle, car il ne voit que des adresses et des ports, alors que le mesh voit qui appelle et, pour HTTP, ce qui est demandé.
+
+> **En production.** bol.com a remplacé ses network policies propres à chaque cluster par des règles d'autorisation fondées sur l'identité des workloads. L'entreprise contrôle aussi l'accès aux API tierces avec un egress gateway, l'usage que ce lab ne montre pas.
 
 ## Rôle 3 : l'observabilité
 

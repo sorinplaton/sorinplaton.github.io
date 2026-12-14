@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 690" width="1200" height="690" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
 <style>
 .flow{stroke-dasharray:9 11;stroke-linecap:round;animation:d 1.1s linear infinite}
+.flow{stroke-dasharray:none;animation:none}.flow.slow{stroke-dasharray:6 5}.pulse{animation:none}.pk{display:none}
 .slow{animation-duration:2.2s}.rev{animation-direction:reverse}
 @keyframes d{to{stroke-dashoffset:-20}}
 @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
@@ -8,110 +9,96 @@
 @media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.pk{display:none}}
 </style>
 <defs>
-<filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1200" height="690"><feGaussianBlur stdDeviation="0.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0b1220" flood-opacity=".13"/></filter>
+<filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1200" height="690"><feGaussianBlur stdDeviation="0" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0b1220" flood-opacity="0"/></filter>
 <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#e4e9f2"/></pattern>
-<radialGradient id="halo" cx="50%" cy="0%" r="75%"><stop offset="0" stop-color="#1d3a6b" stop-opacity="0"/><stop offset="1" stop-color="#f5f7fb" stop-opacity="0"/></radialGradient>
+<radialGradient id="halo" cx="50%" cy="0%" r="75%"><stop offset="0" stop-color="#1d3a6b" stop-opacity="0"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
 </defs>
-<rect x=".5" y=".5" width="1199" height="689" rx="20" fill="#f5f7fb" stroke="#cdd6e4" stroke-opacity="1"/><rect width="1200" height="690" rx="20" fill="url(#dots)"/><rect width="1200" height="690" rx="20" fill="url(#halo)"/>
-<text x="600.0" y="50" font-size="25" fill="#16202e" text-anchor="middle" font-weight="700">Comment le load balancer est créé, et ce qu'il fait</text>
-<text x="600.0" y="78" font-size="15" fill="#56637a" text-anchor="middle" font-weight="400">Exemple : la gateway east-west de mesh-b, adresse 10.200.200.34</text>
-<text x="40" y="122" font-size="13" fill="#56637a" text-anchor="start" font-weight="700" letter-spacing="1.5">1 · CRÉATION, UNE FOIS PAR SERVICE</text>
-<path d="M290,205 L330,205" fill="none" stroke="#0d8f86" stroke-opacity="0.3" stroke-width="4.2"/>
-<path d="M290,205 L330,205" fill="none" stroke="#0d8f86" stroke-width="4.2" class="flow" filter="url(#glow)"/>
-<path d="M580,205 L620,205" fill="none" stroke="#0d8f86" stroke-opacity="0.3" stroke-width="4.2"/>
-<path d="M580,205 L620,205" fill="none" stroke="#0d8f86" stroke-width="4.2" class="flow" filter="url(#glow)"/>
-<path d="M870,205 L910,205" fill="none" stroke="#0d8f86" stroke-opacity="0.3" stroke-width="4.2"/>
-<path d="M870,205 L910,205" fill="none" stroke="#0d8f86" stroke-width="4.2" class="flow" filter="url(#glow)"/>
-<path d="M1035,280 C1035,338 165,338 165,280" fill="none" stroke="#6a4bc4" stroke-opacity="0.3" stroke-width="2.2"/>
-<path d="M1035,280 C1035,338 165,338 165,280" fill="none" stroke="#6a4bc4" stroke-width="2.2" class="flow slow" filter="url(#glow)"/>
-<rect x="40" y="140" width="250" height="140" rx="11" fill="#ffffff" stroke="#2563c9" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
-<rect x="40" y="152" width="4" height="116" rx="2" fill="#2563c9"/>
-<circle cx="68" cy="166" r="6" fill="#2563c9"/>
-<text x="84" y="173" font-size="16.5" fill="#16202e" text-anchor="start" font-weight="700">Dans le cluster</text>
-<text x="60" y="198" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">Service istio-eastwestgateway</text>
-<text x="60" y="218" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">type LoadBalancer</text>
-<text x="60" y="238" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">un node port par port</text>
-<rect x="330" y="140" width="250" height="140" rx="11" fill="#ffffff" stroke="#6a4bc4" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
-<rect x="330" y="152" width="4" height="116" rx="2" fill="#6a4bc4"/>
-<polygon points="368.7,172.0 360.0,177.0 351.3,172.0 351.3,162.0 360.0,157.0 368.7,162.0" fill="#6a4bc4" fill-opacity="0.18" stroke="#6a4bc4" stroke-width="1.6"/>
-<text x="378" y="173" font-size="16.5" fill="#16202e" text-anchor="start" font-weight="700">Cloud provider</text>
-<text x="350" y="198" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">guest-cluster-cloud-provider</text>
-<text x="350" y="218" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">s'exécute dans le cluster,</text>
-<text x="350" y="238" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">écrit sur le Supervisor</text>
-<rect x="620" y="140" width="250" height="140" rx="11" fill="#ffffff" stroke="#0d8f86" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
-<rect x="620" y="152" width="4" height="116" rx="2" fill="#0d8f86"/>
-<polygon points="658.7,172.0 650.0,177.0 641.3,172.0 641.3,162.0 650.0,157.0 658.7,162.0" fill="#0d8f86" fill-opacity="0.18" stroke="#0d8f86" stroke-width="1.6"/>
-<text x="668" y="173" font-size="16.5" fill="#16202e" text-anchor="start" font-weight="700">Sur le Supervisor</text>
-<text x="640" y="198" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">VirtualMachineService</text>
-<text x="640" y="218" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">mesh-b-9fcc...</text>
-<text x="640" y="238" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">endpoints 10.17.17.35:31628</text>
-<rect x="910" y="140" width="250" height="140" rx="11" fill="#ffffff" stroke="#2563c9" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
-<rect x="910" y="152" width="4" height="116" rx="2" fill="#2563c9"/>
-<polygon points="948.7,172.0 940.0,177.0 931.3,172.0 931.3,162.0 940.0,157.0 948.7,162.0" fill="#2563c9" fill-opacity="0.18" stroke="#2563c9" stroke-width="1.6"/>
-<text x="958" y="173" font-size="16.5" fill="#16202e" text-anchor="start" font-weight="700">NSX</text>
-<text x="930" y="198" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">VIP prise dans le bloc External IP,</text>
-<text x="930" y="218" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">un virtual server et</text>
-<text x="930" y="238" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">un pool par port</text>
-<circle cx="310" cy="205" r="13" fill="#f5f7fb" stroke="#0d8f86" stroke-width="1.8"/>
-<text x="310" y="210.5" font-size="15" fill="#0d8f86" text-anchor="middle" font-weight="700">1</text>
-<circle cx="600" cy="205" r="13" fill="#f5f7fb" stroke="#0d8f86" stroke-width="1.8"/>
-<text x="600" y="210.5" font-size="15" fill="#0d8f86" text-anchor="middle" font-weight="700">2</text>
-<circle cx="890" cy="205" r="13" fill="#f5f7fb" stroke="#0d8f86" stroke-width="1.8"/>
-<text x="890" y="210.5" font-size="15" fill="#0d8f86" text-anchor="middle" font-weight="700">3</text>
-<circle cx="600" cy="330" r="13" fill="#f5f7fb" stroke="#6a4bc4" stroke-width="1.8"/>
-<text x="600" y="335.5" font-size="15" fill="#6a4bc4" text-anchor="middle" font-weight="700">4</text>
-<text x="600" y="366" font-size="13.4" fill="#6a4bc4" text-anchor="middle" font-weight="700">l'adresse revient comme IP externe du Service</text>
-<text x="40" y="420" font-size="13" fill="#56637a" text-anchor="start" font-weight="700" letter-spacing="1.5">2 · CHAQUE CONNEXION</text>
-<path d="M146,490 L304,490" fill="none" stroke="#0d8f86" stroke-opacity="0.3" stroke-width="4.2"/>
-<path d="M146,490 L304,490" fill="none" stroke="#0d8f86" stroke-width="4.2" class="flow" filter="url(#glow)"/>
-<path id="p1" d="M146,490 L304,490" fill="none" stroke="none"/>
-<circle class="pk" r="5" fill="#0d8f86" filter="url(#glow)"><animateMotion dur="1.6s" begin="0.00s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
-<path d="M376,490 L554,490" fill="none" stroke="#0d8f86" stroke-opacity="0.3" stroke-width="4.2"/>
-<path d="M376,490 L554,490" fill="none" stroke="#0d8f86" stroke-width="4.2" class="flow" filter="url(#glow)"/>
-<path id="p2" d="M376,490 L554,490" fill="none" stroke="none"/>
-<circle class="pk" r="5" fill="#0d8f86" filter="url(#glow)"><animateMotion dur="1.6s" begin="0.00s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
-<path d="M626,490 L814,490" fill="none" stroke="#0d8f86" stroke-opacity="0.3" stroke-width="4.2"/>
-<path d="M626,490 L814,490" fill="none" stroke="#0d8f86" stroke-width="4.2" class="flow" filter="url(#glow)"/>
-<path id="p3" d="M626,490 L814,490" fill="none" stroke="none"/>
-<circle class="pk" r="5" fill="#0d8f86" filter="url(#glow)"><animateMotion dur="1.6s" begin="0.00s" repeatCount="indefinite"><mpath href="#p3"/></animateMotion></circle>
-<path d="M886,490 L1054,490" fill="none" stroke="#0d8f86" stroke-opacity="0.3" stroke-width="4.2"/>
-<path d="M886,490 L1054,490" fill="none" stroke="#0d8f86" stroke-width="4.2" class="flow" filter="url(#glow)"/>
-<path id="p4" d="M886,490 L1054,490" fill="none" stroke="none"/>
-<circle class="pk" r="5" fill="#0d8f86" filter="url(#glow)"><animateMotion dur="1.6s" begin="0.00s" repeatCount="indefinite"><mpath href="#p4"/></animateMotion></circle>
-<circle cx="110" cy="490" r="31" fill="#ffffff" stroke="#2563c9" stroke-opacity=".55" stroke-width="1.4" filter="url(#sh)"/>
-<polygon points="123.7,497.9 110.0,505.8 96.3,497.9 96.3,482.1 110.0,474.2 123.7,482.1" fill="#2563c9" fill-opacity="0.18" stroke="#2563c9" stroke-width="1.6"/>
-<circle cx="340" cy="490" r="30" fill="#ffffff" stroke="#2563c9" stroke-width="2.2" filter="url(#sh)"/><circle cx="340" cy="490" r="30" fill="#2563c9" fill-opacity=".10"/>
-<line x1="334.0" y1="484.0" x2="322.1" y2="472.1" stroke="#2563c9" stroke-width="2.2" stroke-linecap="round"/><path d="M319.6,469.6 L321.2,476.5 L326.5,471.2 Z" fill="#2563c9"/>
-<line x1="346.0" y1="496.0" x2="357.9" y2="507.9" stroke="#2563c9" stroke-width="2.2" stroke-linecap="round"/><path d="M360.4,510.4 L358.8,503.5 L353.5,508.8 Z" fill="#2563c9"/>
-<line x1="360.4" y1="469.6" x2="348.5" y2="481.5" stroke="#2563c9" stroke-width="2.2" stroke-linecap="round"/><path d="M346.0,484.0 L352.9,482.4 L347.6,477.1 Z" fill="#2563c9"/>
-<line x1="319.6" y1="510.4" x2="331.5" y2="498.5" stroke="#2563c9" stroke-width="2.2" stroke-linecap="round"/><path d="M334.0,496.0 L327.1,497.6 L332.4,502.9 Z" fill="#2563c9"/>
-<rect x="560" y="460" width="60" height="60" rx="12" fill="#ffffff" stroke="#0d8f86" stroke-width="2.2" filter="url(#sh)"/><rect x="560" y="460" width="60" height="60" rx="12" fill="#0d8f86" fill-opacity=".10"/>
-<line x1="568" y1="490" x2="586" y2="490" stroke="#0d8f86" stroke-width="2.2" stroke-linecap="round"/><circle cx="586" cy="490" r="3.4" fill="#0d8f86"/>
-<line x1="586.0" y1="490.0" x2="610.4" y2="476.5" stroke="#0d8f86" stroke-width="2" stroke-linecap="round"/><path d="M613.0,475.0 L607.1,474.7 L610.1,480.1 Z" fill="#0d8f86"/>
-<line x1="586.0" y1="490.0" x2="610.0" y2="490.0" stroke="#0d8f86" stroke-width="2" stroke-linecap="round"/><path d="M613.0,490.0 L608.0,486.9 L608.0,493.1 Z" fill="#0d8f86"/>
-<line x1="586.0" y1="490.0" x2="610.4" y2="503.5" stroke="#0d8f86" stroke-width="2" stroke-linecap="round"/><path d="M613.0,505.0 L610.1,499.9 L607.1,505.3 Z" fill="#0d8f86"/>
-<rect x="812.0" y="460.0" width="76" height="60" rx="7" fill="#ffffff" stroke="#6a4bc4" stroke-width="2.2" filter="url(#sh)"/><rect x="812.0" y="460.0" width="76" height="60" rx="7" fill="#6a4bc4" fill-opacity=".08"/>
-<rect x="820.0" y="468.0" width="60" height="10.7" rx="3" fill="none" stroke="#6a4bc4" stroke-opacity=".7" stroke-width="1.3"/><circle cx="829.0" cy="473.3" r="2.4" fill="#6a4bc4"/><line x1="840.0" y1="473.3" x2="872.0" y2="473.3" stroke="#6a4bc4" stroke-opacity=".5" stroke-width="1.3"/>
-<rect x="820.0" y="484.7" width="60" height="10.7" rx="3" fill="none" stroke="#6a4bc4" stroke-opacity=".7" stroke-width="1.3"/><circle cx="829.0" cy="490.0" r="2.4" fill="#6a4bc4"/><line x1="840.0" y1="490.0" x2="872.0" y2="490.0" stroke="#6a4bc4" stroke-opacity=".5" stroke-width="1.3"/>
-<rect x="820.0" y="501.3" width="60" height="10.7" rx="3" fill="none" stroke="#6a4bc4" stroke-opacity=".7" stroke-width="1.3"/><circle cx="829.0" cy="506.7" r="2.4" fill="#6a4bc4"/><line x1="840.0" y1="506.7" x2="872.0" y2="506.7" stroke="#6a4bc4" stroke-opacity=".5" stroke-width="1.3"/>
-<circle cx="1090" cy="490" r="31" fill="#ffffff" stroke="#0d8f86" stroke-opacity=".55" stroke-width="1.4" filter="url(#sh)"/>
-<polygon points="1103.7,497.9 1090.0,505.8 1076.3,497.9 1076.3,482.1 1090.0,474.2 1103.7,482.1" fill="#0d8f86" fill-opacity="0.18" stroke="#0d8f86" stroke-width="1.6"/>
-<text x="110" y="552" font-size="14" fill="#16202e" text-anchor="middle" font-weight="700">sidecar appelant</text>
-<text x="110" y="572" font-size="12.6" fill="#56637a" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">mesh-a</text>
-<text x="110" y="591" font-size="12.6" fill="#56637a" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">10.17.17.67</text>
-<text x="340" y="552" font-size="14" fill="#16202e" text-anchor="middle" font-weight="700">Gateway du VPC</text>
-<text x="340" y="572" font-size="12.6" fill="#56637a" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">route vers la VIP</text>
-<text x="590" y="552" font-size="14" fill="#16202e" text-anchor="middle" font-weight="700">virtual server</text>
-<text x="590" y="572" font-size="12.6" fill="#56637a" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">10.200.200.34:15443</text>
-<text x="590" y="591" font-size="12.6" fill="#56637a" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">L4 TCP · round robin</text>
-<text x="590" y="610" font-size="12.6" fill="#56637a" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">moniteur de santé</text>
-<text x="850" y="552" font-size="14" fill="#16202e" text-anchor="middle" font-weight="700">node worker mesh-b</text>
-<text x="850" y="572" font-size="12.6" fill="#56637a" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">10.17.17.35:31628</text>
-<text x="850" y="591" font-size="12.6" fill="#56637a" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">source vue : 100.64.32.3</text>
-<text x="1090" y="552" font-size="14" fill="#16202e" text-anchor="middle" font-weight="700">gateway east-west</text>
-<text x="1090" y="572" font-size="12.6" fill="#56637a" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">pod 100.96.1.7:15443</text>
-<text x="720.0" y="474" font-size="12.6" fill="#c2710c" text-anchor="middle" font-weight="700">SNAT auto map</text>
-<rect x="40" y="634" width="1120" height="38" rx="12" fill="#c2710c" fill-opacity=".07" stroke="#c2710c" stroke-opacity=".5" stroke-dasharray="6 5"/>
-<text x="600" y="658" font-size="13.6" fill="#16202e" text-anchor="middle" font-weight="400">Le load balancer remplace l'adresse source par la sienne, 100.64.32.3 : le node répond donc par lui.</text>
+<rect x=".5" y=".5" width="1199" height="689" rx="4" fill="#ffffff" stroke="#b9c0ca"/>
+<text x="600.0" y="50" font-size="25" fill="#1f2933" text-anchor="middle" font-weight="700">Comment le load balancer est créé, et ce qu'il fait</text>
+<text x="600.0" y="78" font-size="15" fill="#56606d" text-anchor="middle" font-weight="400">Exemple : la gateway east-west de mesh-b, adresse 10.200.200.34</text>
+<text x="40" y="122" font-size="13" fill="#56606d" text-anchor="start" font-weight="700" letter-spacing="1.5">1 · CRÉATION, UNE FOIS PAR SERVICE</text>
+<defs><marker id="m2b7770" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#2b7770"/></marker></defs>
+<path d="M290,205 L330,205" fill="none" stroke="#2b7770" stroke-width="2.2" marker-end="url(#m2b7770)"/>
+<path d="M580,205 L620,205" fill="none" stroke="#2b7770" stroke-width="2.2" marker-end="url(#m2b7770)"/>
+<path d="M870,205 L910,205" fill="none" stroke="#2b7770" stroke-width="2.2" marker-end="url(#m2b7770)"/>
+<defs><marker id="m5b5890" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#5b5890"/></marker></defs>
+<path d="M1035,280 C1035,338 165,338 165,280" fill="none" stroke="#5b5890" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#m5b5890)"/>
+<rect x="40" y="140" width="250" height="140" rx="3" fill="#ffffff" stroke="#2f5c99" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="40" y="152" width="4" height="116" rx="2" fill="#2f5c99"/>
+<circle cx="68" cy="166" r="6" fill="#2f5c99"/>
+<text x="84" y="173" font-size="16.5" fill="#1f2933" text-anchor="start" font-weight="700">Dans le cluster</text>
+<text x="60" y="198" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">Service istio-eastwestgateway</text>
+<text x="60" y="218" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">type LoadBalancer</text>
+<text x="60" y="238" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">un node port par port</text>
+<rect x="330" y="140" width="250" height="140" rx="3" fill="#ffffff" stroke="#5b5890" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="330" y="152" width="4" height="116" rx="2" fill="#5b5890"/>
+<polygon points="368.7,172.0 360.0,177.0 351.3,172.0 351.3,162.0 360.0,157.0 368.7,162.0" fill="#5b5890" fill-opacity="0.18" stroke="#5b5890" stroke-width="1.6"/>
+<text x="378" y="173" font-size="16.5" fill="#1f2933" text-anchor="start" font-weight="700">Cloud provider</text>
+<text x="350" y="198" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">guest-cluster-cloud-provider</text>
+<text x="350" y="218" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">s'exécute dans le cluster,</text>
+<text x="350" y="238" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">écrit sur le Supervisor</text>
+<rect x="620" y="140" width="250" height="140" rx="3" fill="#ffffff" stroke="#2b7770" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="620" y="152" width="4" height="116" rx="2" fill="#2b7770"/>
+<polygon points="658.7,172.0 650.0,177.0 641.3,172.0 641.3,162.0 650.0,157.0 658.7,162.0" fill="#2b7770" fill-opacity="0.18" stroke="#2b7770" stroke-width="1.6"/>
+<text x="668" y="173" font-size="16.5" fill="#1f2933" text-anchor="start" font-weight="700">Sur le Supervisor</text>
+<text x="640" y="198" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">VirtualMachineService</text>
+<text x="640" y="218" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">mesh-b-9fcc...</text>
+<text x="640" y="238" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">endpoints 10.17.17.35:31628</text>
+<rect x="910" y="140" width="250" height="140" rx="3" fill="#ffffff" stroke="#2f5c99" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="910" y="152" width="4" height="116" rx="2" fill="#2f5c99"/>
+<polygon points="948.7,172.0 940.0,177.0 931.3,172.0 931.3,162.0 940.0,157.0 948.7,162.0" fill="#2f5c99" fill-opacity="0.18" stroke="#2f5c99" stroke-width="1.6"/>
+<text x="958" y="173" font-size="16.5" fill="#1f2933" text-anchor="start" font-weight="700">NSX</text>
+<text x="930" y="198" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">VIP prise dans le bloc External IP,</text>
+<text x="930" y="218" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">un virtual server et</text>
+<text x="930" y="238" font-size="13.8" fill="#56606d" text-anchor="start" font-weight="400">un pool par port</text>
+<circle cx="310" cy="205" r="13" fill="#ffffff" stroke="#2b7770" stroke-width="1.8"/>
+<text x="310" y="210.5" font-size="15" fill="#2b7770" text-anchor="middle" font-weight="700">1</text>
+<circle cx="600" cy="205" r="13" fill="#ffffff" stroke="#2b7770" stroke-width="1.8"/>
+<text x="600" y="210.5" font-size="15" fill="#2b7770" text-anchor="middle" font-weight="700">2</text>
+<circle cx="890" cy="205" r="13" fill="#ffffff" stroke="#2b7770" stroke-width="1.8"/>
+<text x="890" y="210.5" font-size="15" fill="#2b7770" text-anchor="middle" font-weight="700">3</text>
+<circle cx="600" cy="330" r="13" fill="#ffffff" stroke="#5b5890" stroke-width="1.8"/>
+<text x="600" y="335.5" font-size="15" fill="#5b5890" text-anchor="middle" font-weight="700">4</text>
+<text x="600" y="366" font-size="13.4" fill="#5b5890" text-anchor="middle" font-weight="700">l'adresse revient comme IP externe du Service</text>
+<text x="40" y="420" font-size="13" fill="#56606d" text-anchor="start" font-weight="700" letter-spacing="1.5">2 · CHAQUE CONNEXION</text>
+<path d="M146,490 L304,490" fill="none" stroke="#2b7770" stroke-width="2.2" marker-end="url(#m2b7770)"/>
+<path d="M376,490 L554,490" fill="none" stroke="#2b7770" stroke-width="2.2" marker-end="url(#m2b7770)"/>
+<path d="M626,490 L814,490" fill="none" stroke="#2b7770" stroke-width="2.2" marker-end="url(#m2b7770)"/>
+<path d="M886,490 L1054,490" fill="none" stroke="#2b7770" stroke-width="2.2" marker-end="url(#m2b7770)"/>
+<circle cx="110" cy="490" r="31" fill="#ffffff" stroke="#2f5c99" stroke-opacity=".55" stroke-width="1.4" filter="url(#sh)"/>
+<polygon points="123.7,497.9 110.0,505.8 96.3,497.9 96.3,482.1 110.0,474.2 123.7,482.1" fill="#2f5c99" fill-opacity="0.18" stroke="#2f5c99" stroke-width="1.6"/>
+<circle cx="340" cy="490" r="30" fill="#ffffff" stroke="#2f5c99" stroke-width="2.2" filter="url(#sh)"/><circle cx="340" cy="490" r="30" fill="#2f5c99" fill-opacity=".10"/>
+<line x1="334.0" y1="484.0" x2="322.1" y2="472.1" stroke="#2f5c99" stroke-width="2.2" stroke-linecap="round"/><path d="M319.6,469.6 L321.2,476.5 L326.5,471.2 Z" fill="#2f5c99"/>
+<line x1="346.0" y1="496.0" x2="357.9" y2="507.9" stroke="#2f5c99" stroke-width="2.2" stroke-linecap="round"/><path d="M360.4,510.4 L358.8,503.5 L353.5,508.8 Z" fill="#2f5c99"/>
+<line x1="360.4" y1="469.6" x2="348.5" y2="481.5" stroke="#2f5c99" stroke-width="2.2" stroke-linecap="round"/><path d="M346.0,484.0 L352.9,482.4 L347.6,477.1 Z" fill="#2f5c99"/>
+<line x1="319.6" y1="510.4" x2="331.5" y2="498.5" stroke="#2f5c99" stroke-width="2.2" stroke-linecap="round"/><path d="M334.0,496.0 L327.1,497.6 L332.4,502.9 Z" fill="#2f5c99"/>
+<rect x="560" y="460" width="60" height="60" rx="12" fill="#ffffff" stroke="#2b7770" stroke-width="2.2" filter="url(#sh)"/><rect x="560" y="460" width="60" height="60" rx="12" fill="#2b7770" fill-opacity=".10"/>
+<line x1="568" y1="490" x2="586" y2="490" stroke="#2b7770" stroke-width="2.2" stroke-linecap="round"/><circle cx="586" cy="490" r="3.4" fill="#2b7770"/>
+<line x1="586.0" y1="490.0" x2="610.4" y2="476.5" stroke="#2b7770" stroke-width="2" stroke-linecap="round"/><path d="M613.0,475.0 L607.1,474.7 L610.1,480.1 Z" fill="#2b7770"/>
+<line x1="586.0" y1="490.0" x2="610.0" y2="490.0" stroke="#2b7770" stroke-width="2" stroke-linecap="round"/><path d="M613.0,490.0 L608.0,486.9 L608.0,493.1 Z" fill="#2b7770"/>
+<line x1="586.0" y1="490.0" x2="610.4" y2="503.5" stroke="#2b7770" stroke-width="2" stroke-linecap="round"/><path d="M613.0,505.0 L610.1,499.9 L607.1,505.3 Z" fill="#2b7770"/>
+<rect x="812.0" y="460.0" width="76" height="60" rx="7" fill="#ffffff" stroke="#5b5890" stroke-width="2.2" filter="url(#sh)"/><rect x="812.0" y="460.0" width="76" height="60" rx="7" fill="#5b5890" fill-opacity=".08"/>
+<rect x="820.0" y="468.0" width="60" height="10.7" rx="3" fill="none" stroke="#5b5890" stroke-opacity=".7" stroke-width="1.3"/><circle cx="829.0" cy="473.3" r="2.4" fill="#5b5890"/><line x1="840.0" y1="473.3" x2="872.0" y2="473.3" stroke="#5b5890" stroke-opacity=".5" stroke-width="1.3"/>
+<rect x="820.0" y="484.7" width="60" height="10.7" rx="3" fill="none" stroke="#5b5890" stroke-opacity=".7" stroke-width="1.3"/><circle cx="829.0" cy="490.0" r="2.4" fill="#5b5890"/><line x1="840.0" y1="490.0" x2="872.0" y2="490.0" stroke="#5b5890" stroke-opacity=".5" stroke-width="1.3"/>
+<rect x="820.0" y="501.3" width="60" height="10.7" rx="3" fill="none" stroke="#5b5890" stroke-opacity=".7" stroke-width="1.3"/><circle cx="829.0" cy="506.7" r="2.4" fill="#5b5890"/><line x1="840.0" y1="506.7" x2="872.0" y2="506.7" stroke="#5b5890" stroke-opacity=".5" stroke-width="1.3"/>
+<circle cx="1090" cy="490" r="31" fill="#ffffff" stroke="#2b7770" stroke-opacity=".55" stroke-width="1.4" filter="url(#sh)"/>
+<polygon points="1103.7,497.9 1090.0,505.8 1076.3,497.9 1076.3,482.1 1090.0,474.2 1103.7,482.1" fill="#2b7770" fill-opacity="0.18" stroke="#2b7770" stroke-width="1.6"/>
+<text x="110" y="552" font-size="14" fill="#1f2933" text-anchor="middle" font-weight="700">sidecar appelant</text>
+<text x="110" y="572" font-size="12.6" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">mesh-a</text>
+<text x="110" y="591" font-size="12.6" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">10.17.17.67</text>
+<text x="340" y="552" font-size="14" fill="#1f2933" text-anchor="middle" font-weight="700">Gateway du VPC</text>
+<text x="340" y="572" font-size="12.6" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">route vers la VIP</text>
+<text x="590" y="552" font-size="14" fill="#1f2933" text-anchor="middle" font-weight="700">virtual server</text>
+<text x="590" y="572" font-size="12.6" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">10.200.200.34:15443</text>
+<text x="590" y="591" font-size="12.6" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">L4 TCP · round robin</text>
+<text x="590" y="610" font-size="12.6" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">moniteur de santé</text>
+<text x="850" y="552" font-size="14" fill="#1f2933" text-anchor="middle" font-weight="700">node worker mesh-b</text>
+<text x="850" y="572" font-size="12.6" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">10.17.17.35:31628</text>
+<text x="850" y="591" font-size="12.6" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">source vue : 100.64.32.3</text>
+<text x="1090" y="552" font-size="14" fill="#1f2933" text-anchor="middle" font-weight="700">gateway east-west</text>
+<text x="1090" y="572" font-size="12.6" fill="#56606d" text-anchor="middle" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">pod 100.96.1.7:15443</text>
+<text x="720.0" y="474" font-size="12.6" fill="#8f6318" text-anchor="middle" font-weight="700">SNAT auto map</text>
+<rect x="40" y="634" width="1120" height="38" rx="12" fill="#8f6318" fill-opacity=".07" stroke="#8f6318" stroke-opacity=".5" stroke-dasharray="6 5"/>
+<text x="600" y="658" font-size="13.6" fill="#1f2933" text-anchor="middle" font-weight="400">Le load balancer remplace l'adresse source par la sienne, 100.64.32.3 : le node répond donc par lui.</text>
 </svg>

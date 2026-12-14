@@ -44,7 +44,7 @@ Un mesh sort ce travail de l'application et le confie à un proxy placé à côt
 - Il joue le rôle d'autorité de certification. Chaque proxy reçoit un certificat qui porte l'identité de son workload, et `istiod` le renouvelle automatiquement.
 - Il traduit les règles d'Istio en configuration de proxy et les pousse vers chaque proxy.
 
-Une règle est un objet Kubernetes. Quatre types sont utilisés dans le lab :
+Une règle est un objet Kubernetes. Quatre types sont utilisés ici :
 
 | Objet | Ce qu'il contrôle |
 |---|---|
@@ -315,7 +315,7 @@ Pendant le test de failover, tant que `helloworld-v2` servait seule les deux clu
 
 ## Ce que cela coûte
 
-| Coût | Dans le lab |
+| Coût | Mesuré |
 |---|---|
 | Un sidecar dans chaque pod | Environ 40 MiB de mémoire et 15 à 20 millicores chacun, à une requête par seconde |
 | Un control plane par cluster | `istiod` utilise environ 75 MiB et 13 millicores avec une poignée de workloads |

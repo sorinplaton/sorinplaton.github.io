@@ -2,7 +2,7 @@
 title: "Ce que fait réellement Istio, montré sur deux clusters VKS"
 date: 2026-12-14
 draft: true
-description: "Un service mesh se décrit facilement et se visualise mal. Cet article montre ce que fait Istio sur un lab en fonctionnement : deux clusters vSphere Kubernetes Service dans VCF 9.1, réunis en un seul mesh avec l'add-on Istio de Broadcom. Quatre schémas animés expliquent les composants, la topologie et le chemin d'une requête, ainsi que le failover. Des captures d'écran du lab montrent ensuite chaque rôle à son tour : le trafic gardé en local puis basculé vers l'autre cluster, une répartition 90/10, le TLS mutuel avec une règle d'accès fondée sur l'identité, et des métriques dans Prometheus sans modification de l'application."
+description: "La définition habituelle d'un service mesh tient en une phrase et se visualise mal. Cet article montre donc ce que fait Istio sur un lab en fonctionnement : deux clusters vSphere Kubernetes Service dans VCF 9.1, réunis en un seul mesh avec l'add-on Istio de Broadcom. Neuf petits schémas, animés pour la plupart, traitent chacun une idée : le proxy, le sidecar, les modes d'Istio, le lab, le chemin d'une requête, le failover et le contrôle d'accès. Des captures d'écran du lab montrent ensuite chaque rôle à son tour : le trafic gardé en local puis basculé vers l'autre cluster, une répartition 90/10, le TLS mutuel avec une règle d'accès fondée sur l'identité, et des métriques dans Prometheus sans modification de l'application."
 summary: "Istio place un proxy à côté de chaque pod et les programme tous depuis un seul control plane. Sur deux clusters VKS d'un lab VCF 9.1, cela apporte trois choses que l'application n'a jamais eu à coder : le contrôle du trafic entre clusters, le chiffrement et des règles d'accès fondées sur l'identité du workload, et des métriques pour chaque appel. Chacune est montrée avec la règle qui la produit et une capture d'écran du résultat."
 tags: ["VCF 9.1", "VKS", "Istio", "Service Mesh", "Kubernetes", "Prometheus", "Multi-cluster", "Notes"]
 categories: ["Notes"]
@@ -13,31 +13,37 @@ params:
   seoDescription: "Ce que fait Istio, montré sur deux clusters VKS dans VCF 9.1 : failover entre clusters, répartition du trafic, TLS mutuel, accès par identité et métriques."
 ---
 
-La plupart des explications d'un service mesh tiennent en une phrase : il gère, sécurise et observe le trafic entre les services. La phrase est exacte, mais elle ne laisse aucune image en tête. Cet article s'appuie donc sur un lab en fonctionnement. Deux clusters vSphere Kubernetes Service (VKS) dans VCF 9.1 forment un seul mesh Istio, et chaque affirmation ci-dessous est accompagnée de la règle appliquée et d'une capture d'écran du résultat.
-
-![Ce qu'un service mesh ajoute à un cluster Kubernetes. À gauche, sans mesh : un pod frontend appelle un pod backend en HTTP en clair. Chaque application gère ses propres relances et ses propres délais d'attente, rien n'est chiffré sauf si le code s'en charge, le réseau voit des adresses IP sans savoir qui appelle, et il n'existe aucune métrique commune. À droite, avec Istio en mode sidecar : chaque pod contient l'application et un proxy sidecar Envoy. L'application parle à son sidecar sur localhost, les deux sidecars se parlent en TLS mutuel, et istiod, le control plane, envoie la configuration et les certificats aux deux sidecars. istiod surveille les Services et les pods par l'API Kubernetes, délivre à chaque workload un certificat de courte durée et pousse les routes, les endpoints et les politiques vers chaque proxy. En bas, les trois rôles du mesh : le trafic (routage par poids ou par en-tête, relances, délais d'attente, failover, y compris entre clusters), la sécurité (TLS mutuel par défaut, une identité par workload, règles d'autorisation et de refus par identité) et l'observabilité (débit de requêtes, erreurs et latence pour chaque paire de services, sans modification du code).](/images/what-istio-does-two-vks-clusters/fig-01-what-a-mesh-adds.fr.svg)
+La plupart des explications d'un service mesh tiennent en une phrase : il gère, sécurise et observe le trafic entre les services. La phrase est exacte, mais elle se visualise mal. Cet article s'appuie donc sur un lab en fonctionnement. Deux clusters vSphere Kubernetes Service (VKS) dans VCF 9.1 forment un seul mesh Istio. Chaque idée a son petit schéma, et chaque affirmation est accompagnée de la règle appliquée et d'une capture d'écran du résultat.
 
 ## La réponse courte
 
 | Rôle | Ce que fait Istio | Ce que montre le lab |
 |---|---|---|
 | Trafic | Décide où va chaque requête : quelle version, quel cluster, et que faire quand une cible tombe | Les appels restent dans le cluster local, passent à l'autre cluster en 2 secondes quand la copie locale s'arrête, et se répartissent à 90/10 sur demande |
-| Sécurité | Chiffre chaque appel entre pods et donne à chaque workload une identité que les règles peuvent nommer | Chaque requête arrive en TLS mutuel. Un appelant d'un autre namespace reçoit un HTTP 403, depuis les deux clusters |
+| Sécurité | Chiffre chaque appel entre pods et donne à chaque workload une identité que les règles peuvent nommer | Chaque requête arrive en TLS mutuel. Un appelant d'un autre namespace est refusé avec un HTTP 403 par les deux clusters |
 | Observabilité | Compte et chronomètre chaque requête aux deux extrémités | Des graphiques Prometheus par cluster, par version et par code de réponse, sans modification de l'application |
 
-Rien de tout cela n'a demandé de modifier l'application d'exemple. C'est un petit serveur web qui répond « Hello » suivi de sa version. Il ne contient ni code TLS, ni logique de relance, ni bibliothèque de métriques.
+Rien de tout cela n'a demandé de modifier l'application d'exemple, un petit serveur web qui répond « Hello » suivi de sa version. Elle ne contient ni code TLS, ni logique de relance, ni bibliothèque de métriques.
 
-## Les composants
+## L'idée : un proxy à côté de chaque application
 
-Istio comporte deux types de composants.
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-01-idea.fr.svg" alt="L&#x27;idée d&#x27;un service mesh, en deux panneaux. Sans mesh, une application en appelle une autre en HTTP en clair : pas de chiffrement, pas d&#x27;identité de l&#x27;appelant, pas de métriques communes. Avec Istio, chaque application a un proxy à côté d&#x27;elle. L&#x27;application parle à son proxy en HTTP en clair, les deux proxies se parlent en TLS mutuel, et istiod, le control plane, envoie les règles et les certificats aux deux proxies. Le trafic entre les proxies est chiffré, identifié et mesuré. Dans l&#x27;animation, un point est ambre tant qu&#x27;il est en HTTP en clair et turquoise tant qu&#x27;il est en TLS mutuel." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-01-idea.fr.dark.svg" alt="L&#x27;idée d&#x27;un service mesh, en deux panneaux. Sans mesh, une application en appelle une autre en HTTP en clair : pas de chiffrement, pas d&#x27;identité de l&#x27;appelant, pas de métriques communes. Avec Istio, chaque application a un proxy à côté d&#x27;elle. L&#x27;application parle à son proxy en HTTP en clair, les deux proxies se parlent en TLS mutuel, et istiod, le control plane, envoie les règles et les certificats aux deux proxies. Le trafic entre les proxies est chiffré, identifié et mesuré. Dans l&#x27;animation, un point est ambre tant qu&#x27;il est en HTTP en clair et turquoise tant qu&#x27;il est en TLS mutuel." loading="lazy">
+</figure>
 
-**Le data plane** est un proxy nommé Envoy, qui s'exécute comme un conteneur supplémentaire dans chaque pod. Ce conteneur est le *sidecar*. Istio l'ajoute à la création du pod, dans tout namespace portant le label `istio-injection=enabled`. À partir de là, chaque connexion qui entre dans l'application ou qui en sort passe par le sidecar. L'application croit toujours appeler `http://helloworld:5000` directement.
+Sans mesh, chaque application doit tout faire elle-même : chiffrer, relancer, vérifier qui appelle et publier des métriques. La plupart n'en font qu'une partie, chacune à sa façon.
 
-**Le control plane** est un seul déploiement nommé `istiod`. Il fait trois choses :
+Un mesh sort ce travail de l'application et le confie à un proxy placé à côté d'elle. Les proxies chiffrent les appels entre eux en TLS mutuel, où chaque extrémité présente un certificat et vérifie celui de l'autre. Istio comporte deux types de composants :
+
+- **Le data plane** est l'ensemble des proxies. Ils transportent le trafic.
+- **Le control plane** est un seul déploiement nommé `istiod`. Il ne transporte aucun trafic et indique aux proxies quoi faire.
+
+`istiod` fait trois choses :
 
 - Il surveille les Services et les pods dans l'API Kubernetes, et sait donc où s'exécute chaque copie de chaque service.
-- Il joue le rôle d'autorité de certification. Chaque sidecar reçoit un certificat qui porte l'identité de son workload, renouvelé automatiquement.
-- Il traduit les règles d'Istio en configuration de proxy et les pousse vers chaque sidecar.
+- Il joue le rôle d'autorité de certification. Chaque proxy reçoit un certificat qui porte l'identité de son workload, renouvelé automatiquement.
+- Il traduit les règles d'Istio en configuration de proxy et les pousse vers chaque proxy.
 
 Une règle est un objet Kubernetes ordinaire. Quatre types apparaissent dans cet article :
 
@@ -48,23 +54,80 @@ Une règle est un objet Kubernetes ordinaire. Quatre types apparaissent dans cet
 | `PeerAuthentication` | Si le TLS mutuel est exigé |
 | `AuthorizationPolicy` | Qui peut appeler un workload |
 
-Istio propose aussi un mode plus récent sans sidecar, appelé ambient. Le lab utilise les sidecars parce que c'est le seul mode que Broadcom prend en charge entre clusters.
+## Le sidecar, vu de près
+
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-02-sidecar.fr.svg" alt="L&#x27;intérieur d&#x27;un pod. Le pod contient deux conteneurs qui partagent le même espace de noms réseau : le sidecar Envoy et l&#x27;application. Le trafic entrant arrive en TLS mutuel, atteint d&#x27;abord Envoy, puis est remis à l&#x27;application en HTTP en clair sur localhost. Le trafic sortant quitte l&#x27;application en HTTP en clair sur localhost, atteint Envoy, puis sort du pod en TLS mutuel. Envoy vérifie l&#x27;appelant, applique les règles, compte et chronomètre les requêtes, et chiffre ce qui sort. L&#x27;application ne parle que du HTTP en clair, s&#x27;adresse à localhost et n&#x27;est pas modifiée. Trois faits en dessous : le sidecar est ajouté automatiquement quand le namespace porte le label istio-injection=enabled ; il est invisible pour l&#x27;application, car le plugin Istio CNI redirige le trafic du pod vers Envoy ; et il a sa propre identité, un certificat délivré par istiod et renouvelé automatiquement." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-02-sidecar.fr.dark.svg" alt="L&#x27;intérieur d&#x27;un pod. Le pod contient deux conteneurs qui partagent le même espace de noms réseau : le sidecar Envoy et l&#x27;application. Le trafic entrant arrive en TLS mutuel, atteint d&#x27;abord Envoy, puis est remis à l&#x27;application en HTTP en clair sur localhost. Le trafic sortant quitte l&#x27;application en HTTP en clair sur localhost, atteint Envoy, puis sort du pod en TLS mutuel. Envoy vérifie l&#x27;appelant, applique les règles, compte et chronomètre les requêtes, et chiffre ce qui sort. L&#x27;application ne parle que du HTTP en clair, s&#x27;adresse à localhost et n&#x27;est pas modifiée. Trois faits en dessous : le sidecar est ajouté automatiquement quand le namespace porte le label istio-injection=enabled ; il est invisible pour l&#x27;application, car le plugin Istio CNI redirige le trafic du pod vers Envoy ; et il a sa propre identité, un certificat délivré par istiod et renouvelé automatiquement." loading="lazy">
+</figure>
+
+Le proxy est Envoy. Dans le lab, il s'exécute comme un second conteneur dans le même pod que l'application, et ce conteneur est le *sidecar*. Il a trois propriétés.
+
+**Il est ajouté automatiquement.** Dès qu'un namespace porte le label `istio-injection=enabled`, Istio ajoute le conteneur Envoy à chaque pod créé dans ce namespace. C'est ce qu'on appelle l'injection, et le manifeste de déploiement de l'application n'est pas modifié.
+
+**L'application ne peut pas le contourner.** Les deux conteneurs partagent le réseau du pod. Le plugin Istio CNI, activé dans le lab, pose des règles de redirection au démarrage du pod, si bien que chaque connexion qui entre dans le pod ou qui en sort arrive d'abord sur Envoy. L'application croit toujours appeler `http://helloworld:5000` directement.
+
+**Il a sa propre identité.** Chaque sidecar détient un certificat délivré par `istiod` pour son workload. Le nom inscrit dans ce certificat est ce que l'autre extrémité vérifie.
+
+Un pod avec sidecar affiche deux conteneurs. Dans le lab, `kubectl get pods` indique `2/2` pour chaque pod du namespace `sample`.
+
+## Les modes d'Istio
+
+Istio laisse un choix à trois niveaux : la façon dont le data plane s'exécute, la façon dont plusieurs clusters sont réunis, et la rigueur avec laquelle le TLS mutuel est imposé. Les schémas signalent ce que le lab utilise.
+
+### Data plane : sidecar ou ambient
+
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-03-data-plane-modes.fr.svg" alt="Deux façons d&#x27;exécuter le data plane. Mode sidecar : sur un node, chaque pod contient une application et son propre proxy Envoy, et les deux proxies Envoy se parlent en TLS mutuel. Un Envoy par pod, la couche 4 et la couche 7 dans le même proxy, utilisé dans ce lab. Mode ambient : les pods ne contiennent que l&#x27;application. Un proxy nommé ztunnel s&#x27;exécute une fois par node et traite la couche 4, c&#x27;est-à-dire le TLS mutuel et l&#x27;identité. Un proxy waypoint optionnel traite la couche 7, c&#x27;est-à-dire les règles HTTP, quand elles sont nécessaires. Pas de sidecar et pas de redémarrage des pods." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-03-data-plane-modes.fr.dark.svg" alt="Deux façons d&#x27;exécuter le data plane. Mode sidecar : sur un node, chaque pod contient une application et son propre proxy Envoy, et les deux proxies Envoy se parlent en TLS mutuel. Un Envoy par pod, la couche 4 et la couche 7 dans le même proxy, utilisé dans ce lab. Mode ambient : les pods ne contiennent que l&#x27;application. Un proxy nommé ztunnel s&#x27;exécute une fois par node et traite la couche 4, c&#x27;est-à-dire le TLS mutuel et l&#x27;identité. Un proxy waypoint optionnel traite la couche 7, c&#x27;est-à-dire les règles HTTP, quand elles sont nécessaires. Pas de sidecar et pas de redémarrage des pods." loading="lazy">
+</figure>
+
+| | Mode sidecar | Mode ambient |
+|---|---|---|
+| Où s'exécute le proxy | Dans chaque pod | Un `ztunnel` par node, plus un proxy waypoint optionnel |
+| TLS mutuel et identité | Dans le sidecar | Dans `ztunnel` |
+| Routage HTTP et règles HTTP | Dans le sidecar | Uniquement par un proxy waypoint |
+| Pour ajouter un workload | Redémarrer ses pods | Poser un label sur le namespace, sans redémarrage |
+| Coût | Un proxy par pod | Un proxy par node |
+
+En mode ambient, les pods ne contiennent que l'application. Un proxy nommé `ztunnel` s'exécute une fois par node et traite le TLS mutuel et l'identité, et un proxy waypoint optionnel traite les règles HTTP quand elles sont nécessaires. C'est plus léger qu'un Envoy par pod. Le lab utilise malgré tout le mode sidecar, parce que c'est le seul mode que Broadcom prend en charge entre clusters.
+
+### Clusters : un seul, primary-remote ou multi-primary
+
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-04-cluster-models.fr.svg" alt="Un mesh sur un ou plusieurs clusters. Où s&#x27;exécute le control plane : avec un seul cluster, un istiod sert un cluster. En primary-remote, un seul istiod, dans le cluster primaire, programme les proxies des deux clusters, et le cluster distant n&#x27;a pas d&#x27;istiod. En multi-primary, utilisé dans ce lab, chaque cluster a son propre istiod et chacun lit l&#x27;autre. Comment les pods se joignent : sur le même réseau, les adresses IP des pods sont routables entre clusters et les sidecars s&#x27;appellent directement. Sur des réseaux différents, cas de ce lab, les adresses IP des pods sont privées et le trafic passe par une gateway east-west." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-04-cluster-models.fr.dark.svg" alt="Un mesh sur un ou plusieurs clusters. Où s&#x27;exécute le control plane : avec un seul cluster, un istiod sert un cluster. En primary-remote, un seul istiod, dans le cluster primaire, programme les proxies des deux clusters, et le cluster distant n&#x27;a pas d&#x27;istiod. En multi-primary, utilisé dans ce lab, chaque cluster a son propre istiod et chacun lit l&#x27;autre. Comment les pods se joignent : sur le même réseau, les adresses IP des pods sont routables entre clusters et les sidecars s&#x27;appellent directement. Sur des réseaux différents, cas de ce lab, les adresses IP des pods sont privées et le trafic passe par une gateway east-west." loading="lazy">
+</figure>
+
+Deux questions définissent un mesh sur plusieurs clusters.
+
+**Où s'exécute `istiod`.** En *primary-remote*, un cluster héberge `istiod` et programme les proxies de l'autre. En *multi-primary*, chaque cluster a son propre `istiod`, et chacun lit l'API Kubernetes de l'autre cluster pour connaître ses services. Le lab est en multi-primary, donc aucun des deux clusters ne dépend du control plane de l'autre.
+
+**Si les pods peuvent se joindre.** Sur le *même réseau*, les adresses des pods sont routables entre clusters et un sidecar appelle directement le pod distant. Sur des *réseaux différents*, elles ne le sont pas, et le trafic entre dans l'autre cluster par une *gateway east-west*. Les clusters VKS gardent leurs réseaux de pods privés, le lab est donc sur des réseaux différents.
+
+### TLS mutuel : permissif ou strict
+
+Un objet `PeerAuthentication` définit ce qu'un sidecar accepte. En mode `PERMISSIVE`, la valeur par défaut d'Istio upstream, il accepte le TLS mutuel et le trafic en clair, ce qui aide pendant une migration. En mode `STRICT`, il refuse le trafic en clair. Le lab fonctionne en `STRICT`, et la section sur la sécurité en montre l'effet.
 
 ## Le lab
 
-![Le mesh du lab. Une zone en pointillés représente le workload domain wld01-a en VCF 9.1.2, avec un Supervisor en mode réseau VPC. Elle contient deux clusters VKS, mesh-a et mesh-b, chacun avec un node de control plane et un worker, Kubernetes 1.36 et Antrea. Chaque cluster héberge istiod 1.30 (mesh mesh1, réseau network-a ou network-b, signature avec sa propre CA intermédiaire), un pod helloworld avec un sidecar Envoy (v1 dans mesh-a, v2 dans mesh-b, tous deux avec l'adresse IP de pod 100.96.1.8), un pod curl et un pod loadgen comme clients de test, l'API Kubernetes sur une VIP (10.200.200.32 et 10.200.200.15, port 6443), une gateway east-west sur une VIP (10.200.200.33 et 10.200.200.34, port 15443, TLS passthrough routé d'après le SNI, sans jamais déchiffrer) et Prometheus 3.5 (10.200.200.36 et 10.200.200.35). Le réseau de pods 100.96.0.0/11 est privé, jamais annoncé et identique dans les deux clusters, si bien que les pods ne peuvent pas s'appeler directement. Deux flux circulent entre les clusters : la découverte sur TCP 6443 entre chaque istiod et l'API de l'autre cluster, et le trafic applicatif en TLS mutuel sur TCP 15443 entre les gateways east-west. Toutes les VIP proviennent du bloc VPC External IP 10.200.200.0/24 sur le load balancer NSX. En bas, une CA racine du lab signe une CA intermédiaire pour mesh-a et une pour mesh-b, chacune chargée comme secret cacerts avant l'installation d'Istio.](/images/what-istio-does-two-vks-clusters/fig-02-lab-topology.fr.svg)
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-05-lab-topology.fr.svg" alt="Le mesh du lab. Deux clusters VKS, mesh-a sur network-a et mesh-b sur network-b. Chacun contient un istiod avec sa propre CA intermédiaire, un pod helloworld avec un sidecar, v1 dans mesh-a et v2 dans mesh-b, tous deux avec l&#x27;adresse de pod 100.96.1.8, et une gateway east-west sur une VIP de load balancer, 10.200.200.33 et 10.200.200.34. Trois liens numérotés relient les clusters. Un : une CA racine du lab signe la CA intermédiaire de chaque istiod. Deux : la découverte, chaque istiod lit l&#x27;API de l&#x27;autre cluster sur le port 6443. Trois : le trafic applicatif en TLS mutuel sur le port 15443 entre les gateways. Une note en bas : il n&#x27;y a aucune route entre les réseaux de pods, car les deux clusters utilisent la même plage privée." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-05-lab-topology.fr.dark.svg" alt="Le mesh du lab. Deux clusters VKS, mesh-a sur network-a et mesh-b sur network-b. Chacun contient un istiod avec sa propre CA intermédiaire, un pod helloworld avec un sidecar, v1 dans mesh-a et v2 dans mesh-b, tous deux avec l&#x27;adresse de pod 100.96.1.8, et une gateway east-west sur une VIP de load balancer, 10.200.200.33 et 10.200.200.34. Trois liens numérotés relient les clusters. Un : une CA racine du lab signe la CA intermédiaire de chaque istiod. Deux : la découverte, chaque istiod lit l&#x27;API de l&#x27;autre cluster sur le port 6443. Trois : le trafic applicatif en TLS mutuel sur le port 15443 entre les gateways. Une note en bas : il n&#x27;y a aucune route entre les réseaux de pods, car les deux clusters utilisent la même plage privée." loading="lazy">
+</figure>
 
 | Élément | Valeur |
 |---|---|
 | Plateforme | VCF 9.1.2, un workload domain, Supervisor en mode réseau VPC |
 | Clusters | `mesh-a` et `mesh-b`, Kubernetes 1.36, Antrea, un node de control plane et un worker chacun |
 | Istio | Add-on Istio de Broadcom pour VKS, version 1.30, mode sidecar |
-| Organisation du mesh | Chaque cluster exécute son propre `istiod` (multi-primary), chacun sur son propre réseau (`network-a`, `network-b`) |
+| Organisation du mesh | Multi-primary sur des réseaux différents (`network-a`, `network-b`) |
 | Application | `helloworld` v1 dans `mesh-a`, v2 dans `mesh-b`, même nom de Service dans les deux |
 | Clients | Un pod `curl` pour les tests manuels et un pod `loadgen` qui envoie environ une requête par seconde |
+| Adresses | VIP de load balancer prises dans le bloc VPC External IP 10.200.200.0/24 |
 | Métriques | Add-on Prometheus de Broadcom dans chaque cluster |
 
-Les deux clusters se trouvent dans le même workload domain, mais ils se comportent comme deux sites. Leurs réseaux de pods sont privés, jamais annoncés, et utilisent la même plage d'adresses. Le pod `helloworld` a l'adresse 100.96.1.8 dans les deux clusters. Aucun pod d'un cluster ne peut joindre un pod de l'autre.
+Les deux clusters se trouvent dans le même workload domain, mais ils se comportent comme deux sites. Leurs réseaux de pods sont privés, jamais annoncés, et utilisent la même plage d'adresses : le pod `helloworld` a l'adresse 100.96.1.8 dans les deux clusters. Aucun pod d'un cluster ne peut joindre un pod de l'autre.
 
 Trois éléments réunissent les clusters en un seul mesh :
 
@@ -72,11 +135,25 @@ Trois éléments réunissent les clusters en un seul mesh :
 2. **La découverte.** Chaque `istiod` détient un token en lecture seule pour l'API Kubernetes de l'autre cluster. C'est ainsi que `mesh-a` apprend que `helloworld` s'exécute aussi dans `mesh-b`.
 3. **Une gateway east-west par cluster.** C'est un proxy Envoy exposé sur une adresse de load balancer, et le trafic de l'autre cluster ne peut entrer que par elle.
 
-## Une requête, six étapes
+## Une requête, cinq étapes
 
-![Une requête de mesh-a vers helloworld-v2 dans mesh-b, en six étapes numérotées. Étape 1, dans mesh-a : le client exécute curl http://helloworld:5000/hello en HTTP en clair, sans certificat et sans savoir qu'un second cluster existe. Étape 2 : son sidecar choisit un endpoint dans la liste poussée par istiod, soit le pod local 100.96.1.8:5000, soit la gateway distante 10.200.200.34:15443. istiod surveille l'API des deux clusters, connaît chaque endpoint de helloworld et remplace les adresses IP des pods distants par l'adresse de la gateway distante. Étape 3 : le TLS mutuel commence au sidecar du client. Le certificat client est son identité, un nom SPIFFE sous cluster.local/ns/sample, et le SNI désigne le service cible. La connexion traverse le réseau routé sur TCP 15443, de VIP à VIP uniquement. Étape 4, dans mesh-b : la gateway east-west lit uniquement le SNI, transmet au bon pod et ne déchiffre pas. Étape 5 : le sidecar du serveur termine la session mTLS et vérifie l'identité de l'appelant par rapport aux politiques d'accès. Étape 6 : helloworld-v2 reçoit du HTTP en clair sur localhost depuis son sidecar et répond Hello version: v2. Les deux sidecars rapportent le nombre de requêtes, le code de réponse, la durée, le cluster source et le cluster de destination, ainsi que l'usage ou non du mTLS, et Prometheus collecte ces valeurs. Une note explique pourquoi le trafic passe par une gateway plutôt que de pod à pod : les deux clusters utilisent la même plage privée de pods, donc l'adresse IP d'un pod distant n'a aucun sens dans l'autre cluster. L'adresse de la gateway est routable, le SNI indique à la gateway quel service le client demande, et la vérification du certificat se fait toujours de bout en bout, de sidecar à sidecar. Une seconde rangée indique ce que chaque étape peut voir. L'application cliente voit sa requête et un nom de Service, sans certificat, cluster ni gateway. Le réseau et le firewall voient les VIP source et destination, le port 15443 et des octets TLS, mais ni la requête ni l'appelant. La gateway east-west voit quel service est demandé, mais ni la requête ni son contenu. Le sidecar serveur voit l'identité de l'appelant, la méthode, le chemin et le code de réponse. L'application serveur voit la requête venue de localhost, sans TLS ni code d'identité. Dans la version animée, un point parcourt le chemin et passe de l'ambre, HTTP en clair, au turquoise, TLS mutuel, entre les deux sidecars.](/images/what-istio-does-two-vks-clusters/fig-03-request-path.fr.svg)
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-06-request-path.fr.svg" alt="Une requête de mesh-a vers mesh-b, en cinq étapes le long d&#x27;une seule ligne. Étape 1, dans mesh-a : l&#x27;application cliente appelle un nom, helloworld:5000, en HTTP en clair. Étape 2 : son sidecar choisit mesh-b et démarre le TLS mutuel. La connexion traverse le réseau routé vers l&#x27;adresse 10.200.200.34, port 15443. Étape 3, dans mesh-b : la gateway lit uniquement le nom du service. Étape 4 : le sidecar du serveur vérifie l&#x27;appelant. Étape 5 : l&#x27;application, helloworld v2, répond en HTTP en clair. Dans l&#x27;animation, le point est ambre à l&#x27;intérieur des pods et turquoise entre les deux sidecars." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-06-request-path.fr.dark.svg" alt="Une requête de mesh-a vers mesh-b, en cinq étapes le long d&#x27;une seule ligne. Étape 1, dans mesh-a : l&#x27;application cliente appelle un nom, helloworld:5000, en HTTP en clair. Étape 2 : son sidecar choisit mesh-b et démarre le TLS mutuel. La connexion traverse le réseau routé vers l&#x27;adresse 10.200.200.34, port 15443. Étape 3, dans mesh-b : la gateway lit uniquement le nom du service. Étape 4 : le sidecar du serveur vérifie l&#x27;appelant. Étape 5 : l&#x27;application, helloworld v2, répond en HTTP en clair. Dans l&#x27;animation, le point est ambre à l&#x27;intérieur des pods et turquoise entre les deux sidecars." loading="lazy">
+</figure>
 
-La gateway de l'étape 4 ne voit jamais la requête. Elle lit le nom du service dans la négociation TLS et transmet le flux chiffré. La vérification du certificat se fait entre les deux sidecars, et l'identité de l'appelant est donc conservée pendant le trajet entre clusters.
+1. Le client appelle `http://helloworld:5000` en HTTP en clair. Il connaît un nom de Service et ignore l'existence du second cluster.
+2. Son sidecar détient deux cibles pour ce nom, poussées par `istiod` : le pod local et l'adresse de la gateway de `mesh-b`. Il en choisit une et ouvre une connexion en TLS mutuel.
+3. La gateway east-west de `mesh-b` lit le nom du service dans la négociation TLS et transmet le flux chiffré. Elle ne peut pas lire la requête.
+4. Le sidecar du serveur termine la session TLS mutuel, vérifie le certificat de l'appelant et applique les règles d'accès.
+5. L'application reçoit du HTTP en clair sur localhost et répond.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-07-who-sees-what.fr.svg" alt="Ce que chacun des cinq points de passage peut voir de la même requête. L&#x27;application cliente voit sa requête et un nom de Service, mais pas l&#x27;autre cluster. Le réseau et le firewall voient deux adresses et le port 15443, mais ni la requête ni l&#x27;appelant. La gateway voit le nom du service, mais ni la requête ni son contenu. Le sidecar du serveur voit qui appelle, la méthode et le chemin, ainsi que le code de réponse. L&#x27;application serveur voit la requête venue de localhost, sans TLS. Seuls les deux sidecars voient à la fois l&#x27;appelant et la requête, et c&#x27;est là que se trouvent les règles et les métriques." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-07-who-sees-what.fr.dark.svg" alt="Ce que chacun des cinq points de passage peut voir de la même requête. L&#x27;application cliente voit sa requête et un nom de Service, mais pas l&#x27;autre cluster. Le réseau et le firewall voient deux adresses et le port 15443, mais ni la requête ni l&#x27;appelant. La gateway voit le nom du service, mais ni la requête ni son contenu. Le sidecar du serveur voit qui appelle, la méthode et le chemin, ainsi que le code de réponse. L&#x27;application serveur voit la requête venue de localhost, sans TLS. Seuls les deux sidecars voient à la fois l&#x27;appelant et la requête, et c&#x27;est là que se trouvent les règles et les métriques." loading="lazy">
+</figure>
+
+La vérification du certificat se fait entre les deux sidecars, et l'identité de l'appelant est donc conservée pendant le trajet entre clusters. L'adresse de la gateway est la seule partie de `mesh-b` vers laquelle `mesh-a` dispose d'une route. L'adresse d'un pod distant ne servirait à rien, puisque la même adresse existe des deux côtés.
 
 Sans aucune règle, Istio traite les deux copies de `helloworld` comme un seul service et répartit les requêtes sur les deux. Dix appels depuis le pod `curl` de `mesh-a` renvoient un mélange de v1 et de v2 :
 
@@ -114,7 +191,10 @@ spec:
 
 `failoverPriority` indique à chaque sidecar de préférer les endpoints de son propre réseau. `outlierDetection` retire de la liste un endpoint défaillant, et sans ce bloc Istio ignore le réglage de localité.
 
-![Schéma animé du failover entre clusters, en boucle de 14 secondes. Dans mesh-a, le pod loadgen appelle helloworld une fois par seconde et son sidecar choisit la cible selon une DestinationRule avec failoverPriority et outlierDetection. La priorité 1 est helloworld-v1, la copie locale sur le même network. La priorité 2 est helloworld-v2 dans mesh-b, sur l'autre network, joint par la gateway east-west en 10.200.200.34:15443, en TLS mutuel. Le trafic va d'abord vers v1. Puis v1 est réduit à zéro et barré, et le trafic passe par la gateway vers v2. Puis v1 revient et le trafic lui est rendu. Une frise indique ce que la sonde a vu, en heure de l'Est le 14 décembre : réponses de v1 en local à 8:09:24, arrêt de v1 à 8:09:25, première réponse de mesh-b à 8:09:27 avec 0 requête en échec sur 105, puis retour de v1 et du trafic local à 8:15:31. L'animation ramène les 6 minutes du test à 14 secondes.](/images/what-istio-does-two-vks-clusters/fig-04-failover.fr.svg)
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-08-failover.fr.svg" alt="Schéma animé du failover entre clusters, en boucle de 14 secondes. Dans mesh-a, un client appelle helloworld en continu, toujours avec la même URL. Son premier choix est helloworld-v1, la copie locale. Son second choix est helloworld-v2 dans mesh-b, joint par la gateway east-west en TLS mutuel. Le trafic va d&#x27;abord vers v1. Puis v1 est marquée comme arrêtée et le trafic passe par la gateway vers v2. Puis v1 revient et le trafic lui est rendu. Une frise indique ce que la sonde a vu, en heure de l&#x27;Est le 14 décembre : v1 répond en local à 8:09:24, v1 s&#x27;arrête à 8:09:25, v2 répond depuis mesh-b à partir de 8:09:27 avec 0 requête en échec sur 105, et v1 est de retour à 8:15:31. La boucle ramène un test de 6 minutes à 14 secondes." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-08-failover.fr.dark.svg" alt="Schéma animé du failover entre clusters, en boucle de 14 secondes. Dans mesh-a, un client appelle helloworld en continu, toujours avec la même URL. Son premier choix est helloworld-v1, la copie locale. Son second choix est helloworld-v2 dans mesh-b, joint par la gateway east-west en TLS mutuel. Le trafic va d&#x27;abord vers v1. Puis v1 est marquée comme arrêtée et le trafic passe par la gateway vers v2. Puis v1 revient et le trafic lui est rendu. Une frise indique ce que la sonde a vu, en heure de l&#x27;Est le 14 décembre : v1 répond en local à 8:09:24, v1 s&#x27;arrête à 8:09:25, v2 répond depuis mesh-b à partir de 8:09:27 avec 0 requête en échec sur 105, et v1 est de retour à 8:15:31. La boucle ramène un test de 6 minutes à 14 secondes." loading="lazy">
+</figure>
 
 Une fois la règle appliquée dans les deux clusters, dix appels sur dix restent en local. La copie locale est ensuite arrêtée pendant qu'une sonde appelle le service plusieurs fois par seconde :
 
@@ -190,6 +270,11 @@ spec:
         principals:
         - cluster.local/ns/sample/sa/default
 ```
+
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-09-identity-access.fr.svg" alt="L&#x27;accès décidé d&#x27;après l&#x27;identité. Deux appelants atteignent le sidecar de helloworld, tous deux en TLS mutuel. Le pod curl du namespace sample a l&#x27;identité qui se termine par ns/sample/sa/default. Le pod curl du namespace outsider a l&#x27;identité qui se termine par ns/outsider/sa/default. Le sidecar lit le nom dans le certificat, puis la règle, une AuthorizationPolicy qui autorise ns/sample/sa/default. Le premier appelant reçoit un HTTP 200 et sa requête atteint helloworld. Le second est arrêté au sidecar avec un HTTP 403, et helloworld ne voit que les appels autorisés. En dessous, les trois modes TLS mutuel de PeerAuthentication : PERMISSIVE accepte le TLS mutuel et le trafic en clair, STRICT n&#x27;accepte que le TLS mutuel et c&#x27;est le mode de ce lab, DISABLE désactive le TLS mutuel." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-09-identity-access.fr.dark.svg" alt="L&#x27;accès décidé d&#x27;après l&#x27;identité. Deux appelants atteignent le sidecar de helloworld, tous deux en TLS mutuel. Le pod curl du namespace sample a l&#x27;identité qui se termine par ns/sample/sa/default. Le pod curl du namespace outsider a l&#x27;identité qui se termine par ns/outsider/sa/default. Le sidecar lit le nom dans le certificat, puis la règle, une AuthorizationPolicy qui autorise ns/sample/sa/default. Le premier appelant reçoit un HTTP 200 et sa requête atteint helloworld. Le second est arrêté au sidecar avec un HTTP 403, et helloworld ne voit que les appels autorisés. En dessous, les trois modes TLS mutuel de PeerAuthentication : PERMISSIVE accepte le TLS mutuel et le trafic en clair, STRICT n&#x27;accepte que le TLS mutuel et c&#x27;est le mode de ce lab, DISABLE désactive le TLS mutuel." loading="lazy">
+</figure>
 
 Le test ajoute un second pod `curl` dans un namespace nommé `outsider`, lui aussi dans `mesh-a` et lui aussi avec un sidecar. C'est un membre à part entière du mesh, avec un certificat valide, et seul son nom diffère.
 

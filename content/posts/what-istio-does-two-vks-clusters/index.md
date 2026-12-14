@@ -109,6 +109,8 @@ The lab uses sidecar mode because it is the only mode Broadcom supports across c
 <img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-04-cluster-models.dark.svg" alt="One mesh on one or several clusters. Where the control plane runs: in a single cluster, one istiod serves one cluster. In primary-remote, one istiod in the primary cluster programs the proxies of both clusters and the remote cluster has no istiod. In multi-primary, used in this lab, each cluster has its own istiod and each reads the other. How the pods reach each other: on the same network, pod IPs are routable between clusters and sidecars call each other directly. On different networks, used in this lab, pod IPs are private and the traffic crosses through an east-west gateway." loading="lazy">
 </figure>
 
+`istiod` is the control plane of Istio, one deployment per cluster that has one. It carries no traffic: it watches the Kubernetes API, sends each proxy its configuration, and issues the certificates the proxies use for mutual TLS.
+
 A multi-cluster mesh is defined by where `istiod` runs and by whether the pods can reach each other.
 
 In *primary-remote*, one cluster hosts `istiod` and programs the proxies of the other. In *multi-primary*, each cluster has its own `istiod`, and each one reads the other cluster's Kubernetes API to learn its services. The lab is multi-primary, so neither cluster depends on the other's control plane.

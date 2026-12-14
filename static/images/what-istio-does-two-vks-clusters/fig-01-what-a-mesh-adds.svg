@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="700" viewBox="0 0 1400 700" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1d2733">
+<rect width="1400" height="700" fill="#ffffff"/>
+<defs><marker id="arr" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1d2733"/></marker><marker id="arrs" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="#1d2733"/></marker><marker id="arrb" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1f4e9c"/></marker><marker id="arrbs" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="#1f4e9c"/></marker><marker id="arrp" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5b3fa0"/></marker><marker id="arrps" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="#5b3fa0"/></marker><marker id="arrt" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0b7a75"/></marker><marker id="arrts" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="#0b7a75"/></marker><marker id="arrr" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b3261e"/></marker><marker id="arrrs" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="#b3261e"/></marker></defs>
+<text x="700.0" y="30" font-size="21" fill="#1d2733" text-anchor="middle" font-weight="bold">What a service mesh adds to a Kubernetes cluster</text>
+<text x="700.0" y="54" font-size="13" fill="#6b7785" text-anchor="middle">The applications do not change. A proxy is placed beside each one, and a control plane programs all the proxies</text>
+<rect x="40" y="80" width="470" height="440" rx="8" fill="none" stroke="#6b7785" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="56" y="104" font-size="13.5" fill="#6b7785" text-anchor="start" font-weight="bold">Without a mesh</text>
+<rect x="64" y="124" width="200" height="120" rx="8" fill="#ffffff" stroke="#6b7785" stroke-width="1.5"/>
+<text x="78" y="146" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">Pod: frontend</text>
+<rect x="78" y="160" width="172" height="66" rx="6" fill="#f4f7fb" stroke="#1f4e9c" stroke-width="1.3"/>
+<text x="90" y="181" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">app</text>
+<rect x="286" y="124" width="200" height="120" rx="8" fill="#ffffff" stroke="#6b7785" stroke-width="1.5"/>
+<text x="300" y="146" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">Pod: backend</text>
+<rect x="300" y="160" width="172" height="66" rx="6" fill="#f4f7fb" stroke="#1f4e9c" stroke-width="1.3"/>
+<text x="312" y="181" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">app</text>
+<path d="M250,200 L298,200" fill="none" stroke="#6b7785" stroke-width="1.8" marker-end="url(#arr)"/>
+<text x="275" y="268" font-size="11.8" fill="#6b7785" text-anchor="middle">plain HTTP, pod to pod</text>
+<circle cx="72" cy="316" r="4" fill="#6b7785"/>
+<text x="86" y="320" font-size="12.1" fill="#1d2733" text-anchor="start">Each application handles its own retries and timeouts</text>
+<circle cx="72" cy="362" r="4" fill="#6b7785"/>
+<text x="86" y="366" font-size="12.1" fill="#1d2733" text-anchor="start">No encryption between pods unless the code adds it</text>
+<circle cx="72" cy="408" r="4" fill="#6b7785"/>
+<text x="86" y="412" font-size="12.1" fill="#1d2733" text-anchor="start">The network sees IP addresses, not who is calling</text>
+<circle cx="72" cy="454" r="4" fill="#6b7785"/>
+<text x="86" y="458" font-size="12.1" fill="#1d2733" text-anchor="start">No shared metrics: each team instruments its own code</text>
+<rect x="550" y="80" width="810" height="440" rx="8" fill="none" stroke="#0b7a75" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="566" y="104" font-size="13.5" fill="#0b7a75" text-anchor="start" font-weight="bold">With Istio (sidecar mode)</text>
+<rect x="700" y="112" width="510" height="88" rx="6" fill="#f5f1fb" stroke="#5b3fa0" stroke-width="1.3"/>
+<text x="712" y="133" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">istiod: the control plane</text>
+<text x="712" y="152" font-size="11.8" fill="#6b7785" text-anchor="start">watches Services and pods through the Kubernetes API</text>
+<text x="712" y="168" font-size="11.8" fill="#6b7785" text-anchor="start">issues a short-lived certificate to every workload</text>
+<text x="712" y="184" font-size="11.8" fill="#6b7785" text-anchor="start">pushes routes, endpoints and policies to every proxy</text>
+<rect x="574" y="262" width="340" height="150" rx="8" fill="#ffffff" stroke="#0b7a75" stroke-width="1.5"/>
+<text x="588" y="284" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">Pod: frontend</text>
+<rect x="996" y="262" width="340" height="150" rx="8" fill="#ffffff" stroke="#0b7a75" stroke-width="1.5"/>
+<text x="1010" y="284" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">Pod: backend</text>
+<rect x="588" y="298" width="130" height="96" rx="6" fill="#f4f7fb" stroke="#1f4e9c" stroke-width="1.3"/>
+<text x="600" y="319" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">app</text>
+<rect x="748" y="298" width="152" height="96" rx="6" fill="#eaf6f5" stroke="#0b7a75" stroke-width="1.3"/>
+<text x="760" y="319" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">Envoy sidecar</text>
+<rect x="1010" y="298" width="152" height="96" rx="6" fill="#eaf6f5" stroke="#0b7a75" stroke-width="1.3"/>
+<text x="1022" y="319" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">Envoy sidecar</text>
+<rect x="1192" y="298" width="130" height="96" rx="6" fill="#f4f7fb" stroke="#1f4e9c" stroke-width="1.3"/>
+<text x="1204" y="319" font-size="12.8" fill="#1d2733" text-anchor="start" font-weight="bold">app</text>
+<path d="M718,346 L746,346" fill="none" stroke="#1f4e9c" stroke-width="1.6" marker-end="url(#arrb)"/>
+<path d="M1162,346 L1190,346" fill="none" stroke="#1f4e9c" stroke-width="1.6" marker-end="url(#arrb)"/>
+<path d="M900,346 L1008,346" fill="none" stroke="#0b7a75" stroke-width="2.4" marker-end="url(#arrt)"/>
+<text x="955.0" y="336" font-size="12" fill="#0b7a75" text-anchor="middle" font-weight="bold">mTLS</text>
+<text x="955" y="438" font-size="11.8" fill="#0b7a75" text-anchor="middle">mutual TLS between proxies</text>
+<path d="M860,200 L824,296" fill="none" stroke="#5b3fa0" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrp)"/>
+<path d="M1100,200 L1136,296" fill="none" stroke="#5b3fa0" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrp)"/>
+<text x="955" y="232" font-size="11.5" fill="#5b3fa0" text-anchor="middle" font-weight="bold">configuration and certificates</text>
+<text x="955" y="470" font-size="11.8" fill="#6b7785" text-anchor="middle">added to the pod at creation · intercepts all traffic in and out</text>
+<rect x="40" y="540" width="426" height="104" rx="6" fill="#f4f7fb" stroke="#1f4e9c" stroke-width="1.4"/>
+<circle cx="58" cy="560" r="11" fill="#1f4e9c"/>
+<text x="58" y="564.5" font-size="13.2" fill="#ffffff" text-anchor="middle" font-weight="bold">1</text>
+<text x="76" y="565" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">Traffic</text>
+<text x="54" y="586.0" font-size="12.1" fill="#6b7785" text-anchor="start">routing by weight or header</text>
+<text x="54" y="602.5" font-size="12.1" fill="#6b7785" text-anchor="start">retries, timeouts, failover</text>
+<text x="54" y="619.0" font-size="12.1" fill="#6b7785" text-anchor="start">across clusters too</text>
+<rect x="487" y="540" width="426" height="104" rx="6" fill="#f4f7fb" stroke="#5b3fa0" stroke-width="1.4"/>
+<circle cx="505" cy="560" r="11" fill="#5b3fa0"/>
+<text x="505" y="564.5" font-size="13.2" fill="#ffffff" text-anchor="middle" font-weight="bold">2</text>
+<text x="523" y="565" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">Security</text>
+<text x="501" y="586.0" font-size="12.1" fill="#6b7785" text-anchor="start">mutual TLS by default</text>
+<text x="501" y="602.5" font-size="12.1" fill="#6b7785" text-anchor="start">identity per workload</text>
+<text x="501" y="619.0" font-size="12.1" fill="#6b7785" text-anchor="start">allow and deny rules by identity</text>
+<rect x="934" y="540" width="426" height="104" rx="6" fill="#f4f7fb" stroke="#0b7a75" stroke-width="1.4"/>
+<circle cx="952" cy="560" r="11" fill="#0b7a75"/>
+<text x="952" y="564.5" font-size="13.2" fill="#ffffff" text-anchor="middle" font-weight="bold">3</text>
+<text x="970" y="565" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">Observability</text>
+<text x="948" y="586.0" font-size="12.1" fill="#6b7785" text-anchor="start">request rate, errors, latency</text>
+<text x="948" y="602.5" font-size="12.1" fill="#6b7785" text-anchor="start">for every pair of services</text>
+<text x="948" y="619.0" font-size="12.1" fill="#6b7785" text-anchor="start">with no code change</text>
+<rect x="60" y="668" width="16" height="11" rx="2" fill="#f4f7fb" stroke="#1f4e9c" stroke-width="1.4"/>
+<text x="84" y="678" font-size="12.1" fill="#6b7785" text-anchor="start">application, unchanged</text>
+<rect x="360" y="668" width="16" height="11" rx="2" fill="#f4f7fb" stroke="#5b3fa0" stroke-width="1.4"/>
+<text x="384" y="678" font-size="12.1" fill="#6b7785" text-anchor="start">Istio control plane</text>
+<rect x="660" y="668" width="16" height="11" rx="2" fill="#f4f7fb" stroke="#0b7a75" stroke-width="1.4"/>
+<text x="684" y="678" font-size="12.1" fill="#6b7785" text-anchor="start">Istio data plane (proxies)</text>
+</svg>

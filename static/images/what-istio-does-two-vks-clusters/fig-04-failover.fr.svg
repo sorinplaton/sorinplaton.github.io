@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" width="1600" height="720" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<style>
+.flow{stroke-dasharray:9 11;stroke-linecap:round;animation:d 1.1s linear infinite}
+.slow{animation-duration:2.2s}.rev{animation-direction:reverse}
+@keyframes d{to{stroke-dashoffset:-20}}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.pulse{animation:pulse 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.pk{display:none}}
+</style>
+<defs>
+<filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="720"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".45"/></filter>
+<pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#1b2944"/></pattern>
+<radialGradient id="halo" cx="50%" cy="0%" r="75%"><stop offset="0" stop-color="#1d3a6b" stop-opacity=".55"/><stop offset="1" stop-color="#0b1220" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1600" height="720" rx="20" fill="#0b1220"/><rect width="1600" height="720" rx="20" fill="url(#dots)"/><rect width="1600" height="720" rx="20" fill="url(#halo)"/>
+<text x="800.0" y="54" font-size="27" fill="#e8eef9" text-anchor="middle" font-weight="700">Le failover entre clusters, tel qu'il s'est produit dans le lab</text>
+<text x="800.0" y="84" font-size="15" fill="#9aabc9" text-anchor="middle" font-weight="400">Une règle garde le trafic en local. Quand la copie locale s'arrête, la même règle l'envoie vers l'autre cluster. L'animation tourne en boucle</text>
+<rect x="40" y="116" width="700" height="380" rx="18" fill="#0f192d" fill-opacity=".82" stroke="#2dd4bf" stroke-opacity=".5" stroke-width="1.4"/>
+<rect x="40" y="116" width="700" height="380" rx="18" fill="#2dd4bf" fill-opacity=".035"/>
+<text x="62" y="148" font-size="12.5" fill="#2dd4bf" text-anchor="start" font-weight="700" letter-spacing="1.6">CLUSTER MESH-A · NETWORK-A</text>
+<rect x="860" y="116" width="700" height="380" rx="18" fill="#0f192d" fill-opacity=".82" stroke="#2dd4bf" stroke-opacity=".5" stroke-width="1.4"/>
+<rect x="860" y="116" width="700" height="380" rx="18" fill="#2dd4bf" fill-opacity=".035"/>
+<text x="882" y="148" font-size="12.5" fill="#2dd4bf" text-anchor="start" font-weight="700" letter-spacing="1.6">CLUSTER MESH-B · NETWORK-B</text>
+<g opacity="1"><animate attributeName="opacity" dur="14s" repeatCount="indefinite" values="1;1;0;0;1;1" keyTimes="0;0.32;0.34;0.75;0.77;1"/>
+<path d="M300,300 C390,300 380,235 470,235" fill="none" stroke="#2dd4bf" stroke-opacity="0.3" stroke-width="4.2"/>
+<path d="M300,300 C390,300 380,235 470,235" fill="none" stroke="#2dd4bf" stroke-width="4.2" class="flow" filter="url(#glow)"/>
+<path id="p1" d="M300,300 C390,300 380,235 470,235" fill="none" stroke="none"/>
+<circle class="pk" r="6" fill="#2dd4bf" filter="url(#glow)"><animateMotion dur="1.8s" begin="0.00s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
+<circle class="pk" r="6" fill="#2dd4bf" filter="url(#glow)"><animateMotion dur="1.8s" begin="-0.60s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
+<circle class="pk" r="6" fill="#2dd4bf" filter="url(#glow)"><animateMotion dur="1.8s" begin="-1.20s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
+</g>
+<g opacity="0.12"><animate attributeName="opacity" dur="14s" repeatCount="indefinite" values="0.12;0.12;1;1;0.12;0.12" keyTimes="0;0.345;0.365;0.75;0.77;1"/>
+<path d="M300,330 C430,330 480,395 700,395 L890,395" fill="none" stroke="#2dd4bf" stroke-opacity="0.5" stroke-width="4.2"/>
+<path d="M300,330 C430,330 480,395 700,395 L890,395" fill="none" stroke="#2dd4bf" stroke-width="4.2" class="flow" filter="url(#glow)"/>
+<path d="M1110,395 L1290,395" fill="none" stroke="#2dd4bf" stroke-opacity="0.5" stroke-width="4.2"/>
+<path d="M1110,395 L1290,395" fill="none" stroke="#2dd4bf" stroke-width="4.2" class="flow" filter="url(#glow)"/>
+<path id="p2" d="M300,330 C430,330 480,395 700,395 L890,395" fill="none" stroke="none"/>
+<circle class="pk" r="6" fill="#2dd4bf" filter="url(#glow)"><animateMotion dur="3.0s" begin="0.00s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
+<circle class="pk" r="6" fill="#2dd4bf" filter="url(#glow)"><animateMotion dur="3.0s" begin="-1.00s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
+<circle class="pk" r="6" fill="#2dd4bf" filter="url(#glow)"><animateMotion dur="3.0s" begin="-2.00s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
+<path id="p3" d="M1110,395 L1290,395" fill="none" stroke="none"/>
+<circle class="pk" r="6" fill="#2dd4bf" filter="url(#glow)"><animateMotion dur="1.2s" begin="0.00s" repeatCount="indefinite"><mpath href="#p3"/></animateMotion></circle>
+<circle class="pk" r="6" fill="#2dd4bf" filter="url(#glow)"><animateMotion dur="1.2s" begin="-0.60s" repeatCount="indefinite"><mpath href="#p3"/></animateMotion></circle>
+</g>
+<circle cx="800" cy="394" r="17.25" fill="#0b1220" stroke="#2dd4bf" stroke-opacity=".6"/>
+<path d="M794.825,392.85 v-4.0249999999999995 a5.175,5.175 0 0 1 10.35,0 v4.0249999999999995" fill="none" stroke="#2dd4bf" stroke-width="2.07"/><rect x="791.95" y="392.275" width="16.099999999999998" height="11.5" rx="2.3" fill="#2dd4bf"/>
+<text x="800" y="366" font-size="12.5" fill="#2dd4bf" text-anchor="middle" font-weight="700">mTLS · 15443</text>
+<rect x="80" y="250" width="220" height="130" rx="11" fill="#17243e" stroke="#60a5fa" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="80" y="262" width="4" height="106" rx="2" fill="#60a5fa"/>
+<circle cx="108" cy="276" r="6" fill="#60a5fa"/>
+<text x="124" y="282" font-size="15" fill="#e8eef9" text-anchor="start" font-weight="700">loadgen</text>
+<text x="100" y="306" font-size="12.6" fill="#9aabc9" text-anchor="start" font-weight="400">appelle helloworld:5000</text>
+<text x="100" y="325" font-size="12.6" fill="#9aabc9" text-anchor="start" font-weight="400">une fois par seconde</text>
+<text x="100" y="344" font-size="12.6" fill="#9aabc9" text-anchor="start" font-weight="400">son sidecar choisit la cible</text>
+<rect x="470" y="180" width="230" height="110" rx="11" fill="#17243e" stroke="#60a5fa" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="470" y="192" width="4" height="86" rx="2" fill="#60a5fa"/>
+<circle cx="498" cy="206" r="6" fill="#60a5fa"/>
+<text x="514" y="212" font-size="15" fill="#e8eef9" text-anchor="start" font-weight="700">helloworld-v1</text>
+<text x="490" y="236" font-size="12.6" fill="#9aabc9" text-anchor="start" font-weight="400">copie locale, même network</text>
+<rect x="890" y="340" width="220" height="110" rx="11" fill="#17243e" stroke="#2dd4bf" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="890" y="352" width="4" height="86" rx="2" fill="#2dd4bf"/>
+<polygon points="928.7,372.0 920.0,377.0 911.3,372.0 911.3,362.0 920.0,357.0 928.7,362.0" fill="#2dd4bf" fill-opacity="0.18" stroke="#2dd4bf" stroke-width="1.6"/>
+<text x="938" y="372" font-size="15" fill="#e8eef9" text-anchor="start" font-weight="700">Gateway east-west</text>
+<text x="910" y="396" font-size="12.6" fill="#9aabc9" text-anchor="start" font-weight="400">10.200.200.34:15443</text>
+<text x="910" y="415" font-size="12.6" fill="#9aabc9" text-anchor="start" font-weight="400">TLS passthrough</text>
+<rect x="1290" y="340" width="230" height="110" rx="11" fill="#17243e" stroke="#60a5fa" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="1290" y="352" width="4" height="86" rx="2" fill="#60a5fa"/>
+<circle cx="1318" cy="366" r="6" fill="#60a5fa"/>
+<text x="1334" y="372" font-size="15" fill="#e8eef9" text-anchor="start" font-weight="700">helloworld-v2</text>
+<text x="1310" y="396" font-size="12.6" fill="#9aabc9" text-anchor="start" font-weight="400">copie distante, autre network</text>
+<g><animate attributeName="opacity" dur="14s" repeatCount="indefinite" values="1;1;0;0;1;1" keyTimes="0;0.32;0.325;0.75;0.755;1"/><circle cx="494" cy="264" r="5" fill="#4ade80"/><text x="506" y="268.5" font-size="12.6" fill="#4ade80" font-weight="700">en service</text></g>
+<g opacity="0"><animate attributeName="opacity" dur="14s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.32;0.325;0.75;0.755;1"/><rect x="470" y="180" width="230" height="110" rx="11" fill="#0b1220" fill-opacity=".72" stroke="#f87171" stroke-width="2"/><path d="M567,224 l36,32 m0,-32 l-36,32" stroke="#f87171" stroke-width="5" stroke-linecap="round"/><text x="585" y="282" font-size="12.6" fill="#f87171" font-weight="700" text-anchor="middle">réduit à zéro</text></g>
+<circle cx="1314" cy="424" r="5" fill="#4ade80"/>
+<text x="1326" y="428.5" font-size="12.6" fill="#4ade80" text-anchor="start" font-weight="700">en service</text>
+<rect x="251.6" y="196" width="196.8" height="23" rx="11.5" fill="#2dd4bf" fill-opacity=".13" stroke="#2dd4bf" stroke-opacity=".55"/>
+<text x="350.0" y="211.6" font-size="11.5" fill="#2dd4bf" text-anchor="middle" font-weight="600" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">priorité 1 · même network</text>
+<rect x="361.5" y="420" width="317.0" height="23" rx="11.5" fill="#2dd4bf" fill-opacity=".13" stroke="#2dd4bf" stroke-opacity=".55"/>
+<text x="520.0" y="435.6" font-size="11.5" fill="#2dd4bf" text-anchor="middle" font-weight="600" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">priorité 2 · autre network, via la gateway</text>
+<rect x="64" y="424" width="262" height="52" rx="10" fill="#a78bfa" fill-opacity=".1" stroke="#a78bfa" stroke-opacity=".5"/>
+<text x="78" y="445" font-size="12.4" fill="#a78bfa" text-anchor="start" font-weight="700" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">DestinationRule</text>
+<text x="78" y="464" font-size="11.2" fill="#a78bfa" text-anchor="start" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">failoverPriority + outlierDetection</text>
+<text x="40" y="546" font-size="12.5" fill="#9aabc9" text-anchor="start" font-weight="700" letter-spacing="1.6">CE QUE LA SONDE A VU</text>
+<rect x="40.0" y="566" width="482.4" height="46" rx="9" fill="#2dd4bf" fill-opacity=".16" stroke="#2dd4bf" stroke-opacity=".7"/>
+<text x="283.20000000000005" y="594" font-size="13.6" fill="#e8eef9" text-anchor="middle" font-weight="700">réponses de v1, en local</text>
+<text x="42" y="634" font-size="12.4" fill="#2dd4bf" text-anchor="start" font-weight="700" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">8:09:24</text>
+<rect x="526.4" y="566" width="56.8" height="46" rx="9" fill="#f87171" fill-opacity=".16" stroke="#f87171" stroke-opacity=".7"/>
+<text x="528.4000000000001" y="634" font-size="12.4" fill="#f87171" text-anchor="start" font-weight="700" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">8:09:25</text>
+<rect x="587.2" y="566" width="588.8" height="46" rx="9" fill="#fbbf24" fill-opacity=".16" stroke="#fbbf24" stroke-opacity=".7"/>
+<text x="883.5999999999999" y="594" font-size="13.6" fill="#e8eef9" text-anchor="middle" font-weight="700">réponses de v2 dans mesh-b · 0 requête en échec sur 105</text>
+<text x="589.1999999999999" y="634" font-size="12.4" fill="#fbbf24" text-anchor="start" font-weight="700" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">8:09:27</text>
+<rect x="1180.0" y="566" width="376.0" height="46" rx="9" fill="#2dd4bf" fill-opacity=".16" stroke="#2dd4bf" stroke-opacity=".7"/>
+<text x="1370.0" y="594" font-size="13.6" fill="#e8eef9" text-anchor="middle" font-weight="700">v1 est revenu : retour en local</text>
+<text x="1182.0" y="634" font-size="12.4" fill="#2dd4bf" text-anchor="start" font-weight="700" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">8:15:31</text>
+<text x="556.8000000000001" y="656" font-size="12.4" fill="#f87171" text-anchor="middle" font-weight="700">arrêt de v1</text>
+<text x="663.1999999999999" y="634" font-size="12.4" fill="#fbbf24" text-anchor="start" font-weight="400">première réponse de mesh-b, 2 s plus tard</text>
+<rect class="pk" y="558" width="4" height="62" rx="2" fill="#e8eef9" filter="url(#glow)"><animate attributeName="x" dur="14s" repeatCount="indefinite" values="40;1560"/></rect>
+<text x="1560" y="546" font-size="12" fill="#9aabc9" text-anchor="end" font-weight="400">heure de l'Est, 14 décembre</text>
+<text x="40" y="692" font-size="13" fill="#9aabc9" text-anchor="start" font-weight="400">Le client a gardé la même URL et n'a aucun code de retry. L'animation ramène les 6 minutes du test à 14 secondes.</text>
+</svg>

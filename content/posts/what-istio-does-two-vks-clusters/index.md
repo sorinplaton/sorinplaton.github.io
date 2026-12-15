@@ -1,7 +1,7 @@
 ---
 title: "What Istio actually does, shown on two VKS clusters"
 date: 2026-12-14
-description: "Two vSphere Kubernetes Service clusters in VCF 9.1 run as one mesh with Broadcom's Istio add-on. Fourteen diagrams explain the proxy, the sidecar, the modes of Istio, the lab, the path of one request, the failover and the access check. Screenshots from the lab show traffic kept local and failed over to the other cluster, a 90/10 split, mutual TLS with an access rule based on identity, and metrics in Prometheus with no change to the application."
+description: "What Istio does and the problem it solves, shown on two VKS clusters in VCF 9.1 joined as one mesh: failover between clusters, a 90/10 traffic split, mutual TLS with access rules based on workload identity, and metrics for every request, with no change to the application."
 summary: "Istio puts a proxy beside every pod and programs all of them from one control plane. On two VKS clusters in a VCF 9.1 lab, the proxies control traffic across clusters, encrypt every call, apply access rules based on workload identity and report metrics for every request, with no change to the application."
 tags: ["VCF 9.1", "VKS", "Istio", "Service Mesh", "Kubernetes", "Prometheus", "Multi-cluster", "Field notes"]
 categories: ["Field notes"]

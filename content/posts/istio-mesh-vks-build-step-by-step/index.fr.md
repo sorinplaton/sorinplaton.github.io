@@ -264,26 +264,6 @@ kubectl --context sup apply -f mesh-a-istio-config.yaml -f mesh-b-istio-config.y
 kubectl --context mesh-a -n vmware-system-tkg get pkgi mesh-a-istio
 ```
 
-### Arrêt de l'installation : aucune version de package trouvée
-
-L'installation du package a échoué dans les deux clusters avec « Expected to find at least one version ». Les clusters récupèrent les packages d'add-on dans le dépôt de packages `vks-addons-3.7.0-20260618`, et dans ce Supervisor ce dépôt pointe vers le Supervisor Service Harbor, qui était arrêté.
-
-Le correctif retenu ici est un second `PackageRepository` dans chaque cluster, qui pointe vers le registre public de Broadcom :
-
-```yaml
-apiVersion: packaging.carvel.dev/v1alpha1
-kind: PackageRepository
-metadata:
-  name: vks-addons-public
-  namespace: vmware-system-tkg
-spec:
-  fetch:
-    imgpkgBundle:
-      image: projects.packages.broadcom.com/vsphere/supervisor/vks-standard-packages/3.7.0-20260618/vks-addons:3.7.0-20260618
-```
-
-Il s'est réconcilié en 20 secondes et a proposé Istio 1.28.7 et 1.30.0. L'add-on s'est ensuite installé en deux à quatre minutes par cluster. Un Supervisor dont le service Harbor est sain n'a pas besoin de cette étape, et sur un site sans accès à Internet, il faut réparer Harbor.
-
 ![Capture de terminal sur mesh-a après l'installation. L'installation du package mesh-a-istio affiche la version 1.30.0+vmware.1-vks.1 et Reconcile succeeded. Quatre pods s'exécutent dans istio-system : deux istio-cni-node, un istio-support et un istiod. Le log d'istiod indique qu'il utilise le certificat racine de etc/cacerts et montre la CA intermédiaire de mesh-a émise par Istio Mesh Root CA. L'ID du mesh est mesh1 et le domaine de confiance est cluster.local.](/images/istio-mesh-vks-build-step-by-step/shot-istio-addon-installed.png)
 
 Le log d'`istiod` doit contenir « Use root cert from etc/cacerts ». Cette ligne confirme que le Secret `cacerts` existait au démarrage d'`istiod`.

@@ -215,7 +215,7 @@ Le sidecar se connecte directement à l'adresse du pod ou de la gateway : la Clu
 
 Sans règle appliquée, le sidecar traite les deux copies de `helloworld` comme un seul service et répartit les requêtes sur les deux. Dix appels depuis le pod `curl` de `mesh-a` renvoient un mélange de v1 et de v2 :
 
-![Capture de terminal. Dix appels avec curl depuis le pod curl de mesh-a vers helloworld.sample:5000/hello. Les réponses alternent entre "Hello version: v1, instance: helloworld-v1" et "Hello version: v2, instance: helloworld-v2". Le même test depuis mesh-b renvoie aussi les deux versions. La liste des endpoints Envoy pour le service montre le pod local 100.96.1.8:5000 et l'adresse de la gateway east-west distante sur le port 15443.](/images/what-istio-does-two-vks-clusters/shot-cross-cluster-calls.png)
+![Capture de terminal. Dix appels avec curl depuis le pod curl de mesh-a vers helloworld.sample:5000/hello. Les réponses alternent entre "Hello version: v1, instance: helloworld-v1" et "Hello version: v2, instance: helloworld-v2". Le même test depuis mesh-b renvoie aussi les deux versions. Dans mesh-a, la liste des endpoints Envoy pour le service montre le pod local 100.96.1.13:5000 et la gateway de mesh-b 10.200.200.34:15443. Dans mesh-b, elle montre le pod local 100.96.1.8:5000 et la gateway de mesh-a 10.200.200.33:15443.](/images/what-istio-does-two-vks-clusters/shot-cross-cluster-calls.png)
 
 ## Rôle 1 : le trafic
 

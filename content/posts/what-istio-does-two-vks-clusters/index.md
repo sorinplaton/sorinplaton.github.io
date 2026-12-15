@@ -14,6 +14,8 @@ params:
 
 A service mesh manages, secures and observes the traffic between services. The lab here is two vSphere Kubernetes Service (VKS) clusters in VCF 9.1 joined as one Istio mesh.
 
+The lab build is available here: [Building an Istio mesh across two VKS clusters, step by step](/posts/istio-mesh-vks-build-step-by-step/), with every command and manifest, from the clusters to the VCF Operations view.
+
 ## The short answer
 
 | Job | What Istio does | What the lab shows |

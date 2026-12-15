@@ -12,7 +12,11 @@ params:
   seoDescription: "What Istio does, shown on two VKS clusters in VCF 9.1: failover between clusters, traffic split, mutual TLS, access rules by identity and metrics."
 ---
 
-A service mesh manages, secures and observes the traffic between services. The lab here is two vSphere Kubernetes Service (VKS) clusters in VCF 9.1 joined as one Istio mesh.
+An application split into many services makes calls between them all the time, and every call needs the same things. Something has to find a healthy copy of the target, retry or go elsewhere when that copy fails, encrypt the connection, check who is calling and record how long the call took. With no shared layer for this, each team builds it into its own code, with a different library for each language, and the rules end up spread over every service with no single place to change them. Kubernetes does not cover it on its own. A Service spreads connections over pods, but it does not encrypt them, does not know which workload is calling and stops at the edge of its cluster.
+
+Istio is an open source service mesh that does this work outside the application. In the sidecar mode used here, it adds a proxy to every workload, and every call in or out of the workload passes through that proxy. One control plane, `istiod`, programs all the proxies from rules written as Kubernetes custom resources. The application keeps making plain HTTP calls, and the proxies handle routing, failover, encryption, identity checks and metrics.
+
+Here, two vSphere Kubernetes Service (VKS) clusters in VCF 9.1 are joined as one Istio mesh with the Istio add-on that VKS offers.
 
 The lab build is available here: [Building an Istio mesh across two VKS clusters, step by step](/posts/istio-mesh-vks-build-step-by-step/), with every command and manifest, from the clusters to the VCF Operations view.
 

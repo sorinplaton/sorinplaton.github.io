@@ -215,7 +215,7 @@ The sidecar connects straight to the pod or gateway address, so the Service's Cl
 
 With no rule applied, the sidecar treats the two copies of `helloworld` as one service and spreads requests over both. Ten calls from the `curl` pod in `mesh-a` return a mix of v1 and v2:
 
-![Terminal capture. Ten calls with curl from the curl pod in mesh-a to helloworld.sample:5000/hello. The answers alternate between "Hello version: v1, instance: helloworld-v1" and "Hello version: v2, instance: helloworld-v2". The same test from mesh-b also returns both versions. The Envoy endpoint list for the service shows the local pod 100.96.1.8:5000 and the remote east-west gateway address on port 15443.](/images/what-istio-does-two-vks-clusters/shot-cross-cluster-calls.png)
+![Terminal capture. Ten calls with curl from the curl pod in mesh-a to helloworld.sample:5000/hello. The answers alternate between "Hello version: v1, instance: helloworld-v1" and "Hello version: v2, instance: helloworld-v2". The same test from mesh-b also returns both versions. In mesh-a the Envoy endpoint list for the service shows the local pod 100.96.1.13:5000 and the mesh-b gateway 10.200.200.34:15443. In mesh-b it shows the local pod 100.96.1.8:5000 and the mesh-a gateway 10.200.200.33:15443.](/images/what-istio-does-two-vks-clusters/shot-cross-cluster-calls.png)
 
 ## Job 1: traffic
 

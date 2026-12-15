@@ -18,7 +18,7 @@ params:
 - The tool runs on a Linux machine or directly on the holorouter, with the Python already installed there and nothing to add. The holorouter can also be left alone, so that a shutdown and a start never power it off or on.
 - The run starts from an empty configuration and covers the setup, the discovery, a shutdown and a start. Nothing but the vSphere Pods was forced off.
 - Before the shutdown and after the start, a health check asks every appliance, both VCF runtimes, every service inside them and every VKS cluster to answer.
-- The Holodeck module on the holorouter has its own `Stop-HoloDeckInstance` and `Start-HoloDeckInstance`. They power the VMs off with `Stop-VM`, with no guest shutdown, and back on with `Start-VM`. [Compared with the Holodeck commands](#compared-with-the-holodeck-commands) shows what the tool does in addition.
+- The Holodeck module on the holorouter has its own `Stop-HoloDeckInstance` and `Start-HoloDeckInstance`. [Compared with the Holodeck commands](#compared-with-the-holodeck-commands) says when each one fits.
 - The tool is unofficial and is not affiliated with or supported by Broadcom. It is for lab use only. The source is on GitHub: [sorinplaton/holodeck-startup-shutdown](https://github.com/sorinplaton/holodeck-startup-shutdown).
 
 A Holodeck lab is a full VCF instance on a few physical servers. Shutting it down by hand takes dozens of steps in a strict order across vCenter, NSX, vSAN, the Supervisors and the VCF runtimes, and starting it again takes more. `holodeck-startup-shutdown` does both from a menu.
@@ -27,7 +27,7 @@ The official order is in the VCF 9.1 documentation: [Shutting Down VMware Cloud 
 
 ## Compared with the Holodeck commands
 
-The Holodeck PowerShell module on the holorouter has its own stop and start, added in the [Holodeck 9.0.1 release](https://vmware.github.io/Holodeck/release_notes): `Stop-HoloDeckInstance` and `Start-HoloDeckInstance`. The comparison below comes from their code in the module installed on this lab's holorouter, version 9.1.0.20, read in `/root/.local/share/powershell/Modules/HoloDeck/HoloDeck.psm1`. Those two commands were not run on this lab.
+The Holodeck PowerShell module on the holorouter has its own stop and start since [Holodeck 9.0.1](https://vmware.github.io/Holodeck/release_notes):
 
 ```powershell
 # on the holorouter, in pwsh, with the Holodeck config imported
@@ -35,24 +35,10 @@ Stop-HoloDeckInstance -InstanceID <id> -Site a
 Start-HoloDeckInstance -InstanceID <id> -Site a
 ```
 
-Both commands power VMs off and on with PowerCLI's `Stop-VM` and `Start-VM`. `Stop-VM` powers a VM off without asking the guest operating system to shut down, the same as pulling the power cord. The Holodeck stop uses it for every VM it stops, appliances included.
+Their code, read in module version 9.1.0.20, powers every VM off with PowerCLI's `Stop-VM`, which cuts the power without a guest shutdown. The start powers on every VM the management vCenter lists, including those that were off before, with no vSAN, Supervisor or VCF runtime step and no wait for any service.
 
-| | Holodeck `Stop-` / `Start-HoloDeckInstance` | `holodeck-startup-shutdown` |
-| --- | --- | --- |
-| How an appliance stops | `Stop-VM`. Through the workload vCenter: every running VM except the Supervisor VMs. Through the management vCenter: the workload NSX Edges, NSX Manager and vCenter, then VCF Automation, the VCF Operations nodes, the management NSX Edges and NSX Manager, SDDC Manager and the VCF runtime (`vsp-*`) nodes. The management vCenter is stopped from the ESXi host it runs on | a guest shutdown, and for VCF Operations and both VCF runtimes their own API first. A VM is forced off only with `--allow-force-off`; in the recorded run only the vSphere Pods, which have no guest OS |
-| vSAN at shutdown | the nested ESXi VMs are powered off with `Stop-VM` from the Holodeck target host (`Connect-TargetHost`), with no vSAN step | resync checked, then the vSAN Shutdown Cluster wizard for the management domain and `reboot_helper.py prepare` for a workload domain with a Supervisor, as the VCF 9.1 documentation gives |
-| vSAN at start | the nested ESXi VMs are powered on from the target host and each is tested for ping or SSH; a failed test is logged and the start goes on. No vSAN step | Restart Cluster or `reboot_helper.py recover`, then HA turned back on |
-| Supervisors and VKS | at shutdown, the Supervisor VMs are powered off after the management vCenter, from each ESXi host with a root login; the workload VKS nodes go off with the other VMs of the workload vCenter. At start, the management domain's Supervisor VMs are powered on with every other VM of the management vCenter, with no wcp or control plane step | VKS nodes cordoned and clusters paused, wcp stopped, the control plane stopped before vCenter; at start wcp started, the control plane powered on from its host, the clusters unpaused and their nodes uncordoned |
-| VCF runtimes | the `vsp-*` nodes are powered off through the management vCenter, with no runtime step; at start they are powered on with the other VMs | the runtime shuts its services down through its API (KB 440874), then the nodes stop; at start the control plane node first, then the workers, and a node created during the shutdown is found and started too (KB 440862) |
-| Order at start | the nested hosts, then the management vCenter, started from the ESXi host that holds it. Once that vCenter accepts a login (up to 25 tries), every VM it lists that is off, one after another, with no wait for any service | the shutdown record replayed in reverse, tier by tier, with a wait for each service: NSX STABLE, VCF Operations ONLINE, the runtime recovered, the Supervisor RUNNING and READY |
-| What was off before the shutdown | started like the rest: the start powers on every VM in the management vCenter that is off | left off: the start powers on only what the shutdown record lists as running |
-| Workload domains | the stop logs in to the workload vCenter named in the Holodeck instance, then stops the workload NSX and vCenter VMs by name pattern through the management vCenter. The start connects only to the management vCenter: the workload vCenter, NSX Manager and Edges that run there are started, the VMs on the workload domain hosts are not | every domain SDDC Manager reports, each with its own method; a domain that was off, such as an NSX Federation location, stays off |
-| Before the shutdown | a 30-second countdown that a key press aborts, only before the VMs of the workload vCenter stop; no check of the lab's state | a health check of every appliance, runtime and VKS cluster, with `--require-healthy` to refuse; backups of the NSX Managers and SDDC Manager |
-| After the start | SSH turned off on the hosts of the management vCenter | clocks, vSAN state, the repair timer, every appliance answering, both runtimes recovered and a final health check |
-| Known lab problems | no step for them | hanging maintenance-mode tasks cleared, NSX ports given to powered-off VMs, each nested host put back on the physical server its DRS rule names; a Supervisor control plane waiting for its key is detected and reported |
-| Dry run and follow-up | no dry run; each step is written to the Holodeck log | `plan` and every command without `--execute` print the steps; `status` and a web page with the live log |
-
-Where the Holodeck commands are enough: they are already on the holorouter, they need no setup beyond importing the Holodeck configuration and no passwords file, and they work from the Holodeck instance as deployed. A lab that is rebuilt often may need no more than a fast power-off. A lab that must come back with its Supervisors, VKS clusters and VCF runtimes working needs the order Broadcom documents: clean shutdowns of the appliances, and vSAN stopped through its own procedure. The tool follows that order.
+- **The Holodeck commands** fit a lab that is rebuilt often or holds nothing worth keeping. They are already on the holorouter, need no setup and finish fast.
+- **`holodeck-startup-shutdown`** fits a lab that has to come back working, with its Supervisors, VKS clusters and VCF runtimes. It follows the VCF 9.1 order with clean shutdowns and the vSAN procedures, starts only what was running, checks the lab's health before and after, and handles the known Holodeck start problems.
 
 ## Quick start
 

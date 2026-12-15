@@ -137,8 +137,6 @@ Cette connexion traverse deux overlays. Du node de l'appelant au node de `mesh-b
 
 Le mode ambient n'est pas exécuté dans ce lab. La documentation Istio décrit pour lui deux tunnels HBONE : le `ztunnel` du node appelant ouvre le tunnel extérieur vers le port 15008 de la gateway, la gateway le termine, et le tunnel intérieur continue jusqu'au `ztunnel` du node de destination.
 
-> **En production.** Un grand distributeur en ligne a consommé en un an 80 % de la plage d'adresses de services d'un cluster et a dû se répartir sur plusieurs clusters, exploités comme un seul mesh. Un éditeur de logiciels exploite Istio sur plus de 40 clusters répartis sur plusieurs régions et fournisseurs. Un opérateur mobile l'exploite sur plus de 100 clusters, pour des applications comme la détection de fraude, la facturation et les ventes.
-
 ### TLS mutuel : permissif ou strict
 
 Un objet `PeerAuthentication` définit ce qu'un sidecar accepte. En mode `PERMISSIVE`, la valeur par défaut d'Istio upstream, il accepte le TLS mutuel et le trafic en clair, ce qui aide pendant une migration. En mode `STRICT`, il refuse le trafic en clair. `DISABLE` désactive le TLS mutuel pour un workload. Le lab fonctionne en `STRICT`.

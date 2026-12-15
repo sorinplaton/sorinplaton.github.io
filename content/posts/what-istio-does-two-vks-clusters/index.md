@@ -137,8 +137,6 @@ That connection crosses two overlays. From the caller's node to the `mesh-b` nod
 
 Ambient mode is not run in this lab. The Istio documentation describes two HBONE tunnels for it: the `ztunnel` of the calling node opens the outer one to port 15008 of the gateway, the gateway ends it, and the inner one continues to the `ztunnel` of the destination node.
 
-> **In production.** A large online retailer used 80% of a cluster's service address range in one year and had to spread over several clusters, which it runs as one mesh. A software company runs Istio on more than 40 clusters across several regions and providers. A mobile operator runs it on more than 100 clusters, for applications such as fraud detection, billing and sales.
-
 ### Mutual TLS: permissive or strict
 
 A `PeerAuthentication` object sets what a sidecar accepts. In `PERMISSIVE` mode, the upstream default, it accepts mutual TLS and plain text, which helps during a migration. In `STRICT` mode it refuses plain text. `DISABLE` turns mutual TLS off for a workload. The lab runs in `STRICT`.

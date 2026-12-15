@@ -26,6 +26,10 @@ The lab build is available here: [Building an Istio mesh across two VKS clusters
 
 The sample application is a small web server that answers "Hello" with its version. It was not changed for these tests and has no TLS code, retry logic or metrics library.
 
+## Istio or a load balancer
+
+A load balancer, such as the NSX load balancer in front of each cluster here, works on connections to one address: it picks a node and port and forwards the TCP stream. It does not read the requests inside, does not know which workload is calling, and does not encrypt the traffic between pods. Istio works on each request, at both ends of the call: it picks the version and the cluster per request, retries and fails over when a target stops, encrypts every call with mutual TLS, refuses callers by identity and counts every request. In this lab the two work together: the NSX load balancer gives each east-west gateway its address, and Istio decides what crosses it.
+
 ## The idea: a proxy beside every application
 
 <figure class="themefig">

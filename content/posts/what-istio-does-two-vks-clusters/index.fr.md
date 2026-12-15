@@ -26,6 +26,10 @@ La construction du lab est disponible ici : [Construire un mesh Istio sur deux c
 
 L'application d'exemple est un petit serveur web qui répond « Hello » suivi de sa version. Elle n'a pas été modifiée pour ces tests et ne contient ni code TLS, ni logique de relance, ni bibliothèque de métriques.
 
+## Istio ou un load balancer
+
+Un load balancer, comme ici le load balancer NSX devant chaque cluster, travaille sur les connexions vers une adresse : il choisit un node et un port et transmet le flux TCP. Il ne lit pas les requêtes qu'il transporte, ne sait pas quel workload appelle et ne chiffre pas le trafic entre les pods. Istio travaille sur chaque requête, aux deux extrémités de l'appel : il choisit la version et le cluster pour chaque requête, relance et bascule quand une cible s'arrête, chiffre chaque appel en TLS mutuel, refuse les appelants selon leur identité et compte chaque requête. Dans ce lab, les deux travaillent ensemble : le load balancer NSX donne son adresse à chaque gateway east-west, et Istio décide de ce qui la traverse.
+
 ## L'idée : un proxy à côté de chaque application
 
 <figure class="themefig">

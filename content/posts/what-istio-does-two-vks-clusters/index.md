@@ -1,7 +1,7 @@
 ---
 title: "What Istio actually does, shown on two VKS clusters"
 date: 2026-12-14
-description: "Two vSphere Kubernetes Service clusters in VCF 9.1 run as one mesh with Broadcom's Istio add-on. Thirteen diagrams explain the proxy, the sidecar, the modes of Istio, the lab, the path of one request, the failover and the access check. Screenshots from the lab show traffic kept local and failed over to the other cluster, a 90/10 split, mutual TLS with an access rule based on identity, and metrics in Prometheus with no change to the application."
+description: "Two vSphere Kubernetes Service clusters in VCF 9.1 run as one mesh with Broadcom's Istio add-on. Fourteen diagrams explain the proxy, the sidecar, the modes of Istio, the lab, the path of one request, the failover and the access check. Screenshots from the lab show traffic kept local and failed over to the other cluster, a 90/10 split, mutual TLS with an access rule based on identity, and metrics in Prometheus with no change to the application."
 summary: "Istio puts a proxy beside every pod and programs all of them from one control plane. On two VKS clusters in a VCF 9.1 lab, the proxies control traffic across clusters, encrypt every call, apply access rules based on workload identity and report metrics for every request, with no change to the application."
 tags: ["VCF 9.1", "VKS", "Istio", "Service Mesh", "Kubernetes", "Prometheus", "Multi-cluster", "Field notes"]
 categories: ["Field notes"]
@@ -199,6 +199,17 @@ With those links in place, a call made in `mesh-a` can be answered in `mesh-b`:
 </figure>
 
 Because the certificate check happens between the two sidecars, the identity of the caller survives the trip between clusters.
+
+### Who balances the load
+
+No central load balancer chooses the pod. `istiod` sends every sidecar the list of endpoints of each service, and the calling sidecar picks one for every request. Read on 14 December, after the `helloworld-v1` pod had been recreated with a new address, the `curl` sidecar in `mesh-a` held two endpoints for `helloworld:5000`, each with weight 1: the local pod `100.96.1.13:5000` and the `mesh-b` gateway `10.200.200.34:15443`. Its method was `LEAST_REQUEST`, Istio's default, which sends each request to the endpoint with fewer requests in progress. A `DestinationRule` changes the method or adds locality and failover, as in Job 1.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-07-who-balances-the-load.svg" alt="Who balances the load in Istio, as read from the curl sidecar in mesh-a. istiod, which watches the API of both clusters, pushes an endpoint list to the curl sidecar. The list for helloworld:5000 holds two endpoints, each with weight 1: 100.96.1.13:5000, helloworld-v1 in mesh-a, and 10.200.200.34:15443, the east-west gateway of mesh-b. The method is LEAST_REQUEST, Istio&#x27;s default. The curl app, 100.96.1.9, sends plain HTTP to its sidecar. Decision 1: the sidecar picks local or mesh-b for each request, and opens mutual TLS either to helloworld-v1 at 100.96.1.13:5000, or to the NSX load balancer, which spreads connections over the nodes, then the worker node 10.17.17.35 port 31628 and the east-west gateway. Decision 2: the gateway picks the pod in mesh-b, helloworld-v2 at 100.96.1.8:5000. Not in the path: the Service&#x27;s ClusterIP and its kube-proxy or Antrea balancing; the sidecar connects straight to the pod or gateway address." loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-07-who-balances-the-load.dark.svg" alt="Who balances the load in Istio, as read from the curl sidecar in mesh-a. istiod, which watches the API of both clusters, pushes an endpoint list to the curl sidecar. The list for helloworld:5000 holds two endpoints, each with weight 1: 100.96.1.13:5000, helloworld-v1 in mesh-a, and 10.200.200.34:15443, the east-west gateway of mesh-b. The method is LEAST_REQUEST, Istio&#x27;s default. The curl app, 100.96.1.9, sends plain HTTP to its sidecar. Decision 1: the sidecar picks local or mesh-b for each request, and opens mutual TLS either to helloworld-v1 at 100.96.1.13:5000, or to the NSX load balancer, which spreads connections over the nodes, then the worker node 10.17.17.35 port 31628 and the east-west gateway. Decision 2: the gateway picks the pod in mesh-b, helloworld-v2 at 100.96.1.8:5000. Not in the path: the Service&#x27;s ClusterIP and its kube-proxy or Antrea balancing; the sidecar connects straight to the pod or gateway address." loading="lazy">
+</figure>
+
+The sidecar connects straight to the pod or gateway address, so the Service's ClusterIP and its kube-proxy or Antrea balancing are not in the path. A call to `mesh-b` makes two decisions. The calling sidecar picks local or `mesh-b`. The NSX load balancer only spreads the connections over the nodes in front of the gateway, and the gateway's own Envoy picks the `helloworld` pod in `mesh-b`, `100.96.1.8:5000`.
 
 With no rule applied, Istio treats the two copies of `helloworld` as one service and spreads requests over both. Ten calls from the `curl` pod in `mesh-a` return a mix of v1 and v2:
 

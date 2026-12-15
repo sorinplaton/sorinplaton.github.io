@@ -55,8 +55,8 @@
 <circle cx="88" cy="382" r="6" fill="#86a9d6"/>
 <text x="104" y="389" font-size="16.5" fill="#e4e7eb" text-anchor="start" font-weight="700">helloworld-v1</text>
 <text x="80" y="414" font-size="13.8" fill="#a3acb7" text-anchor="start" font-weight="400">app + sidecar</text>
-<rect x="80.0" y="424" width="127.6" height="25" rx="12.5" fill="#cfa66a" fill-opacity=".13" stroke="#cfa66a" stroke-opacity=".55"/>
-<text x="143.8125" y="441" font-size="12.5" fill="#cfa66a" text-anchor="middle" font-weight="600" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">pod 100.96.1.8</text>
+<rect x="80.0" y="424" width="135.3" height="25" rx="12.5" fill="#cfa66a" fill-opacity=".13" stroke="#cfa66a" stroke-opacity=".55"/>
+<text x="147.65625" y="441" font-size="12.5" fill="#cfa66a" text-anchor="middle" font-weight="600" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">pod 100.96.1.13</text>
 <rect x="300" y="356" width="160" height="104" rx="3" fill="#1b2026" stroke="#74b8b0" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
 <rect x="300" y="368" width="4" height="80" rx="2" fill="#74b8b0"/>
 <polygon points="338.7,388.0 330.0,393.0 321.3,388.0 321.3,378.0 330.0,373.0 338.7,378.0" fill="#74b8b0" fill-opacity="0.18" stroke="#74b8b0" stroke-width="1.6"/>
@@ -94,7 +94,7 @@
 <text x="600" y="448" font-size="13.4" fill="#74b8b0" text-anchor="middle" font-weight="700">mTLS · 15443</text>
 <rect x="40" y="530" width="1120" height="62" rx="12" fill="#cfa66a" fill-opacity=".07" stroke="#cfa66a" stroke-opacity=".5" stroke-dasharray="6 5"/>
 <path d="M64,561 l10,10 m0,-10 l-10,10" stroke="#d48a8a" stroke-width="2.4" stroke-linecap="round"/>
-<text x="88" y="568" font-size="14" fill="#e4e7eb" text-anchor="start" font-weight="400">No route between the pod networks: both clusters use the same private range, so helloworld is 100.96.1.8 on each side.</text>
+<text x="88" y="568" font-size="14" fill="#e4e7eb" text-anchor="start" font-weight="400">No route between the pod networks: both clusters use the same private range, so curl is 100.96.1.9 and the gateway 100.96.1.7 on each side.</text>
 <path d="M60,618 h34" stroke="#74b8b0" stroke-width="3" stroke-linecap="round"/><circle cx="77" cy="618" r="4.5" fill="#74b8b0"/>
 <text x="106" y="623" font-size="13.6" fill="#a3acb7" text-anchor="start" font-weight="400">application traffic, mutual TLS</text>
 <path d="M400,618 h34" stroke="#a9a6cf" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 5"/><circle cx="417" cy="618" r="4.5" fill="#a9a6cf"/>

@@ -2,7 +2,7 @@
 title: "VCF Agentic AI Hub: install, Claude over MCP and six troubleshooting cases"
 date: 2026-12-15
 description: "The VCF Agentic AI Hub fling puts MCP servers for NSX and other VCF components behind one gateway, with Keycloak sign-in and a role check on every tool call. This post installs it next to a nested VCF 9.1 lab, connects Claude Code to it as an external MCP client, and runs six troubleshooting cases through that connection: a distributed firewall that enforces nothing, BGP alarms, Edge capacity, NSX upgrade readiness, a fault in an Istio mesh and VKS clusters that send no metrics."
-summary: "The VCF Agentic AI Hub fling installed on a physical host in 52 minutes, with two installer traps. Claude Code connects over MCP with a read-only role, then works through six cases. The hub's runbooks found ports with no firewall filter while NSX Manager reported the policies as realized. Its limits: a federated Tier-0 is invisible to the Tier-0 tools, CLI over SSH is blocked, there are no Kubernetes tools, and the runbooks need an NSX account allowed to install them."
+summary: "The VCF Agentic AI Hub fling installed on a physical host in 52 minutes, with two installer issues to work around. Claude Code connects over MCP with a read-only role, then works through six cases. The hub's runbooks found ports with no firewall filter while NSX Manager reported the policies as realized. Its limits: a federated Tier-0 is invisible to the Tier-0 tools, CLI over SSH is blocked, there are no Kubernetes tools, and the runbooks need an NSX account allowed to install them."
 tags: ["VCF 9.1", "NSX", "AI", "MCP", "Claude", "Agentic AI Hub", "Troubleshooting", "VKS", "Istio", "Field notes"]
 categories: ["Field notes"]
 showToc: true

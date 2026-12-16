@@ -1,8 +1,9 @@
 {{- /*
-  Home page: the diagram wall. A complete document (no PaperMod baseof), so post pages keep the theme.
-  Every post is a card showing one of its own diagrams; the VCF stack in the hero is the index and the
-  chips filter the wall by layer. Strings, layers, and each post's layer, one-liner and picture: data/home.yaml.
-  Styles and script: static/home/. The previous ScrollCraft page is at git tag home-before-redesign.
+  Home page. A complete document (no PaperMod baseof), so post pages keep the theme.
+  Hero with the VCF stack, three numbers, the latest post with its picture, then every post as a plain
+  list (date, title, layer) that the chips filter by layer. Strings, layers, and each post's layer,
+  one-liner and picture: data/home.yaml. Styles and script: static/home/.
+  Earlier versions: git tag home-before-redesign (ScrollCraft); the wall of picture cards is commit 13166a1.
 */ -}}
 {{- $lang := site.Language.Lang -}}
 {{- $d := hugo.Data.home -}}
@@ -45,6 +46,9 @@
     if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", t);
   })();
+  /* "js" lets home.css hold sections back until home.js eases them in. If home.js never arrives, show everything. */
+  document.documentElement.classList.add("js");
+  setTimeout(function () { if (!window.homeReady) document.documentElement.classList.remove("js"); }, 2500);
 </script>
 <link rel="stylesheet" href="{{ "home/home.css" | relURL }}">
 <link rel="stylesheet" href="{{ "css/bar.css" | relURL }}">
@@ -93,7 +97,7 @@
     </svg>
   </section>
 
-  <section class="stats" aria-label="{{ site.Title }}">
+  <section class="stats" data-rise aria-label="{{ site.Title }}">
     <div class="h-vks"><b>{{ $n }}</b><span>{{ $t.stat_posts }}</span></div>
     <div class="h-vcfa"><b>{{ sub (len $d.layers) 1 }}</b><span>{{ $t.stat_layers }}</span></div>
     <div class="h-ops"><b>1</b><span>{{ $t.stat_lab }}</span></div>
@@ -101,7 +105,7 @@
 
   {{- with index $posts 0 }}
   {{- $m := index $d.posts .File.ContentBaseName | default dict }}
-  <section class="feature" aria-labelledby="latest-h">
+  <section class="feature" data-rise aria-labelledby="latest-h">
     <a class="feature__pic" href="{{ .RelPermalink }}" tabindex="-1" aria-hidden="true">{{ partial "home_pic.html" (dict "m" $m "lang" $lang "alt" "" "eager" true) }}</a>
     <div class="feature__copy">
       <p id="latest-h" class="kicker">{{ $t.latest }} · <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_medium" }}</time></p>
@@ -113,7 +117,7 @@
   {{- end }}
 
   <section id="posts" class="wall" aria-labelledby="posts-h">
-    <div class="wall__head">
+    <div class="wall__head" data-rise>
       <div>
         <h2 id="posts-h" class="wall__title" data-all="{{ $t.wall_title }}">{{ $t.wall_title }}</h2>
         <p class="wall__count" data-fmt="{{ $t.wall_count }}" aria-live="polite">{{ printf $t.wall_count $n $n }}</p>
@@ -128,22 +132,21 @@
         {{- end }}
       </div>
     </div>
-    <div class="grid">
+    <ol class="list">
       {{- range $posts }}
       {{- $m := index $d.posts .File.ContentBaseName | default dict }}
-      <a class="card h-{{ $m.layer | default "host" }}" href="{{ .RelPermalink }}" data-layer="{{ $m.layer }}">
-        <span class="card__pic">{{ partial "home_pic.html" (dict "m" $m "lang" $lang "alt" "" "eager" false) }}</span>
-        <span class="card__body">
-          <span class="card__meta"><span class="card__layer">{{ index $names ($m.layer | default "host") }}</span><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_medium" }}</time></span>
-          <span class="card__title">{{ .Title }}</span>
-          <span class="card__line">{{ index $m $lang | default (.Summary | plainify | truncate 110) }}</span>
-        </span>
-      </a>
+      <li class="post h-{{ $m.layer | default "host" }}" data-layer="{{ $m.layer }}" data-rise>
+        <a href="{{ .RelPermalink }}">
+          <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_medium" }}</time>
+          <span class="post__title">{{ .Title }}</span>
+          <span class="post__layer">{{ index $names ($m.layer | default "host") }}</span>
+        </a>
+      </li>
       {{- end }}
-    </div>
+    </ol>
   </section>
 
-  {{ partial "subscribe.html" . }}
+  <div class="home-sub" data-rise>{{ partial "subscribe.html" . }}</div>
 
 </main>
 

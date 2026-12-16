@@ -69,7 +69,7 @@ VMSP_BOOTSTRAP_TIMEOUT="4h"
 
 Le fichier contient le mot de passe vCenter en clair. Il reste en mode 600 et il est supprimé à la main une fois l'installation terminée. `BOOTSTRAP_PASSWORD` est le premier identifiant admin du portail. Il doit compter au moins 12 caractères, avec des majuscules, des minuscules, un chiffre et un caractère spécial.
 
-> **Deux pièges.** `deploy --dry-run` ne s'arrête pas aux vérifications : les logs affichent `Dry run: false`, et l'installeur fait l'upload de l'OVA puis démarre la VM de bootstrap. Tout `deploy` est donc à traiter comme un vrai déploiement. Ensuite, le run ne peut pas être interrompu puis repris. Si le processus de l'installeur s'arrête pendant le bootstrap, il faut supprimer les VM d'appliance qu'il a créées et relancer le run. Le template déjà envoyé est conservé et réutilisé, ce qui évite de refaire l'upload de 10 Go à la deuxième tentative.
+> **Deux points d'attention.** `deploy --dry-run` ne s'arrête pas aux vérifications : les logs affichent `Dry run: false`, et l'installeur fait l'upload de l'OVA puis démarre la VM de bootstrap. Tout `deploy` est donc à traiter comme un vrai déploiement. Ensuite, le run ne peut pas être interrompu puis repris. Si le processus de l'installeur s'arrête pendant le bootstrap, il faut supprimer les VM d'appliance qu'il a créées et relancer le run. Le template déjà envoyé est conservé et réutilisé, ce qui évite de refaire l'upload de 10 Go à la deuxième tentative.
 
 ### Lancer l'installeur
 

@@ -69,7 +69,7 @@ VMSP_BOOTSTRAP_TIMEOUT="4h"
 
 The file holds the vCenter password in clear text. It stays at mode 600 and is deleted by hand once the install is done. `BOOTSTRAP_PASSWORD` is the first admin login for the portal. It needs at least 12 characters, with upper case, lower case, a digit and a special character.
 
-> **Two traps.** `deploy --dry-run` does not stop at the checks: the log shows `Dry run: false` and the installer uploads the OVA and powers on the bootstrap VM. Any `deploy` is the real thing. Second, the run cannot be interrupted and resumed. If the installer process dies during bootstrap, the appliance VMs it created have to be deleted and the run started again. The uploaded template survives and is reused, which saves the 10 GB upload on the second attempt.
+> **Two things to watch.** `deploy --dry-run` does not stop at the checks: the log shows `Dry run: false` and the installer uploads the OVA and powers on the bootstrap VM. Any `deploy` is the real thing. Second, the run cannot be interrupted and resumed. If the installer process dies during bootstrap, the appliance VMs it created have to be deleted and the run started again. The uploaded template survives and is reused, which saves the 10 GB upload on the second attempt.
 
 ### Running the installer
 

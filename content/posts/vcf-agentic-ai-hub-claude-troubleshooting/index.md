@@ -313,6 +313,12 @@ The last step is outside the hub's reach, since CLI over SSH is blocked for ever
 
 The lab has no firewall licence to add, so the case stops at the diagnosis. The staged policy is deleted, and the two podinfo policies stay in NSX as configuration that no host applies.
 
+The NSX Manager UI tells the same story as its API. With VPC objects shown, the Distributed Firewall page of the project lists the Argo CD and podinfo policies with a green Success status, and the Licenses page holds the single Evaluation Mode entry.
+
+![NSX Manager, Distributed Firewall page of project holo-east with VPC objects shown: the argocd and podinfo policies all in status Success.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c1-nsx-dfw-policies.webp)
+
+![NSX Manager, Licenses page with a single entry, Evaluation Mode, valid until December 27, 2026.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c1-nsx-licences.webp)
+
 ### Case 2: BGP peers down
 
 The alarm query run during case 1 returned more than the firewall question asked for. Three Edge nodes of the workload domain are powered off, their management and control channels are down, and the BGP and routing alarms on two of them are two days old.
@@ -341,6 +347,12 @@ The FRR log gives the reason the alarms lack: the local side closed the session 
 
 Three details matter before relying on the runbooks. The gateway UUID taken from an alarm belongs to one Edge: on the other node the same UUID returns *Could not resolve VRF ID*, so each Edge needs its own service router UUID. An Edge runs one runbook at a time, and a second one sent too early comes back as `BUSY_REJECTED` and has to be invoked again. And the `lines` option of the FRR log tool is rejected by the runbook; leaving it out works.
 
+In the NSX Manager UI, filtering the alarm list on the BGP event types shows the `fed-t0` alarms as Resolved once NSX has caught up with the sessions. The Tier-0 list carries the Global badge that explains why the hub's Tier-0 tools could not see the gateway.
+
+![NSX Manager, alarms filtered on BGP Down and RTEP BGP Down: the fed-t0 alarms are Resolved.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c2-nsx-alarms-bgp.webp)
+
+![NSX Manager, Tier-0 Gateways list with one gateway, fed-t0, marked Global, Active Active.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c2-nsx-tier0.webp)
+
 ### Case 3: Edge capacity
 
 The workload domain routes its VPCs through two Virtual Network Appliance nodes, and both carry an open alarm for memory at 80%. `get_edge_utilization` answers the sizing question behind that alarm. It runs the `EdgeCapacity` runbook on each node, takes two snapshots sixty seconds apart, and returns datapath CPU, service CPU, memory pools and a per-gateway breakdown. The call is asynchronous: the first answer says the analysis has started, and the same call repeated about a minute later, with the IDs it returned, gives the result.
@@ -353,6 +365,10 @@ The workload domain routes its VPCs through two Virtual Network Appliance nodes,
 | vna-wld01-02a (active) | 0.58% | 15.4% | 81.7% | heap 82.8% |
 
 The verdict is no resize. The datapath is idle against thresholds of 80% and 95%, the busiest gateway forwards 110 packets per second, and no datapath CPU or memory pool alarm was raised in the last 24 hours. Memory is the figure to watch: service memory sits just above the 80% alarm line on both Medium nodes and the heap pool is about two points under its 85% threshold. With the datapath idle, the alarm does not point to load.
+
+The UI view of the same cluster is a single line, two nodes up, with none of the per-gateway detail the runbook returns.
+
+![NSX Manager, Virtual Network Appliance Clusters page: vna-cluster-wld01-a with 2 nodes, 2 Up, status Success.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c3-nsx-vna-cluster.webp)
 
 ### Case 4: NSX upgrade readiness
 
@@ -367,6 +383,10 @@ The workload domain NSX was upgraded to 9.1.2 two days before, so this case read
 | Unhealthy transport nodes | Probably the same nodes, counted as transport nodes; the check does not name them |
 
 The check returns the finding names and nothing else, so each one still has to be traced to its object with the other tools. The full pre-check job (`invoke_upgrade_precheck`) was not run, because it starts a job on NSX Manager and no upgrade is planned.
+
+The Upgrade page of NSX Manager agrees with the history the hub returned: status Complete at 9.1.2.
+
+![NSX Manager, Upgrade page: NSX Appliances Complete, current version 9.1.2.0.25929667, every step of the upgrade summary green.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c4-nsx-upgrade.webp)
 
 ### Case 5: a service version disappears from an Istio mesh
 
@@ -384,6 +404,10 @@ With the network cleared up to the pool member, the search moves to mesh-b. `kub
 
 > The hub has no Kubernetes or Istio tools, so it never sees the gateway. One connectivity check and two searches were still enough to place the fault behind the pool member. A pool without a health monitor reports SUCCESS whether or not the service behind it is up.
 
+Both mesh clusters sit in one VPC, shown here in the NSX Manager UI with a healthy status throughout the test.
+
+![NSX Manager, VPC list of project holo-east with vpc-podinfo-demo-9r65t expanded: private CIDR 10.17.17.0/24, 6 subnets, status Success.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c5-nsx-vpc-podinfo.webp)
+
 ### Case 6: VKS clusters send no metrics to the Supervisor
 
 Nobody staged this fault. The symptom was noted on December 14: Telegraf in the VKS clusters times out posting to `10.1.8.136:10093`, and VCF Operations shows the clusters with zero metrics. The hub's list of open alarms holds the lead, a pair of alarms on `workload-metrics-loadbalancer_10093` in the VPC `vmware-system-supervisor-services-vpc`: `pool_status_down` and `virtual_server_status_down`, both reported by `vna-wld01-02a`.
@@ -397,6 +421,10 @@ In the namespace `svc-metrics-aggregator-3qs7w`, the Service `workload-metrics-l
 The fault is diagnosed and not fixed. Two points stay open. The first is which component is meant to create the upstream TLS Secret: the operator of the Supervisor service is a candidate, and that was not verified. The second is the cleanup of the 340 failed pods.
 
 > This time NSX did raise the alarm. In this case the object named in the alarm, `workload-metrics-loadbalancer_10093`, matched the name of the Kubernetes Service followed by its port, and that was enough to find the Service on the Supervisor.
+
+The two alarms are just as visible in the NSX Manager UI, filtered on the Load Balancer feature. The `harbor-nginx` pair next to them belongs to a registry that is scaled to zero on purpose.
+
+![NSX Manager, alarms filtered on Load Balancer: Virtual Server Status Down and Pool Status Down for workload-metrics-loadbalancer and for harbor-nginx.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c6-nsx-alarms-lb.webp)
 
 ## What the hub is good for, and its limits
 

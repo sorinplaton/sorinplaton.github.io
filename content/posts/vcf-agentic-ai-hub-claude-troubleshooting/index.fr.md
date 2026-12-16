@@ -313,6 +313,12 @@ La dernière étape est hors de portée du hub, puisque la CLI en SSH est bloqu�
 
 Le lab n'a pas de licence firewall à ajouter, le cas s'arrête donc au diagnostic. La policy de test est supprimée, et les deux policies podinfo restent dans NSX comme une configuration qu'aucun hôte n'applique.
 
+L'interface de NSX Manager raconte la même histoire que son API. Avec les objets VPC affichés, la page Distributed Firewall du projet liste les policies Argo CD et podinfo avec un statut Success en vert, et la page Licenses ne contient que l'entrée Evaluation Mode.
+
+![NSX Manager, page Distributed Firewall du projet holo-east avec les objets VPC affichés : les policies argocd et podinfo sont toutes en statut Success.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c1-nsx-dfw-policies.webp)
+
+![NSX Manager, page Licenses avec une seule entrée, Evaluation Mode, valide jusqu'au 27 décembre 2026.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c1-nsx-licences.webp)
+
 ### Cas 2 : des peers BGP down
 
 La requête d'alarmes lancée pendant le cas 1 a renvoyé plus que ce que demandait la question du firewall. Trois Edge nodes du workload domain sont éteints, leurs canaux de management et de contrôle sont down, et les alarmes BGP et de routage sur deux d'entre eux datent de deux jours.
@@ -341,6 +347,12 @@ Le log FRR donne la raison qui manque aux alarmes : le côté local a fermé la 
 
 Trois détails comptent avant de s'appuyer sur les runbooks. L'UUID de gateway tiré d'une alarme appartient à un seul Edge : sur l'autre node, le même UUID renvoie *Could not resolve VRF ID*, et chaque Edge demande donc l'UUID de son propre service router. Un Edge n'exécute qu'un runbook à la fois ; un second envoyé trop tôt revient en `BUSY_REJECTED` et doit être relancé. Enfin, l'option `lines` de l'outil de logs FRR est rejetée par le runbook ; sans elle, l'appel fonctionne.
 
+Dans l'interface de NSX Manager, un filtre sur les types d'événement BGP montre les alarmes de `fed-t0` en Resolved une fois que NSX a rattrapé l'état des sessions. La liste des Tier-0 porte le badge Global, qui explique pourquoi les outils Tier-0 du hub ne voyaient pas la gateway.
+
+![NSX Manager, alarmes filtrées sur BGP Down et RTEP BGP Down : les alarmes de fed-t0 sont en Resolved.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c2-nsx-alarms-bgp.webp)
+
+![NSX Manager, liste des Tier-0 Gateways avec une seule gateway, fed-t0, marquée Global, Active Active.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c2-nsx-tier0.webp)
+
 ### Cas 3 : capacité des Edges
 
 Le workload domain route ses VPC à travers deux nodes Virtual Network Appliance, et tous deux portent une alarme ouverte pour une mémoire à 80 %. `get_edge_utilization` répond à la question de dimensionnement derrière cette alarme. Il lance le runbook `EdgeCapacity` sur chaque node, prend deux mesures à soixante secondes d'intervalle et renvoie le CPU datapath, le CPU des services, les pools mémoire et un détail par gateway. L'appel est asynchrone : la première réponse indique que l'analyse a démarré, et le même appel répété environ une minute plus tard, avec les ID renvoyés, donne le résultat.
@@ -353,6 +365,10 @@ Le workload domain route ses VPC à travers deux nodes Virtual Network Appliance
 | vna-wld01-02a (active) | 0,58 % | 15,4 % | 81,7 % | heap 82,8 % |
 
 Le verdict : pas de redimensionnement. Le datapath est au repos face à des seuils de 80 % et 95 %, la gateway la plus chargée transmet 110 paquets par seconde, et aucune alarme de CPU datapath ou de pool mémoire n'a été levée sur les dernières 24 heures. La mémoire est le chiffre à surveiller : la mémoire des services se situe juste au-dessus du seuil d'alarme de 80 % sur les deux nodes Medium, et le pool heap est à environ deux points de son seuil de 85 %. Avec un datapath au repos, l'alarme ne traduit pas une charge.
+
+Dans l'interface, le même cluster tient en une ligne, deux nodes up, sans le détail par gateway que renvoie le runbook.
+
+![NSX Manager, page Virtual Network Appliance Clusters : vna-cluster-wld01-a avec 2 nodes, 2 Up, statut Success.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c3-nsx-vna-cluster.webp)
 
 ### Cas 4 : préparation d'un upgrade NSX
 
@@ -367,6 +383,10 @@ Le NSX du workload domain a été mis à niveau en 9.1.2 deux jours plus tôt, c
 | Transport nodes en mauvaise santé | Probablement les mêmes nodes, comptés comme transport nodes ; la vérification ne les nomme pas |
 
 La vérification renvoie le nom des constats et rien d'autre : chacun doit encore être rattaché à son objet avec les autres outils. Le job complet de pré-vérification (`invoke_upgrade_precheck`) n'a pas été lancé, car il démarre un job sur le NSX Manager et aucun upgrade n'est prévu.
+
+La page Upgrade de NSX Manager confirme l'historique renvoyé par le hub : statut Complete en 9.1.2.
+
+![NSX Manager, page Upgrade : NSX Appliances en Complete, version courante 9.1.2.0.25929667, toutes les étapes du résumé d'upgrade en vert.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c4-nsx-upgrade.webp)
 
 ### Cas 5 : une version de service disparaît d'un mesh Istio
 
@@ -384,6 +404,10 @@ Le réseau étant mis hors de cause jusqu'au membre du pool, la recherche passe 
 
 > Le hub n'a aucun outil Kubernetes ni Istio, il ne voit donc jamais la gateway. Un test de connectivité et deux recherches ont tout de même suffi à situer la panne derrière le membre du pool. Un pool sans health monitor affiche SUCCESS, que le service derrière lui réponde ou pas.
 
+Les deux clusters du mesh sont dans un seul VPC, affiché ici dans l'interface de NSX Manager avec un statut sain pendant tout le test.
+
+![NSX Manager, liste des VPC du projet holo-east avec vpc-podinfo-demo-9r65t déplié : CIDR privé 10.17.17.0/24, 6 subnets, statut Success.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c5-nsx-vpc-podinfo.webp)
+
 ### Cas 6 : les clusters VKS n'envoient aucune métrique au Supervisor
 
 Personne n'a provoqué cette panne. Le symptôme a été noté le 14 décembre : dans les clusters VKS, Telegraf tombe en timeout en envoyant ses données vers `10.1.8.136:10093`, et VCF Operations affiche les clusters avec zéro métrique. La liste des alarmes ouvertes du hub donne la piste, une paire d'alarmes sur `workload-metrics-loadbalancer_10093` dans le VPC `vmware-system-supervisor-services-vpc` : `pool_status_down` et `virtual_server_status_down`, toutes deux remontées par `vna-wld01-02a`.
@@ -397,6 +421,10 @@ Dans le namespace `svc-metrics-aggregator-3qs7w`, le Service `workload-metrics-l
 La panne est diagnostiquée et n'est pas corrigée. Deux points restent ouverts. Le premier est de savoir quel composant doit créer le Secret TLS upstream : l'opérateur du service Supervisor est une piste, qui n'a pas été vérifiée. Le second est le nettoyage des 340 pods en échec.
 
 > Cette fois, NSX a bien levé l'alarme. Dans ce cas, l'objet nommé par l'alarme, `workload-metrics-loadbalancer_10093`, correspondait au nom du Service Kubernetes suivi de son port, ce qui a suffi pour retrouver le Service sur le Supervisor.
+
+Les deux alarmes sont tout aussi visibles dans l'interface de NSX Manager, filtrée sur la fonctionnalité Load Balancer. La paire `harbor-nginx` voisine appartient à un registre mis à zéro volontairement.
+
+![NSX Manager, alarmes filtrées sur Load Balancer : Virtual Server Status Down et Pool Status Down pour workload-metrics-loadbalancer et pour harbor-nginx.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c6-nsx-alarms-lb.webp)
 
 ## Ce que le hub apporte, et ses limites
 

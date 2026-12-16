@@ -1,9 +1,9 @@
 ---
-title: "VCF Agentic AI Hub: install, Claude over MCP and six troubleshooting cases"
+title: "VCF Agentic AI Hub: install, Claude over MCP, the portal on Claude and six troubleshooting cases"
 draft: true
 date: 2026-12-15
-description: "The VCF Agentic AI Hub fling puts MCP servers for NSX and other VCF components behind one gateway, with Keycloak sign-in and a role check on every tool call. This post installs it next to a nested VCF 9.1 lab, connects Claude Code to it as an external MCP client, and runs six troubleshooting cases through that connection: a distributed firewall that enforces nothing, BGP alarms, Edge capacity, NSX upgrade readiness, a fault in an Istio mesh and VKS clusters that send no metrics."
-summary: "The VCF Agentic AI Hub fling installed on a physical host in 52 minutes, with two installer issues to work around. Claude Code connects over MCP with a read-only role, then works through six cases. The hub's runbooks found ports with no firewall filter while NSX Manager reported the policies as realized. Its limits: a federated Tier-0 is invisible to the Tier-0 tools, CLI over SSH is blocked, there are no Kubernetes tools, and the runbooks need an NSX account allowed to install them."
+description: "The VCF Agentic AI Hub fling puts MCP servers for NSX and other VCF components behind one gateway, with Keycloak sign-in and a role check on every tool call. This post installs it next to a nested VCF 9.1 lab, connects Claude Code to it as an external MCP client, and runs six troubleshooting cases through that connection: a distributed firewall that enforces nothing, BGP alarms, Edge capacity, NSX upgrade readiness, a fault in an Istio mesh and VKS clusters that send no metrics. It then sets Claude as the LLM provider of the hub's own portal, through a small relay, and asks the portal assistants the same questions."
+summary: "The VCF Agentic AI Hub fling installed on a physical host in 52 minutes, with two installer issues to work around. Claude Code connects over MCP with a read-only role, then works through six cases. The hub's runbooks found ports with no firewall filter while NSX Manager reported the policies as realized. Its limits: a federated Tier-0 is invisible to the Tier-0 tools, CLI over SSH is blocked, there are no Kubernetes tools, and the runbooks need an NSX account allowed to install them. The portal's assistants also run on Claude once a relay adds what the hub's OpenAI-style calls leave out, and they reach the same verdicts in a fixed report format."
 tags: ["VCF 9.1", "NSX", "AI", "MCP", "Claude", "Agentic AI Hub", "Troubleshooting", "VKS", "Istio", "Field notes"]
 categories: ["Field notes"]
 showToc: true
@@ -15,7 +15,7 @@ params:
 
 The VCF Agentic AI Hub is a fling, a free and unsupported preview. It puts MCP servers for NSX, VCF Operations for Networks and Logs, vSAN, a Python sandbox and a script assistant behind one gateway, with Keycloak for sign-in and a role check on every tool call. It also ships its own assistants, which need an LLM provider configured on the appliance.
 
-This post has three parts. The first installs the fling next to a nested VCF 9.1 lab. The second connects Claude Code to it as an external MCP client: Claude does the reasoning, and the hub supplies the tools, the NSX credentials and the access control. The third runs six troubleshooting cases through that connection, four from the vendor's list and two from the lab's VKS clusters, then sums up what the hub is good for and where it stops.
+This post has four parts. The first installs the fling next to a nested VCF 9.1 lab. The second connects Claude Code to it as an external MCP client: Claude does the reasoning, and the hub supplies the tools, the NSX credentials and the access control. The third runs six troubleshooting cases through that connection, four from the vendor's list and two from the lab's VKS clusters. The fourth sets Claude as the LLM provider of the hub's own portal, through a small relay, and asks its assistants the same questions. The post ends with what the hub is good for and where it stops.
 
 ## Installing the Agentic AI Hub fling
 
@@ -139,7 +139,7 @@ At the first login it asks for an LLM provider and MCP servers before its own as
 
 ## Connecting Claude to the hub
 
-The hub offers two ways in. Its own portal runs built-in assistants, which need an LLM provider configured on the appliance. This post uses the second way, where an external MCP client such as Claude Code talks straight to the MCP servers through the hub's gateway and needs no LLM on the appliance.
+The hub offers two ways in. Its own portal runs built-in assistants, which need an LLM provider configured on the appliance. This part uses the second way, where an external MCP client such as Claude Code talks straight to the MCP servers through the hub's gateway and needs no LLM on the appliance. The portal, running on Claude, comes later in the post.
 
 ![Agents page of the portal with the four built-in agents: netops-assistant, nsx-query-agent, vcf-networking-assistant and vsan-agent.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-agents.webp)
 
@@ -262,7 +262,7 @@ The next part puts six troubleshooting questions to this connection.
 
 ## Troubleshooting with Claude through the hub
 
-The Broadcom post that introduces the hub lists network cases: a connection that fails between two applications, a flapping BGP peer, Edge capacity, NSX upgrade readiness and flow analysis. This part runs the first four against the lab from Claude Code, connected to the hub's MCP endpoint, and adds two cases from the lab's VKS clusters. Flow analysis is left out because it needs VCF Operations for Networks, which this lab does not run. The portal assistants are left aside as well, since no LLM provider is configured in the portal.
+The Broadcom post that introduces the hub lists network cases: a connection that fails between two applications, a flapping BGP peer, Edge capacity, NSX upgrade readiness and flow analysis. This part runs the first four against the lab from Claude Code, connected to the hub's MCP endpoint, and adds two cases from the lab's VKS clusters. Flow analysis is left out because it needs VCF Operations for Networks, which this lab does not run. The portal assistants get the same questions in the next part, once Claude is set as their LLM provider.
 
 ### Bringing the hub back
 
@@ -427,8 +427,123 @@ The two alarms are just as visible in the NSX Manager UI, filtered on the Load B
 
 ![NSX Manager, alarms filtered on Load Balancer: Virtual Server Status Down and Pool Status Down for workload-metrics-loadbalancer and for harbor-nginx.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c6-nsx-alarms-lb.webp)
 
+## The portal assistants, running on Claude
+
+The cases above used Claude Code as an external client. The hub's own portal, VCF Assistant, runs four built-in assistants that carry investigation plans, runbook steps and a fixed report format. They need an LLM provider on the appliance. This part sets Claude as that provider and asks the portal the same questions.
+
+### Provider types and what does not match
+
+Settings › AI Configurations › LLM Providers offers three types: OpenAI-compatible, Gemini AI Studio and Vertex AI. Anthropic publishes an OpenAI-compatible endpoint, so the first type is the way in. Every assistant asks for the system model `gemini-3.8-flash`, and the provider maps that name to a model of its own.
+
+Pointed straight at `https://api.anthropic.com`, the provider does not work. Three details of the hub's calls do not match what Anthropic accepts:
+
+| What the hub sends | What Anthropic answers | Effect in the portal |
+|---|---|---|
+| A health probe, `GET /v1/models`, without the `anthropic-version` header | 400, *anthropic-version: header is required* | The provider is marked unhealthy and every chat is refused: *The LLM provider's configuration is invalid.* |
+| A routing call with `response_format` of type `json_schema`, objects without `additionalProperties` | 400, *For 'object' type, 'additionalProperties' must be explicitly set to false* | The same message, after the first fix |
+| A `temperature` of 0.1 or 0.01 from every agent | Claude 4.7 and later models reject a temperature below 1 on this endpoint | Avoided by mapping to `claude-sonnet-4-6` |
+
+![Add Provider form in VCF Assistant: OpenAI-compatible type, base URL, API key and the mapping of gemini-3.8-flash to claude-sonnet-4-6.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-provider-form.webp)
+
+### A relay on the jumphost
+
+A small relay on the jumphost `ubuntu-jump` (10.0.6.27) fixes the first two points. Caddy listens on port 8443 with its internal CA, because the hub's AI gateway only speaks HTTPS to a provider. It hands each request to a short Python script, which adds the version header, sets `strict` and `additionalProperties: false` on the JSON schema, and forwards the call to Anthropic. The API key passes through and is neither logged nor stored.
+
+```text
+# Caddyfile
+{
+	auto_https disable_redirects
+	default_sni 10.0.6.27
+	fallback_sni 10.0.6.27
+	admin off
+}
+# catch-all: the hub's gateway sends its own Host and SNI
+:8443 {
+	tls internal {
+		on_demand
+	}
+	reverse_proxy http://claude-shim:8080 {
+		flush_interval -1
+	}
+}
+```
+
+```python
+# the two changes the shim makes, excerpt
+hdrs["Host"] = "api.anthropic.com"
+hdrs["anthropic-version"] = "2023-06-01"
+
+rf = body.get("response_format")
+if rf.get("type") == "json_schema":
+    rf["json_schema"]["strict"] = True
+    fix_schema(rf["json_schema"]["schema"])   # additionalProperties: false on every object
+else:
+    del body["response_format"]               # json_object and text are rejected
+```
+
+```bash
+docker network create claude-relay-net
+docker run -d --name claude-shim --restart unless-stopped --network claude-relay-net \
+  -v "$PWD/shim.py:/shim.py:ro" python:3.12-slim python /shim.py
+docker run -d --name claude-relay --restart unless-stopped --network claude-relay-net \
+  -p 10.0.6.27:8443:8443 -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2
+```
+
+The site has to be a catch-all. A first version bound to `10.0.6.27:8443` answered the hub with an empty 200, because the gateway sends its own host name, and the portal reported *The LLM provider isn't responding.*
+
+The provider then gets these values:
+
+| Field | Value |
+|---|---|
+| Provider Type | OpenAI-compatible |
+| Base URL | `https://10.0.6.27:8443`, without `/v1`, which the gateway adds |
+| API Key | an Anthropic API key |
+| Skip TLS certificate verification | checked, for the relay's internal CA |
+| System model → provider model | `gemini-3.8-flash` → `claude-sonnet-4-6` |
+
+A new provider starts disabled. Enabling it makes it the active one and disables the previous provider. On a port other than 443 the hub skips the health probe and shows a yellow banner, *health can't be checked automatically*. Chats are routed anyway.
+
+![Provider details in VCF Assistant: base URL https://10.0.6.27:8443, enabled, with the yellow banner saying the health cannot be checked automatically.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-provider.webp)
+
+> Anthropic describes its OpenAI-compatible endpoint as a way to test and compare models, and the relay is a lab workaround for a provider type the hub does not ship. The setup belongs in a lab and should stay off a production appliance.
+
+### The same cases, asked in the portal
+
+The first question, *List the NSX Manager endpoints and their health*, came back correct in 9 seconds. The relay log shows the shape of one portal turn: a routing call with a JSON schema, then the assistant's calls with its 15 tools.
+
+![VCF Assistant answering with Claude: both NSX Manager endpoints healthy on NSX 9.1.2, after 9 seconds of thinking.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-endpoints.webp)
+
+The cases were then asked in plain language, on the lab as it stood, with no fault staged. The assistants work in turns. They confirm which NSX Manager to use, announce a runbook with its duration and wait for a yes, and ask permission before each sensitive tool call.
+
+| Case | Portal answer | Thinking time | Compared with Claude Code |
+|---|---|---|---|
+| 1. Firewall that enforces nothing | Traceflow delivered both ways with no firewall step. Concludes that the distributed firewall enforces nothing on esx-05a, and that the VPC policy would drop the flow if it did. Blames a realization failure and suggests restarting the host agent. | 5 min 34 s, then 3 min 4 s | Same symptom on the same host. The cause, no firewall licence on NSX, came from the host CLI and syslog, which the hub cannot reach. |
+| 2. BGP alarm on fed-t0 | The alarm has cleared, no flap is recorded and the Edge is idle. States that it cannot read the sessions of a federated Tier-0 and asks for a Global Manager endpoint. | 2 min 14 s, then 2 min 1 s | Same blind spot. Claude Code reached *Established, 33 prefixes in* by reusing the gateway UUID from the alarm. |
+| 3. Edge capacity | No resize and no scale-out. Service memory 81.7 % and 82.6 %, highest mempool 82.8 % against an 85 % threshold, no capacity alarm in 24 hours. | 2 min 9 s | Same figures, same verdict, laid out as tables per gateway. |
+| 4. NSX upgrade readiness | The same three findings, plus the Federation upgrade order. Notes that the system already runs 9.1.2. No precheck job started. | 1 min 17 s | Same findings. The one extra item, an unverified manager count, comes from missing data in the tool's answer and points to no fault. |
+| 5. Istio east-west gateway | From the mesh-a worker node, replaced overnight and now on `10.17.17.68`, the live trace captures five real packets, follows the VPC route `10.200.200.34/32` to next hop `100.64.32.3` and ends on the trunk port of `vna-wld01-02a`, on esx-05a. The virtual server on 15443 is found in the VPC, enabled and realized. Places any failure in the application layer. Also flags a missing VTEP for the node's port on esx-06a, which the lab has not checked. | 4 min, then 1 min 32 s | Same path and same partial result. With no fault staged, the gateway was healthy; in the Claude Code run the fault behind the pool member was found with `kubectl`. |
+| 6. VKS metrics | Virtual server up but DOWN at runtime because its pool has no members. Points to the Supervisor side. | 45 s | Same finding. The missing Secret behind it needed `kubectl`. |
+
+![VCF Assistant permission prompt before an NSX tool call: the tool, the endpoint, the operation list, and a choice between this once, this conversation and always.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-approval.webp)
+
+![End of the Edge capacity report in VCF Assistant: no capacity alarm in 24 hours and no resize or scale-out needed for vna-wld01-01a and vna-wld01-02a.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-capacity.webp)
+
+![VCF Assistant, firewall case: the final verdict that the distributed firewall does not enforce the VPC rules on esx-05a.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-dfw.webp)
+
+![VCF Assistant upgrade readiness report for nsx-wld01-a, with the blockers listed by severity.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-upgrade.webp)
+
+![VCF Assistant, Istio case: the reconciled verdict, with the path to the VNA intact, the virtual server for 10.200.200.34:15443 configured and realized, and a warning about a missing VTEP on esx-06a.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-istio.webp)
+
+![VCF Assistant, VKS metrics case: the load balancer virtual server on 10.1.8.136:10093 is DOWN because its pool has no members.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-vks.webp)
+
+With two NSX Managers configured, the datapath assistant waits for the word *confirm* and repeats its question until it gets it. The firewall case raised sixteen permission prompts across two turns, most of them for scripts in the Python sandbox; *For this conversation* cuts that down. Every NSX call approved in these runs was a `list` or a `get`.
+
+> The portal adds structure: fixed plans, runbooks announced before they run and reports with an evidence table. It uses the same hub tools, with the same limits. When its user allows it, Claude Code can also leave the hub and run SSH or `kubectl`, which the portal has no way to do.
+
 ## What the hub is good for, and its limits
 
 In these six cases the hub was quickest at turning NSX state into a located fault. One connectivity check returned a whole VPC path, and two load balancer alarms led to a missing Secret on the Supervisor. The runbooks saw more than the API objects did: the host-side inspection found ports with no firewall filter while NSX Manager reported the policies as realized. They only run when the NSX endpoint uses an account that may install them, which in this lab meant `admin` on the workload domain endpoint, with the hub's Viewer role as the only guard.
 
 The Tier-0 tools do not read a federated Tier-0 under `/global-infra`, CLI over SSH is blocked for every role, and the hub has no Kubernetes or Istio tools, so cases 1, 5 and 6 each ended with a command run outside it. A clean NSX view was wrong twice, with realized policies that no host enforced and a pool with no health monitor, and six BGP alarms stayed open after every session was back to Established.
+
+The portal on Claude reached the same verdicts as Claude Code on the cases it could see, in one to six minutes per turn, with a plan and a report format that an external client has to be given in a `CLAUDE.md`. Getting there took a relay, because the hub has no Anthropic provider type and its health probe and routing call do not match Anthropic's OpenAI-compatible endpoint.

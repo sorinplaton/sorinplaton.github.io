@@ -131,12 +131,6 @@ posts:
     img: "edp-perf/fig-01-mode-transitions.svg"
     en: "EDP Standard and EDP Performance, enabled on a running cluster."
     fr: "EDP Standard et EDP Performance, activés sur un cluster en service."
-  vcf-agentic-ai-hub-claude-troubleshooting:
-    layer: ops
-    img: "vcf-agentic-ai-hub-claude-troubleshooting/portal-agents.webp"
-    photo: true
-    en: "Claude drives the VCF AI hub over MCP through six NSX and VKS troubleshooting cases."
-    fr: "Claude pilote le hub IA de VCF via MCP sur six cas de dépannage NSX et VKS."
 
 strings:
   en:

@@ -176,7 +176,9 @@ Three things are set in the portal at `https://vcf-ai.site-a.vcf.lab` before any
 | Operations for Networks | Not deployed in this lab, so the server stays disabled | |
 | Logs | No endpoint configured in this lab | |
 
-The Auditor account adds a second safety net on the NSX side. Whatever the hub allows, NSX itself refuses changes from that account. The price is the diagnostic runbooks: NSX has to install them before they run, and an Auditor cannot. An endpoint on `admin` leaves the hub's roles as the only guard, so the Claude user should keep the VCF Viewer role.
+Every NSX call passes two checks. The hub checks which tools the role of the calling user allows. NSX then checks the account stored in the endpoint. With an Auditor account, NSX refuses any change even if the hub lets one through, so a mistake in the hub's role mapping cannot alter NSX.
+
+The cost is the runbooks. Each diagnostic runbook is installed on NSX Manager before it runs, and an Auditor account may not install it (HTTP 403). The lab therefore moved the workload domain endpoint to `admin` once the runbooks were needed. From then on, only the hub's check protects that NSX Manager, which is why the Claude user keeps the VCF Viewer role.
 
 **A user for Claude.** Under Settings › User Management, the lab adds a local user `claude-ro` with the *VCF Viewer* role. The portal shows its temporary password once.
 

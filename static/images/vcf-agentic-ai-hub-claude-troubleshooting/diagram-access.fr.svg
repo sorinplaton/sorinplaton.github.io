@@ -41,9 +41,9 @@
 <path d="M650,495 L284,495" fill="none" stroke="#c2710c" stroke-opacity="0.3" stroke-width="3"/>
 <path d="M650,495 L284,495" fill="none" stroke="#c2710c" stroke-width="3" class="flow" filter="url(#glow)"/>
 <text x="470" y="487" font-size="12.4" fill="#c2710c" text-anchor="middle" font-weight="700" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">HTTPS 10.0.6.27:8443</text>
-<path d="M170,550 L170,620 L944,620" fill="none" stroke="#c2710c" stroke-opacity="0.3" stroke-width="3"/>
-<path d="M170,550 L170,620 L944,620" fill="none" stroke="#c2710c" stroke-width="3" class="flow" filter="url(#glow)"/>
-<path id="p2" d="M170,550 L170,620 L944,620" fill="none" stroke="none"/>
+<path d="M170,550 L170,620 L920,620" fill="none" stroke="#c2710c" stroke-opacity="0.3" stroke-width="3"/>
+<path d="M170,550 L170,620 L920,620" fill="none" stroke="#c2710c" stroke-width="3" class="flow" filter="url(#glow)"/>
+<path id="p2" d="M170,550 L170,620 L920,620" fill="none" stroke="none"/>
 <circle class="pk" r="4.5" fill="#c2710c" filter="url(#glow)"><animateMotion dur="3s" begin="0.00s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
 <circle class="pk" r="4.5" fill="#c2710c" filter="url(#glow)"><animateMotion dur="3s" begin="-1.50s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
 <text x="560" y="610" font-size="12.4" fill="#c2710c" text-anchor="middle" font-weight="700">HTTPS 443 · chat completions compatibles OpenAI</text>
@@ -101,10 +101,10 @@
 <text x="970" y="423" font-size="16.5" fill="#16202e" text-anchor="start" font-weight="700">Endpoints</text>
 <text x="970" y="448" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">2 NSX Managers</text>
 <text x="970" y="468" font-size="13.8" fill="#56637a" text-anchor="start" font-weight="400">2 vCenter</text>
-<path transform="translate(1000,625) scale(0.9)" d="M-46,18 a22,22 0 0 1 4,-43 a30,30 0 0 1 56,-8 a24,24 0 0 1 30,26 a17,17 0 0 1 -4,33 Z" fill="#ffffff" stroke="#c2710c" stroke-width="2.44" filter="url(#sh)"/>
-<text x="1000" y="630" font-size="12.6" fill="#16202e" text-anchor="middle" font-weight="700">Anthropic</text>
-<text x="1052" y="615" font-size="13.4" fill="#16202e" text-anchor="start" font-weight="700">Anthropic API</text>
-<text x="1052" y="634" font-size="12.4" fill="#56637a" text-anchor="start" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">api.anthropic.com</text>
+<path transform="translate(986,622) scale(1.0)" d="M0,24 L46,24 C64,24 66,-2 48,-6 C48,-26 24,-36 0,-30 C-24,-36 -48,-26 -48,-6 C-66,-2 -64,24 -46,24 Z" fill="#ffffff" stroke="#c2710c" stroke-width="2.20" filter="url(#sh)"/>
+<text x="986" y="626" font-size="12.6" fill="#16202e" text-anchor="middle" font-weight="700">Anthropic</text>
+<text x="1062" y="614" font-size="13.4" fill="#16202e" text-anchor="start" font-weight="700">Anthropic API</text>
+<text x="1062" y="633" font-size="12.4" fill="#56637a" text-anchor="start" font-weight="400" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">api.anthropic.com</text>
 <path d="M60,674 h34" stroke="#0d8f86" stroke-width="3" stroke-linecap="round"/><circle cx="77" cy="674" r="4.5" fill="#0d8f86"/>
 <text x="106" y="679" font-size="13.6" fill="#56637a" text-anchor="start" font-weight="400">appels d'outils MCP</text>
 <path d="M330,674 h34" stroke="#c2710c" stroke-width="3" stroke-linecap="round"/><circle cx="347" cy="674" r="4.5" fill="#c2710c"/>

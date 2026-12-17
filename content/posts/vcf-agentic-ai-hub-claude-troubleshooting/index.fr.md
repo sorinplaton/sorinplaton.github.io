@@ -25,6 +25,8 @@ Le fling est livré sous forme d'un seul zip de 17 Go. Il contient l'installeur 
 
 L'installeur déconseille l'ESXi imbriqué. L'appliance fait tourner etcd, et un hôte imbriqué ajoute un second hyperviseur sous chaque écriture et chaque vCPU. Le lab déploie donc l'appliance via le vCenter externe sur le Dell R740 physique, en dehors des domaines Holodeck. Cet emplacement garde aussi l'appliance active quand le lab imbriqué est arrêté.
 
+![Emplacement du hub : le jumphost, le vCenter externe et le routeur amont sur le réseau du lab 10.0.4.0/22, les trois VM de l'appliance et la VIP sur le Dell R740, et le holorouter comme passerelle de l'appliance vers le lab Holodeck en 10.1.1.0/24.](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-placement.fr.svg)
+
 | Exigence | Fling | Valeur dans le lab |
 |---|---|---|
 | Calcul | 20 vCPU, 40 Gio, réservés par l'installeur | R740 (10.0.6.5), cluster Dell-Cluster |
@@ -139,7 +141,9 @@ Le portail se présente comme VCF Assistant, et le compte initial est `admin`.
 
 ## Connecter Claude au hub
 
-Le hub propose deux accès. Son propre portail fait tourner des assistants intégrés, qui ont besoin d'un fournisseur LLM configuré sur l'appliance. Cette partie utilise le second accès : un client MCP externe comme Claude Code s'adresse directement aux serveurs MCP via la gateway du hub, sans LLM sur l'appliance. Le portail, cette fois sur Claude, fait l'objet de la partie suivante.
+Le hub propose deux accès. Un client MCP externe comme Claude Code s'adresse directement aux serveurs MCP via la gateway du hub, sans LLM sur l'appliance. Le portail propre au hub fait tourner des assistants intégrés, qui ont besoin d'un fournisseur LLM configuré sur l'appliance. Cette partie connecte Claude Code, et la partie suivante fait de Claude le fournisseur du portail.
+
+![Topologie du hub dans le lab : Claude Code et le navigateur sur le jumphost, Keycloak, le portail et ses quatre assistants, l'Envoy AI gateway avec ses routes MCP et LLM, les six serveurs MCP et leurs endpoints, et le relais Claude vers l'API Anthropic.](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-topology.fr.svg)
 
 ![Page Agents du portail avec les quatre agents intégrés : netops-assistant, nsx-query-agent, vcf-networking-assistant et vsan-agent.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-agents.webp)
 
@@ -284,6 +288,8 @@ Pointé directement sur `https://api.anthropic.com`, le fournisseur ne fonctionn
 
 Un petit relais sur le jumphost `ubuntu-jump` (10.0.6.27) corrige les deux premiers points. Caddy écoute sur le port 8443 avec sa CA interne, car l'AI gateway du hub ne parle qu'en HTTPS à un fournisseur. Il transmet chaque requête à un court script Python, qui ajoute l'en-tête de version, positionne `strict` et `additionalProperties: false` dans le schéma JSON, puis transmet l'appel à Anthropic. La clé d'API ne fait que transiter : elle n'est ni journalisée ni stockée.
 
+![Le relais Claude : la route LLM du hub appelle Caddy sur 10.0.6.27:8443, qui passe la requête à un shim Python chargé de corriger les en-têtes et le corps avant de l'envoyer à api.anthropic.com.](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-relay.fr.svg)
+
 ```text
 # Caddyfile
 {
@@ -344,7 +350,7 @@ Un nouveau fournisseur démarre désactivé. L'activer en fait le fournisseur ac
 
 ### Première question
 
-La première question, *List the NSX Manager endpoints and their health*, a reçu une réponse correcte : les deux managers sains en NSX 9.1.2. Le log du relais montre la forme d'un tour dans le portail : un appel de routage avec un schéma JSON, puis les appels de l'assistant avec ses 15 outils. Un modèle local de 4 milliards de paramètres, essayé d'abord sur la même appliance, s'est trompé sur la question BGP du cas 1, plus bas.
+La première question, *List the NSX Manager endpoints and their health*, a reçu une réponse correcte : les deux managers sains en NSX 9.1.2. Le log du relais montre la forme d'un tour dans le portail : un appel de routage avec un schéma JSON, puis les appels de l'assistant avec ses 15 outils.
 
 ![VCF Assistant répond avec Claude : les deux endpoints NSX Manager sains en NSX 9.1.2.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-endpoints.webp)
 
@@ -352,17 +358,13 @@ La première question, *List the NSX Manager endpoints and their health*, a reç
 
 L'article de Broadcom qui présente le hub cite plusieurs cas réseau : une connexion qui échoue entre deux applications, un peer BGP qui flappe, la capacité des Edges, la préparation d'un upgrade NSX et l'analyse de flux. Cette partie interroge les assistants du portail sur le BGP, la capacité des Edges et la préparation d'un upgrade, et ajoute deux cas issus des clusters VKS du lab. L'analyse de flux est laissée de côté, car elle demande VCF Operations for Networks, que ce lab n'exécute pas ; l'assistant NetOps qui y répondrait est décrit après la partie vSAN. La connexion qui échoue entre deux applications est le cas en CLI, vers la fin de l'article.
 
-### Remettre le hub en service
-
-L'appliance était éteinte avant cette session. Il suffit de démarrer la VM dans vCenter : tous les pods du hub sont prêts environ trois minutes après la mise sous tension. Rien n'est à réinstaller, et les endpoints NSX, le bundle CA et les comptes utilisateurs sont conservés.
-
 ### Le fonctionnement des assistants
 
 Chaque question part vers l'Auto Orchestrator, qui la confie à l'un des quatre assistants. Les assistants travaillent par tours, et une question obtient rarement sa réponse finale en un seul. Les questions de connectivité passent par un flux que le portail nomme Datapath Troubleshooting Agent dans ses rapports. Avec deux NSX Managers configurés, il demande d'abord lequel utiliser et attend le mot *confirm* ; il répète sa question jusqu'à l'obtenir. Un runbook qui s'installe sur NSX est annoncé avec sa durée et attend un oui. Chaque appel d'outil sensible s'arrête sur une demande d'autorisation qui affiche l'outil, l'endpoint et l'opération, avec trois choix : cette fois seulement, pour cette conversation, ou toujours.
 
 ![Demande d'autorisation de VCF Assistant avant un appel d'outil NSX : l'outil, l'endpoint, la liste des opérations, et un choix entre cette fois, cette conversation et toujours.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-approval.webp)
 
-Comme l'indiquait le tableau des endpoints, les runbooks demandent un compte NSX autorisé à les installer sur le NSX Manager, et le compte Auditor reçoit un HTTP 403. Pour ces essais, l'endpoint du workload domain utilise `admin` et celui du management domain reste sur `audit` : le contrôle de rôle du hub est donc la seule protection sur l'endpoint du workload domain. Chaque appel NSX approuvé pendant ces essais était un `list` ou un `get`.
+Pour ces essais, l'endpoint du workload domain utilise `admin`, nécessaire aux runbooks (voir la section sur les endpoints), et celui du management domain reste sur `audit`. Chaque appel NSX approuvé pendant ces essais était un `list` ou un `get`.
 
 Les questions ci-dessous ont été posées en langage courant, sur le lab dans son état du 16 décembre. Aucune panne n'a été provoquée pour elles.
 
@@ -526,6 +528,8 @@ La partie sur le slack space demande une seconde lecture. La formule de l'assist
 
 > Le cas 7 ramène au cas 5. La panne du Supervisor qui bloque les métriques VKS laisse aussi une VM de pod éteinte sur le datastore à chaque nouvelle tentative, et restaurer le Secret manquant arrête les deux.
 
+![Une panne du Supervisor, deux symptômes : le Secret manquant bloque metrics-aggregator à 0/1, ce qui laisse vide le pool du load balancer NSX (cas 5) et laisse une VM de pod éteinte sur vSAN à chaque essai (cas 7).](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-chain.fr.svg)
+
 ### Cas 8 : le réseau vSAN
 
 > Check the vSAN network on cluster-wld01-01a: vmkernel adapters, MTU, partitions, and any NIC flapping on the hosts.
@@ -551,7 +555,7 @@ Ce lab n'exécute pas VCF Operations for Networks, l'assistant n'a donc rien à 
 
 ![VCF Assistant répond à « How many flows were dropped in the last 7 days? » : les outils VCF Operations for Networks ne sont pas disponibles, activer le serveur MCP dans Settings.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-netops-flows.webp)
 
-Deux cas de cet article montrent où il aurait sa place. Dans le cas en CLI, les enregistrements de flux auraient montré si le trafic podinfo rencontrait la moindre règle, la question que posaient les compteurs de hits à zéro. Dans le cas 2, les top talkers par VPC nommeraient les workloads derrière les 268 paquets par seconde de la gateway la plus chargée. Ni l'un ni l'autre n'a été testé ici.
+Deux cas de cet article montrent où il aurait sa place. Dans le cas en CLI qui suit, les enregistrements de flux auraient montré si le trafic podinfo rencontrait la moindre règle, la question que posent ses compteurs de hits à zéro. Dans le cas 2, les top talkers par VPC nommeraient les workloads derrière les 268 paquets par seconde de la gateway la plus chargée. Ni l'un ni l'autre n'a été testé ici.
 
 ## Un cas en CLI : le firewall qui n'applique rien
 

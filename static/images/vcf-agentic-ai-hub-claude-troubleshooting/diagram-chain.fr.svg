@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 330" width="1300" height="330" role="img" aria-label="Chaîne du Secret manquant au pool vide du load balancer et aux VM de pods sur vSAN">
+<defs><marker id="ah" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#0b6e7f"/></marker><marker id="ahr" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#a33a2a"/></marker></defs>
+<rect width="1300" height="330" fill="#fff"/>
+<text x="650.0" y="32" font-size="18" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Une panne du Supervisor, deux symptômes</text>
+<rect x="30" y="130" width="240" height="80" rx="8" fill="#fff" stroke="#a33a2a" stroke-width="1.8"/>
+<text x="150" y="156" font-size="13" font-weight="600" fill="#a33a2a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Secret manquant</text>
+<text x="150" y="176" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">tls-8837e947-…</text>
+<text x="150" y="194" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">dans aucun namespace</text>
+<rect x="330" y="130" width="260" height="80" rx="8" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
+<text x="460" y="156" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">metrics-aggregator 0/1</text>
+<text x="460" y="176" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">svc-metrics-aggregator-3qs7w</text>
+<text x="460" y="194" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">deployment du Supervisor</text>
+<polyline points="270,170 330,170" fill="none" stroke="#a33a2a" stroke-width="2" marker-end="url(#ahr)"/>
+<rect x="680" y="60" width="280" height="80" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="820" y="86" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">aucun pod récepteur</text>
+<text x="820" y="106" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">LB NSX 10.1.8.136:10093</text>
+<text x="820" y="124" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">pool vide, virtual server DOWN</text>
+<rect x="1020" y="60" width="250" height="80" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="1145" y="86" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Clusters VKS</text>
+<text x="1145" y="106" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Telegraf expire</text>
+<text x="1145" y="124" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">VCF Operations n'a aucune métrique</text>
+<rect x="680" y="200" width="280" height="80" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="820" y="226" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">une nouvelle VM de pod à chaque essai</text>
+<text x="820" y="246" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">ProviderFailed, laissée éteinte</text>
+<text x="820" y="264" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">494 VM le 16 décembre</text>
+<rect x="1020" y="200" width="250" height="80" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="1145" y="226" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">vsan-wld01-01a</text>
+<text x="1145" y="246" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">~0,3 GiB chacune, ~145 GiB</text>
+<text x="1145" y="264" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">et en hausse</text>
+<polyline points="590,155 635,155 635,100 680,100" fill="none" stroke="#a33a2a" stroke-width="2" marker-end="url(#ahr)"/>
+<polyline points="590,185 635,185 635,240 680,240" fill="none" stroke="#a33a2a" stroke-width="2" marker-end="url(#ahr)"/>
+<polyline points="1020,100 960,100" fill="none" stroke="#a33a2a" stroke-width="2" marker-end="url(#ahr)"/>
+<polyline points="960,240 1020,240" fill="none" stroke="#a33a2a" stroke-width="2" marker-end="url(#ahr)"/>
+<text x="820" y="52" font-size="11.5" font-weight="600" fill="#0b6e7f" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">cas 5</text>
+<text x="820" y="298" font-size="11.5" font-weight="600" fill="#0b6e7f" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">cas 7</text>
+<text x="650" y="320" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Restaurer le Secret règle les deux : le pool retrouve des membres et les essais cessent.</text>
+</svg>

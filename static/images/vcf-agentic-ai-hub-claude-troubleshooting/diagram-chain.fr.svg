@@ -1,37 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 330" width="1300" height="330" role="img" aria-label="Chaîne du Secret manquant au pool vide du load balancer et aux VM de pods sur vSAN">
-<defs><marker id="ah" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#0b6e7f"/></marker><marker id="ahr" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#a33a2a"/></marker></defs>
-<rect width="1300" height="330" fill="#fff"/>
-<text x="650.0" y="32" font-size="18" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Une panne du Supervisor, deux symptômes</text>
-<rect x="30" y="130" width="240" height="80" rx="8" fill="#fff" stroke="#a33a2a" stroke-width="1.8"/>
-<text x="150" y="156" font-size="13" font-weight="600" fill="#a33a2a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Secret manquant</text>
-<text x="150" y="176" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">tls-8837e947-…</text>
-<text x="150" y="194" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">dans aucun namespace</text>
-<rect x="330" y="130" width="260" height="80" rx="8" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
-<text x="460" y="156" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">metrics-aggregator 0/1</text>
-<text x="460" y="176" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">svc-metrics-aggregator-3qs7w</text>
-<text x="460" y="194" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">deployment du Supervisor</text>
-<polyline points="270,170 330,170" fill="none" stroke="#a33a2a" stroke-width="2" marker-end="url(#ahr)"/>
-<rect x="680" y="60" width="280" height="80" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
-<text x="820" y="86" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">aucun pod récepteur</text>
-<text x="820" y="106" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">LB NSX 10.1.8.136:10093</text>
-<text x="820" y="124" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">pool vide, virtual server DOWN</text>
-<rect x="1020" y="60" width="250" height="80" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
-<text x="1145" y="86" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Clusters VKS</text>
-<text x="1145" y="106" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Telegraf expire</text>
-<text x="1145" y="124" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">VCF Operations n'a aucune métrique</text>
-<rect x="680" y="200" width="280" height="80" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
-<text x="820" y="226" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">une nouvelle VM de pod à chaque essai</text>
-<text x="820" y="246" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">ProviderFailed, laissée éteinte</text>
-<text x="820" y="264" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">494 VM le 16 décembre</text>
-<rect x="1020" y="200" width="250" height="80" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
-<text x="1145" y="226" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">vsan-wld01-01a</text>
-<text x="1145" y="246" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">~0,3 GiB chacune, ~145 GiB</text>
-<text x="1145" y="264" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">et en hausse</text>
-<polyline points="590,155 635,155 635,100 680,100" fill="none" stroke="#a33a2a" stroke-width="2" marker-end="url(#ahr)"/>
-<polyline points="590,185 635,185 635,240 680,240" fill="none" stroke="#a33a2a" stroke-width="2" marker-end="url(#ahr)"/>
-<polyline points="1020,100 960,100" fill="none" stroke="#a33a2a" stroke-width="2" marker-end="url(#ahr)"/>
-<polyline points="960,240 1020,240" fill="none" stroke="#a33a2a" stroke-width="2" marker-end="url(#ahr)"/>
-<text x="820" y="52" font-size="11.5" font-weight="600" fill="#0b6e7f" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">cas 5</text>
-<text x="820" y="298" font-size="11.5" font-weight="600" fill="#0b6e7f" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">cas 7</text>
-<text x="650" y="320" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Restaurer le Secret règle les deux : le pool retrouve des membres et les essais cessent.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<style>
+.flow{stroke-dasharray:9 11;stroke-linecap:round;animation:d 1.1s linear infinite}
+
+.slow{animation-duration:2.2s}.rev{animation-direction:reverse}
+@keyframes d{to{stroke-dashoffset:-20}}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.pulse{animation:pulse 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.pk{display:none}}
+</style>
+<defs>
+<filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1200" height="360"><feGaussianBlur stdDeviation="0.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0b1220" flood-opacity=".13"/></filter>
+<pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#e4e9f2"/></pattern>
+<radialGradient id="halo" cx="50%" cy="0%" r="75%"><stop offset="0" stop-color="#1d3a6b" stop-opacity="0"/><stop offset="1" stop-color="#f5f7fb" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x=".5" y=".5" width="1199" height="359" rx="20" fill="#f5f7fb" stroke="#cdd6e4" stroke-opacity="1"/><rect width="1200" height="360" rx="20" fill="url(#dots)"/><rect width="1200" height="360" rx="20" fill="url(#halo)"/>
+<text x="600.0" y="50" font-size="25" fill="#16202e" text-anchor="middle" font-weight="700">Cas 7 : une panne du Supervisor, deux symptômes</text>
+<text x="600.0" y="78" font-size="15" fill="#56637a" text-anchor="middle" font-weight="400">Le Secret manquant vide le pool de métriques (cas 5) et laisse une VM de pod éteinte sur vSAN à chaque essai</text>
+<path d="M240,225 L330,225" fill="none" stroke="#c93434" stroke-opacity="0.3" stroke-width="3"/>
+<path d="M240,225 L330,225" fill="none" stroke="#c93434" stroke-width="3" class="flow" filter="url(#glow)"/>
+<path d="M560,205 L600,205 L600,150 L660,150" fill="none" stroke="#c93434" stroke-opacity="0.3" stroke-width="3"/>
+<path d="M560,205 L600,205 L600,150 L660,150" fill="none" stroke="#c93434" stroke-width="3" class="flow" filter="url(#glow)"/>
+<path d="M560,245 L600,245 L600,295 L660,295" fill="none" stroke="#c93434" stroke-opacity="0.3" stroke-width="3"/>
+<path d="M560,245 L600,245 L600,295 L660,295" fill="none" stroke="#c93434" stroke-width="3" class="flow" filter="url(#glow)"/>
+<path d="M900,295 L960,295" fill="none" stroke="#c93434" stroke-opacity="0.3" stroke-width="3"/>
+<path d="M900,295 L960,295" fill="none" stroke="#c93434" stroke-width="3" class="flow" filter="url(#glow)"/>
+<rect x="40" y="180" width="200" height="90" rx="11" fill="#ffffff" stroke="#c93434" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="40" y="192" width="4" height="66" rx="2" fill="#c93434"/>
+<text x="60" y="213" font-size="15.5" fill="#16202e" text-anchor="start" font-weight="700">Secret manquant</text>
+<text x="60" y="238" font-size="12.4" fill="#56637a" text-anchor="start" font-weight="400">tls-8837e947-…</text>
+<rect x="330" y="180" width="230" height="90" rx="11" fill="#ffffff" stroke="#c2710c" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="330" y="192" width="4" height="66" rx="2" fill="#c2710c"/>
+<text x="350" y="213" font-size="15.5" fill="#16202e" text-anchor="start" font-weight="700">metrics-aggregator</text>
+<text x="350" y="238" font-size="11.8" fill="#56637a" text-anchor="start" font-weight="400">0/1 · svc-metrics-aggregator</text>
+<rect x="660" y="110" width="240" height="80" rx="11" fill="#ffffff" stroke="#2563c9" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="660" y="122" width="4" height="56" rx="2" fill="#2563c9"/>
+<text x="680" y="143" font-size="15.5" fill="#16202e" text-anchor="start" font-weight="700">Cas 5</text>
+<text x="680" y="168" font-size="12.4" fill="#56637a" text-anchor="start" font-weight="400">pool de 10.1.8.136:10093 vide</text>
+<rect x="660" y="255" width="240" height="80" rx="11" fill="#ffffff" stroke="#2563c9" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="660" y="267" width="4" height="56" rx="2" fill="#2563c9"/>
+<text x="680" y="288" font-size="15.5" fill="#16202e" text-anchor="start" font-weight="700">Cas 7</text>
+<text x="680" y="313" font-size="12.4" fill="#56637a" text-anchor="start" font-weight="400">494 VM de pod éteintes</text>
+<rect x="960" y="255" width="200" height="80" rx="11" fill="#ffffff" stroke="#6a4bc4" stroke-opacity=".55" stroke-width="1.2" filter="url(#sh)"/>
+<rect x="960" y="267" width="4" height="56" rx="2" fill="#6a4bc4"/>
+<text x="980" y="288" font-size="15.5" fill="#16202e" text-anchor="start" font-weight="700">vsan-wld01-01a</text>
+<text x="980" y="313" font-size="12.4" fill="#56637a" text-anchor="start" font-weight="400">~145 Gio, en hausse</text>
 </svg>

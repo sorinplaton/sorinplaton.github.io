@@ -388,6 +388,11 @@ Les questions ci-dessous ont été posées en langage courant, sur le lab dans s
 
 Le workload domain dispose d'un Tier-0 fédéré, `fed-t0` (AS 65110), dont les Edges `edge-wld01-01a` et `edge-wld01-02a` sont en peering avec le routeur amont `10.1.6.1` (AS 65000). La procédure de démarrage du lab laisse ces Edges éteints, si bien que leurs alarmes BGP Down sont habituelles. Les Edges avaient été démarrés la veille.
 
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case1.fr.svg" alt="Le hub atteint nsx-wld01-a 10.1.1.24, dont /infra ne contient aucun Tier-0, mais pas le Global Manager nsx-gm-01a 10.1.1.37, qui porte fed-t0 (AS 65110) et ses sessions BGP vers 10.1.6.1 (AS 65000).">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case1.fr.dark.svg" alt="Le hub atteint nsx-wld01-a 10.1.1.24, dont /infra ne contient aucun Tier-0, mais pas le Global Manager nsx-gm-01a 10.1.1.37, qui porte fed-t0 (AS 65110) et ses sessions BGP vers 10.1.6.1 (AS 65000).">
+</figure>
+
 > A BGP Down alarm was raised on Tier-0 gateway fed-t0 on nsx-wld01-a. Check the BGP sessions on edge-wld01-02a and tell me if the alarm is still valid.
 
 Le premier tour a demandé cinq autorisations, toutes pour des appels `list` sur des objets NSX. `get_bgp_alarm_context` ne trouve aucune alarme BGP ou de routage ouverte sur l'un ou l'autre manager. Toutes les tentatives de lecture du Tier-0 échouent ensuite : `/infra/tier-0s/fed-t0` est un chemin invalide sur les deux managers, et la liste des Tier-0 est vide. L'assistant en donne la bonne raison. Le cluster d'Edges `fed-ec-a` a l'inter-site forwarding activé, donc `fed-t0` est un objet fédéré qui se trouve sous `/global-infra` du Global Manager, et aucun endpoint Global Manager n'est configuré dans le hub.
@@ -410,6 +415,11 @@ Dans l'interface de NSX Manager, avec un filtre sur les types d'événement BGP,
 
 Le workload domain route ses VPC à travers deux nodes Virtual Network Appliance, `vna-wld01-01a` et `vna-wld01-02a`, et tous deux avaient porté une alarme pour une mémoire à 80 %.
 
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case2.fr.svg" alt="Barres mémoire de vna-wld01-01a (standby) et vna-wld01-02a (active) : mémoire 81,7 % et 82,6 %, heap_socket_0 82,8 % sur les deux, juste sous le seuil de 85 %, CPU datapath sous 1 %.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case2.fr.dark.svg" alt="Barres mémoire de vna-wld01-01a (standby) et vna-wld01-02a (active) : mémoire 81,7 % et 82,6 %, heap_socket_0 82,8 % sur les deux, juste sous le seuil de 85 %, CPU datapath sous 1 %.">
+</figure>
+
 > Check VNA utilization
 
 Le portail propose exactement cette formulation sur sa page d'accueil. La première réponse n'a trouvé aucune alarme ouverte de CPU datapath ou de pool mémoire et a demandé quelle VNA analyser. Le deuxième message a nommé les deux VNA et demandé si un redimensionnement ou un scale-out était nécessaire ; l'assistant a annoncé le runbook `EdgeCapacity` et sa durée prévue, puis a attendu. Un oui au troisième tour l'a lancé.
@@ -430,6 +440,11 @@ Le verdict : ni redimensionnement ni scale-out. La mémoire est le chiffre à su
 ### Cas 3 : préparation d'un upgrade NSX
 
 Le NSX du workload domain a été mis à niveau en 9.1.2 trois jours plus tôt, la question se lit donc comme une revue en vue du prochain upgrade.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case3.fr.svg" alt="nsx-wld01-a 10.1.1.24 en 9.1.2 et sa liste NO-GO : Enhanced Datapath sans licence valide, edge-lb-01a coupé, sessions BFD down sur les Edges de fédération et esx-05a, et un nombre de nodes manager illisible.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case3.fr.dark.svg" alt="nsx-wld01-a 10.1.1.24 en 9.1.2 et sa liste NO-GO : Enhanced Datapath sans licence valide, edge-lb-01a coupé, sessions BFD down sur les Edges de fédération et esx-05a, et un nombre de nodes manager illisible.">
+</figure>
 
 > Is nsx-wld01-a ready for an NSX upgrade? List anything that would block it. Do not start a precheck job.
 
@@ -454,6 +469,11 @@ La page Upgrade de NSX Manager concorde avec l'historique : statut Complete en 9
 
 Les cas 4 et 5 ne figurent pas dans la liste de Broadcom. Ils viennent des clusters VKS du workload domain. Deux d'entre eux, `mesh-a` et `mesh-b`, partagent un même VPC et forment un mesh Istio 1.30.0, multi-primary et multi-network. [L'article qui montre ce que fait Istio sur ces deux clusters](/fr/posts/what-istio-does-two-vks-clusters/) explique le mesh, et [la construction pas à pas](/fr/posts/istio-mesh-vks-build-step-by-step/) en donne tous les manifestes. Chaque cluster expose une east-west gateway sur le port 15443, derrière une adresse du load balancer NSX : `10.200.200.33` pour mesh-a et `10.200.200.34` pour mesh-b.
 
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case4.fr.svg" alt="Le chemin tracé depuis le worker mesh-a 10.17.17.68, par la gateway du VPC et le tunnel Geneve 10.1.3.132 vers 10.1.3.131, jusqu'à vna-wld01-02a, où la trace s'arrête, avant les pods gateway derrière 10.200.200.34:15443.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case4.fr.dark.svg" alt="Le chemin tracé depuis le worker mesh-a 10.17.17.68, par la gateway du VPC et le tunnel Geneve 10.1.3.132 vers 10.1.3.131, jusqu'à vna-wld01-02a, où la trace s'arrête, avant les pods gateway derrière 10.200.200.34:15443.">
+</figure>
+
 > Workloads in VKS cluster mesh-a call a service in mesh-b through the Istio east-west gateway at 10.200.200.34, TCP 15443. Check connectivity from the mesh-a worker node 10.17.17.68 to 10.200.200.34 port 15443 and the state of that load balancer.
 
 Après *confirm* et trois demandes d'autorisation pendant la découverte des endpoints, l'assistant datapath a lancé une trace en direct. Elle a capturé cinq vrais paquets du trafic du mesh, en deux flux, du node worker vers l'adresse de la gateway. La trace montre le chemin saut par saut : le paquet entre dans le routeur VPC de `vpc-podinfo-demo-9r65t` sur esx-07a, suit la route `10.200.200.34/32` vers le next hop `100.64.32.3`, passe en tunnel du VTEP `10.1.3.132` au VTEP `10.1.3.131` et arrive sur le port trunk de `vna-wld01-02a`, sur esx-05a. Le résultat est *partial path*, car la trace ne peut pas suivre le paquet à l'intérieur de la VNA, et aucun paquet de retour n'a été capturé.
@@ -473,6 +493,11 @@ Les deux clusters du mesh se trouvent dans ce même VPC, affiché ici dans l'int
 ### Cas 5 : les clusters VKS n'envoient aucune métrique au Supervisor
 
 Personne n'a provoqué cette panne. Elle a été notée le 14 décembre : dans les clusters VKS, Telegraf tombe en timeout en envoyant ses données vers `10.1.8.136:10093`, et VCF Operations affiche les clusters avec zéro métrique.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case5.fr.svg" alt="Telegraf dans les clusters VKS envoie vers le virtual server 10.1.8.136:10093, DOWN car son pool n'a aucun membre ; le deployment metrics-aggregator qui devrait le remplir est à 0/1.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case5.fr.dark.svg" alt="Telegraf dans les clusters VKS envoie vers le virtual server 10.1.8.136:10093, DOWN car son pool n'a aucun membre ; le deployment metrics-aggregator qui devrait le remplir est à 0/1.">
+</figure>
 
 > VKS clusters send no metrics: Telegraf times out posting to 10.1.8.136 port 10093. What is wrong with that load balancer virtual server?
 
@@ -518,6 +543,11 @@ Le relais a demandé une modification de plus. L'agent vSAN envoie `temperature`
 
 > What is the current health status of the vSAN cluster cluster-wld01-01a on vc-wld01-a? List any failed health checks and what they mean.
 
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case6.fr.svg" alt="cluster-wld01-01a avec les hôtes esx-05a, esx-06a et esx-07a, score de santé 97, et ses trois avertissements : format sur disque 23, service de performance désactivé, contrôleur PVSCSI hors du guide de compatibilité.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case6.fr.dark.svg" alt="cluster-wld01-01a avec les hôtes esx-05a, esx-06a et esx-07a, score de santé 97, et ses trois avertissements : format sur disque 23, service de performance désactivé, contrôleur PVSCSI hors du guide de compatibilité.">
+</figure>
+
 Le premier tour décrit un cluster vSAN 9.1.2 OSA avec un score de santé de 97 : 45 des 49 vérifications passent, et trois sont en avertissement. Le format sur disque est inférieur à la version 25 sur les neuf disques, le contrôleur PVSCSI ne figure pas dans le guide de compatibilité (quatre vérifications dépendantes du contrôleur sont donc sautées), et le performance service est désactivé. Un second tour, après un oui, a ajouté les rôles des hôtes (esx-07a master, esx-06a backup), la disposition des disques (un disque de cache de 90 Gio et deux disques de capacité de 450 Gio par hôte) et la répartition de la capacité.
 
 ![VCF Assistant, cas de santé vSAN : l'avertissement sur le performance service, la notice CEIP et un tableau récapitulatif des actions prioritaires.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-vsan-health.webp)
@@ -544,11 +574,19 @@ La partie sur le slack space demande une seconde lecture. La formule de l'assist
 
 > Le cas 7 ramène au cas 5. La panne du Supervisor qui bloque les métriques VKS laisse aussi une VM de pod éteinte sur le datastore à chaque nouvelle tentative, et restaurer le Secret manquant arrête les deux.
 
-![Une panne du Supervisor, deux symptômes : le Secret manquant bloque metrics-aggregator à 0/1, ce qui laisse vide le pool du load balancer NSX (cas 5) et laisse une VM de pod éteinte sur vSAN à chaque essai (cas 7).](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-chain.fr.svg)
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-chain.fr.svg" alt="Une panne du Supervisor, deux symptômes : le Secret manquant bloque metrics-aggregator à 0/1, ce qui vide le pool de 10.1.8.136:10093 (cas 5) et laisse 494 VM de pod éteintes, environ 145 Gio, sur vsan-wld01-01a (cas 7).">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-chain.fr.dark.svg" alt="Une panne du Supervisor, deux symptômes : le Secret manquant bloque metrics-aggregator à 0/1, ce qui vide le pool de 10.1.8.136:10093 (cas 5) et laisse 494 VM de pod éteintes, environ 145 Gio, sur vsan-wld01-01a (cas 7).">
+</figure>
 
 ### Cas 8 : le réseau vSAN
 
 > Check the vSAN network on cluster-wld01-01a: vmkernel adapters, MTU, partitions, and any NIC flapping on the hosts.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case8.fr.svg" alt="Le hub lit la santé vSAN par vc-wld01-a 10.1.1.11, mais n'atteint ni les hôtes esx-05a à 07a, qui ne sont pas des endpoints, ni Log Insight, qui n'a pas d'endpoint.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-case8.fr.dark.svg" alt="Le hub lit la santé vSAN par vc-wld01-a 10.1.1.11, mais n'atteint ni les hôtes esx-05a à 07a, qui ne sont pas des endpoints, ni Log Insight, qui n'a pas d'endpoint.">
+</figure>
 
 Le premier tour a lu la partie réseau des health checks : une vmknic vSAN sur chaque hôte, le ping à grande taille de paquet réussi pour vSAN et vMotion, aucune partition, une connectivité unicast et une latence dans les normes, et aucun problème de TSO, de LACP ou d'IP dupliquée. Le second tour a tenté les trois vérifications que le service de santé ne couvre pas, et a signalé chacune comme non exécutée, avec la raison.
 
@@ -576,6 +614,11 @@ Deux cas de cet article montrent où il aurait sa place. Dans le cas en CLI qui 
 ## Un cas en CLI : le firewall qui n'applique rien
 
 Le seul cas mené en ligne de commande utilise Claude Code connecté à l'endpoint MCP du hub, comme configuré plus haut. C'est le premier cas réseau de la liste de Broadcom, une connexion entre deux applications. Contrairement au portail, Claude Code peut continuer en dehors du hub quand les outils du hub s'arrêtent, avec SSH et l'API NSX, si son utilisateur l'y autorise.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-cli.fr.svg" alt="Le trafic d'argocd-server 172.31.0.2 vers podinfo 172.31.0.34:9898 est livré : nsx-wld01-a 10.1.1.24 montre la règle DROP réalisée avec 0 hit, tandis que l'hôte ESX a le firewall désactivé faute de licence et ignore la règle.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-cli.fr.dark.svg" alt="Le trafic d'argocd-server 172.31.0.2 vers podinfo 172.31.0.34:9898 est livré : nsx-wld01-a 10.1.1.24 montre la règle DROP réalisée avec 0 hit, tandis que l'hôte ESX a le firewall désactivé faute de licence et ignore la règle.">
+</figure>
 
 Claude Code voit les jeux d'outils NSX, Log Insight et sandbox Python. Deux limites d'outils sont apparues d'emblée. `list_vms` appelle un chemin vCenter sur le NSX Manager et renvoie une erreur 404 ; `search` avec `resource_type:VirtualMachine` donne le même inventaire. Le test de connectivité ne sait pas résoudre une VM sans adresse IP gérée par NSX ; il fonctionne en lui passant les adresses IP source et destination.
 

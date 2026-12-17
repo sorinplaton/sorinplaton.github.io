@@ -603,7 +603,7 @@ La page d'`overlay-public`, un autre cluster du même Supervisor, a ses décompt
 
 ![VCF Operations, Inventory, VKS Cluster overlay-public, onglet Summary. Le cluster compte 6 DaemonSets et 16 Deployments, et l'arbre d'inventaire à gauche liste des objets Kubernetes DaemonSet, Kubernetes Node, Kubernetes Namespace et Kubernetes Deployment.](/images/istio-mesh-vks-build-step-by-step/shot-ops-overlay-public.png)
 
-## Pièges rencontrés pendant la mise en place
+## Problèmes rencontrés pendant la mise en place
 
 | Symptôme | Cause | Correctif |
 |---|---|---|

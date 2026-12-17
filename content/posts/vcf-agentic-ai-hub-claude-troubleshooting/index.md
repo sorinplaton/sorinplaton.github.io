@@ -25,6 +25,8 @@ The fling ships as one 17 GB zip. Inside are the installer for each platform, th
 
 The installer warns against nested ESXi. The appliance runs etcd, and a nested host adds a second hypervisor under every write and every vCPU. The lab therefore deploys the appliance through the outer vCenter onto the physical Dell R740, outside the Holodeck domains. This placement also keeps the appliance running when the nested lab is shut down.
 
+![Where the hub runs: the jumphost, the outer vCenter and the upstream router on the 10.0.4.0/22 lab network, the three appliance VMs and the VIP on the Dell R740, and the holorouter as the appliance's gateway to the Holodeck lab in 10.1.1.0/24.](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-placement.en.svg)
+
 | Requirement | Fling | Lab value |
 |---|---|---|
 | Compute | 20 vCPU, 40 GiB, reserved by the installer | R740 (10.0.6.5), cluster Dell-Cluster |
@@ -139,7 +141,9 @@ At the first login it asks for an LLM provider and MCP servers before its own as
 
 ## Connecting Claude to the hub
 
-The hub offers two ways in. Its own portal runs built-in assistants, which need an LLM provider configured on the appliance. This part uses the second way, where an external MCP client such as Claude Code talks straight to the MCP servers through the hub's gateway and needs no LLM on the appliance. The portal, running on Claude, follows in the next part.
+The hub offers two ways in. An external MCP client such as Claude Code talks straight to the MCP servers through the hub's gateway and needs no LLM on the appliance. The hub's own portal runs built-in assistants, which need an LLM provider configured on the appliance. This part connects Claude Code, and the next part makes Claude the portal's provider.
+
+![Topology of the hub in the lab: Claude Code and the browser on the jumphost, Keycloak, the portal and its four assistants, the Envoy AI gateway with its MCP and LLM routes, the six MCP servers and their endpoints, and the Claude relay to the Anthropic API.](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-topology.en.svg)
 
 ![Agents page of the portal with the four built-in agents: netops-assistant, nsx-query-agent, vcf-networking-assistant and vsan-agent.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-agents.webp)
 
@@ -284,6 +288,8 @@ Pointed straight at `https://api.anthropic.com`, the provider does not work. Thr
 
 A small relay on the jumphost `ubuntu-jump` (10.0.6.27) fixes the first two points. Caddy listens on port 8443 with its internal CA, because the hub's AI gateway only speaks HTTPS to a provider. It hands each request to a short Python script, which adds the version header, sets `strict` and `additionalProperties: false` on the JSON schema, and forwards the call to Anthropic. The API key passes through and is neither logged nor stored.
 
+![The Claude relay: the hub's LLM route calls Caddy on 10.0.6.27:8443, which hands the request to a Python shim that fixes headers and body before forwarding it to api.anthropic.com.](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-relay.en.svg)
+
 ```text
 # Caddyfile
 {
@@ -344,7 +350,7 @@ A new provider starts disabled. Enabling it makes it the active one and disables
 
 ### First question
 
-The first question, *List the NSX Manager endpoints and their health*, came back correct: both managers healthy on NSX 9.1.2. The relay log shows the shape of one portal turn, a routing call with a JSON schema, then the assistant's calls with its 15 tools. A local 4-billion-parameter model, tried first on the same appliance, got the BGP question of case 1 below wrong.
+The first question, *List the NSX Manager endpoints and their health*, came back correct: both managers healthy on NSX 9.1.2. The relay log shows the shape of one portal turn, a routing call with a JSON schema, then the assistant's calls with its 15 tools.
 
 ![VCF Assistant answering with Claude: both NSX Manager endpoints healthy on NSX 9.1.2.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-endpoints.webp)
 
@@ -352,17 +358,13 @@ The first question, *List the NSX Manager endpoints and their health*, came back
 
 The Broadcom post that introduces the hub lists network cases: a connection that fails between two applications, a flapping BGP peer, Edge capacity, NSX upgrade readiness and flow analysis. This part asks the portal's assistants about BGP, Edge capacity and upgrade readiness, and adds two cases from the lab's VKS clusters. Flow analysis is left out because it needs VCF Operations for Networks, which this lab does not run; the NetOps assistant that would answer it is described after the vSAN part. The connection that fails between two applications is the CLI case, near the end of the post.
 
-### Bringing the hub back
-
-The appliance was powered off before this session. Powering the VM on in vCenter is enough: every pod of the hub is ready about three minutes after power-on. Nothing has to be reinstalled, and the NSX endpoints, the CA bundle and the user accounts are kept.
-
 ### How the assistants work
 
 Each question goes to the Auto Orchestrator, which hands it to one of the four assistants. The assistants work in turns, and a question rarely gets its final answer in one. Connectivity questions go to a flow the portal calls the Datapath Troubleshooting Agent in its reports. With two NSX Managers configured, it first asks which one to use and waits for the word *confirm*; it repeats the question until it gets it. A runbook that installs on NSX is announced with its duration and waits for a yes. Each sensitive tool call stops on a permission prompt that shows the tool, the endpoint and the operation, with three choices: just this once, for this conversation, or always.
 
 ![VCF Assistant permission prompt before an NSX tool call: the tool, the endpoint, the operation list, and a choice between this once, this conversation and always.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-approval.webp)
 
-As the endpoint table showed, the runbooks need an NSX account that may install them on NSX Manager, and the Auditor account gets HTTP 403. For these runs the workload domain endpoint uses `admin` and the management domain endpoint stays on `audit`, so the hub's role check is the only guard on the workload domain endpoint. Every NSX call approved in these runs was a `list` or a `get`.
+For these runs the workload domain endpoint uses `admin`, which the runbooks need (see the endpoint section), and the management domain endpoint stays on `audit`. Every NSX call approved in these runs was a `list` or a `get`.
 
 The questions below were asked in plain language, on the lab as it stood on December 16. No fault was staged for them.
 
@@ -526,6 +528,8 @@ The slack space part needs a second reading. The assistant's own formula put the
 
 > Case 7 leads back to case 5. The Supervisor fault that blocks VKS metrics also leaves a powered-off pod VM on the datastore at each retry, and restoring the missing Secret stops both.
 
+![One Supervisor fault, two symptoms: the missing Secret keeps metrics-aggregator at 0/1, which leaves the NSX load balancer pool empty (case 5) and leaves a powered-off pod VM on vSAN at each retry (case 7).](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-chain.en.svg)
+
 ### Case 8: the vSAN network
 
 > Check the vSAN network on cluster-wld01-01a: vmkernel adapters, MTU, partitions, and any NIC flapping on the hosts.
@@ -551,7 +555,7 @@ This lab does not run VCF Operations for Networks, so the assistant has nothing 
 
 ![VCF Assistant answering "How many flows were dropped in the last 7 days?": the VCF Operations for Networks tools are not available, enable the MCP server under Settings.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-netops-flows.webp)
 
-Two cases of this post show where it would fit. In the CLI case, flow records would have shown whether the podinfo traffic met any rule at all, the question the zero hit counts raised. In case 2, the top talkers per VPC would name the workloads behind the 268 packets per second on the busiest gateway. Neither was tested here.
+Two cases of this post show where it would fit. In the CLI case that follows, flow records would have shown whether the podinfo traffic met any rule at all, the question its zero hit counts raise. In case 2, the top talkers per VPC would name the workloads behind the 268 packets per second on the busiest gateway. Neither was tested here.
 
 ## A CLI case: the firewall that enforces nothing
 

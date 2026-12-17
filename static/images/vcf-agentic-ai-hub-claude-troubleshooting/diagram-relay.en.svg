@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 360" width="1300" height="360" role="img" aria-label="Request path from the hub's LLM route through the relay to the Anthropic API">
+<defs><marker id="ah" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#0b6e7f"/></marker><marker id="ahr" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#a33a2a"/></marker></defs>
+<rect width="1300" height="360" fill="#fff"/>
+<text x="650.0" y="32" font-size="18" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">The Claude relay between the hub and Anthropic</text>
+<rect x="30" y="110" width="240" height="150" rx="8" fill="#eef6f8" stroke="#0b6e7f" stroke-width="1.8"/>
+<text x="150" y="138" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Hub, Envoy AI gateway</text>
+<text x="150" y="158" font-size="12" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">LLM route :8082</text>
+<text x="150" y="186" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">asks for gemini-3.8-flash</text>
+<text x="150" y="204" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">provider maps it to</text>
+<text x="150" y="222" font-size="11.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">claude-sonnet-4-6</text>
+<text x="150" y="240" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">VIP 10.0.6.63</text>
+<rect x="330" y="70" width="560" height="250" rx="10" fill="#fff" stroke="#1d232a" stroke-width="1.4" stroke-dasharray="6 4"/>
+<text x="350" y="94" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="start" font-family="'IBM Plex Sans',system-ui,sans-serif">ubuntu-jump · 10.0.6.27 · Docker network claude-relay-net</text>
+<rect x="355" y="115" width="200" height="170" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="455" y="140" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">claude-relay (Caddy)</text>
+<text x="455" y="158" font-size="12" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">:8443</text>
+<text x="455" y="186" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">TLS with Caddy's internal CA</text>
+<text x="455" y="205" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">catch-all site: accepts the</text>
+<text x="455" y="224" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Host and SNI the hub sends</text>
+<text x="455" y="243" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">streams replies back</text>
+<rect x="600" y="115" width="270" height="170" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="735" y="140" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">claude-shim (Python)</text>
+<text x="735" y="158" font-size="12" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">:8080</text>
+<text x="735" y="186" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">adds anthropic-version</text>
+<text x="735" y="205" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">JSON schema: strict, no extra fields</text>
+<text x="735" y="224" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">drops response_format json_object</text>
+<text x="735" y="243" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">drops top_p when temperature is set</text>
+<text x="735" y="262" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">API key passed through, not logged</text>
+<path transform="translate(1040.0,122.0) scale(2.0)" d="M30,62 C8,62 4,36 26,32 C24,12 54,4 64,22 C76,8 104,16 98,36 C120,38 118,62 96,62 Z" fill="#fff" stroke="#1d232a" stroke-width="1.2"/>
+<text x="1160" y="186" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">api.anthropic.com</text>
+<text x="1160" y="206" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">/v1/chat/completions</text>
+<polyline points="270,185 355,185" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<text x="312" y="176" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">HTTPS</text>
+<polyline points="555,200 600,200" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<text x="577" y="192" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">HTTP</text>
+<polyline points="870,190 1050,190" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<text x="960" y="181" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">HTTPS 443</text>
+<text x="650" y="345" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">The hub has no Anthropic provider type; the relay makes its OpenAI-style calls acceptable to Anthropic's OpenAI-compatible endpoint.</text>
+</svg>

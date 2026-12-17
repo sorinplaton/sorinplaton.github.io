@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 900" width="1500" height="900" role="img" aria-label="Topologie du VCF Agentic AI Hub : agents, serveurs MCP et endpoints">
+<defs><marker id="ah" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#0b6e7f"/></marker><marker id="ah2" markerWidth="10" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M10,0 L0,4 L10,8 Z" fill="#0b6e7f"/></marker></defs>
+<rect width="1500" height="900" fill="#fff"/>
+<text x="750.0" y="34" font-size="19" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Le VCF Agentic AI Hub dans le lab : agents, serveurs MCP et endpoints</text>
+<path transform="translate(54.0,55.599999999999994) scale(1.6)" d="M30,62 C8,62 4,36 26,32 C24,12 54,4 64,22 C76,8 104,16 98,36 C120,38 118,62 96,62 Z" fill="#fff" stroke="#1d232a" stroke-width="1.2"/>
+<text x="150" y="108" font-size="13.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Anthropic API</text>
+<text x="150" y="126" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">api.anthropic.com</text>
+<rect x="30" y="190" width="240" height="630" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="44" y="214" font-size="13.5" font-weight="600" fill="#1d232a" text-anchor="start" font-family="'IBM Plex Sans',system-ui,sans-serif">ubuntu-jump</text>
+<text x="44" y="231" font-size="12" font-weight="400" fill="#5d6874" text-anchor="start" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">10.0.6.27</text>
+<rect x="118.0" y="264.0" width="64" height="52" rx="4" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
+<line x1="126.0" y1="274.0" x2="165.0" y2="274.0" stroke="#1d232a" stroke-width="1.4"/><circle cx="172.0" cy="274.0" r="2.1" fill="#0b6e7f"/>
+<line x1="126.0" y1="288.0" x2="165.0" y2="288.0" stroke="#1d232a" stroke-width="1.4"/><circle cx="172.0" cy="288.0" r="2.1" fill="#0b6e7f"/>
+<line x1="126.0" y1="302.0" x2="165.0" y2="302.0" stroke="#1d232a" stroke-width="1.4"/><circle cx="172.0" cy="302.0" r="2.1" fill="#0b6e7f"/>
+<text x="150" y="336" font-size="13.5" font-weight="600" fill="#0b6e7f" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Claude Code</text>
+<text x="150" y="352" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">client MCP</text>
+<polyline points="172,262 172,158" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)" marker-start="url(#ah2)"/>
+<text x="180" y="205" font-size="11" font-weight="400" fill="#5d6874" text-anchor="start" font-family="'IBM Plex Sans',system-ui,sans-serif">modèle</text>
+<rect x="116" y="456" width="68" height="44" rx="4" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
+<line x1="150" y1="500" x2="150" y2="510" stroke="#1d232a" stroke-width="1.6"/><line x1="132" y1="510" x2="168" y2="510" stroke="#1d232a" stroke-width="1.6"/>
+<text x="150" y="530" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Navigateur</text>
+<text x="150" y="546" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">utilisateur du portail</text>
+<text x="150" y="632" font-size="13" font-weight="600" fill="#0b6e7f" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Relais Claude</text>
+<text x="150" y="648" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">Caddy + shim · :8443</text>
+<rect x="118.0" y="674.0" width="64" height="52" rx="4" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
+<line x1="126.0" y1="684.0" x2="165.0" y2="684.0" stroke="#1d232a" stroke-width="1.4"/><circle cx="172.0" cy="684.0" r="2.1" fill="#0b6e7f"/>
+<line x1="126.0" y1="698.0" x2="165.0" y2="698.0" stroke="#1d232a" stroke-width="1.4"/><circle cx="172.0" cy="698.0" r="2.1" fill="#0b6e7f"/>
+<line x1="126.0" y1="712.0" x2="165.0" y2="712.0" stroke="#1d232a" stroke-width="1.4"/><circle cx="172.0" cy="712.0" r="2.1" fill="#0b6e7f"/>
+<polyline points="182,700 258,700 258,138 238,138" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="330" y="120" width="830" height="710" rx="10" fill="#eef6f8" stroke="#0b6e7f" stroke-width="2"/>
+<text x="348" y="148" font-size="14.5" font-weight="600" fill="#1d232a" text-anchor="start" font-family="'IBM Plex Sans',system-ui,sans-serif">Appliance VCF Agentic AI Hub</text>
+<text x="620" y="148" font-size="12" font-weight="400" fill="#5d6874" text-anchor="start" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">vcf-ai.site-a.vcf.lab · VIP 10.0.6.63 · nodes 10.0.6.60-62</text>
+<polyline points="182,290 305,290 305,168 870,168 870,198" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<text x="560" y="162" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">HTTPS 443 /mcp, token OAuth de Keycloak</text>
+<rect x="350" y="185" width="410" height="52" rx="7" fill="#fff" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="555" y="207" font-size="13.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Keycloak</text>
+<text x="555" y="225" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">connexion, rôles, tokens OAuth</text>
+<line x1="760" y1="211" x2="780" y2="211" stroke="#8a94a0" stroke-width="1.4"/>
+<rect x="350" y="262" width="410" height="300" rx="7" fill="#fff" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="555" y="286" font-size="13.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Portail VCF Assistant</text>
+<rect x="370" y="298" width="370" height="34" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="555" y="320" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Auto Orchestrator</text>
+<rect x="370" y="344" width="370" height="44" rx="6" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="555" y="363" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">nsx-query-agent</text>
+<text x="555" y="379" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">outils nsx__ · inventaire, lecture seule</text>
+<rect x="370" y="397" width="370" height="44" rx="6" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="555" y="416" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">vcf-networking-assistant</text>
+<text x="555" y="432" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">runbooks nsx__ + python-sandbox__</text>
+<rect x="370" y="450" width="370" height="44" rx="6" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="555" y="469" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">vsan-agent</text>
+<text x="555" y="485" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">outils vsan__</text>
+<rect x="370" y="503" width="370" height="44" rx="6" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="555" y="522" font-size="12.5" font-weight="600" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">netops-assistant</text>
+<text x="555" y="538" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">outils netops__ (aucune donnée dans le lab)</text>
+<polyline points="270,480 350,480" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<text x="310" y="470" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">443</text>
+<polyline points="760,330 780,330" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="760,520 780,520" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="780" y="198" width="180" height="512" rx="8" fill="#fff" stroke="#0b6e7f" stroke-width="1.6"/>
+<text x="870" y="222" font-size="13" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Envoy AI gateway</text>
+<rect x="792" y="236" width="156" height="214" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="870" y="260" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Route MCP</text>
+<text x="870" y="278" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">:8080 /mcp</text>
+<text x="870" y="304" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">contrôle du rôle</text>
+<text x="870" y="322" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">à chaque appel</text>
+<text x="870" y="340" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">(vcf-mcp-authz)</text>
+<text x="870" y="358" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif"></text>
+<text x="870" y="376" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">outils exposés en</text>
+<text x="870" y="394" font-size="11" font-weight="600" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">server__tool</text>
+<rect x="792" y="470" width="156" height="226" rx="7" fill="#f4f6f8" stroke="#8a94a0" stroke-width="1.4"/>
+<text x="870" y="494" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Route LLM</text>
+<text x="870" y="512" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">:8082</text>
+<text x="870" y="540" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">modèle demandé :</text>
+<text x="870" y="558" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">gemini-3.8-flash</text>
+<text x="870" y="576" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">envoyé en amont :</text>
+<text x="870" y="594" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">claude-sonnet-4-6</text>
+<text x="870" y="612" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif"></text>
+<text x="870" y="630" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">via le relais</text>
+<polyline points="870,696 870,800 150,800 150,728" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<text x="520" y="792" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">HTTPS, chat completions compatibles OpenAI</text>
+<line x1="978" y1="245" x2="978" y2="494" stroke="#0b6e7f" stroke-width="2"/>
+<polyline points="960,343 978,343" fill="none" stroke="#0b6e7f" stroke-width="2"/>
+<rect x="990" y="210" width="150" height="70" rx="6" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
+<text x="1065" y="232" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">NSX</text>
+<text x="1065" y="249" font-size="10.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">nsx :8080</text>
+<text x="1065" y="266" font-size="11" font-weight="600" fill="#0b6e7f" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">activé</text>
+<line x1="978" y1="245" x2="990" y2="245" stroke="#0b6e7f" stroke-width="2"/>
+<rect x="1190" y="210" width="285" height="70" rx="6" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
+<text x="1204" y="228" font-size="11.5" font-weight="600" fill="#1d232a" text-anchor="start" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">nsx-wld01-a · 10.1.1.24</text>
+<text x="1204" y="241" font-size="10.5" font-weight="400" fill="#5d6874" text-anchor="start" font-family="'IBM Plex Sans',system-ui,sans-serif">compte admin · par défaut</text>
+<text x="1204" y="259" font-size="11.5" font-weight="600" fill="#1d232a" text-anchor="start" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">nsx-mgmt-a · 10.1.1.21</text>
+<text x="1204" y="272" font-size="10.5" font-weight="400" fill="#5d6874" text-anchor="start" font-family="'IBM Plex Sans',system-ui,sans-serif">compte audit</text>
+<polyline points="1140,245 1190,245" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="990" y="293" width="150" height="70" rx="6" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
+<text x="1065" y="315" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">vSAN</text>
+<text x="1065" y="332" font-size="10.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">vsan :8080</text>
+<text x="1065" y="349" font-size="11" font-weight="600" fill="#0b6e7f" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">activé</text>
+<line x1="978" y1="328" x2="990" y2="328" stroke="#0b6e7f" stroke-width="2"/>
+<rect x="1190" y="293" width="285" height="70" rx="6" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
+<text x="1204" y="311" font-size="11.5" font-weight="600" fill="#1d232a" text-anchor="start" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">vc-wld01-a · 10.1.1.11</text>
+<text x="1204" y="324" font-size="10.5" font-weight="400" fill="#5d6874" text-anchor="start" font-family="'IBM Plex Sans',system-ui,sans-serif">compte lecture seule · par défaut</text>
+<text x="1204" y="342" font-size="11.5" font-weight="600" fill="#1d232a" text-anchor="start" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">vc-mgmt-a · 10.1.1.10</text>
+<text x="1204" y="355" font-size="10.5" font-weight="400" fill="#5d6874" text-anchor="start" font-family="'IBM Plex Sans',system-ui,sans-serif">compte lecture seule</text>
+<polyline points="1140,328 1190,328" fill="none" stroke="#0b6e7f" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="990" y="376" width="150" height="70" rx="6" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
+<text x="1065" y="398" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Log Insight</text>
+<text x="1065" y="415" font-size="10.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">loginsight :8080</text>
+<text x="1065" y="432" font-size="11" font-weight="600" fill="#0b6e7f" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">activé</text>
+<line x1="978" y1="411" x2="990" y2="411" stroke="#0b6e7f" stroke-width="2"/>
+<rect x="1190" y="376" width="285" height="70" rx="6" fill="#f4f6f8" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1332" y="416" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">aucun endpoint configuré</text>
+<line x1="1140" y1="411" x2="1190" y2="411" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="990" y="459" width="150" height="70" rx="6" fill="#fff" stroke="#1d232a" stroke-width="1.4"/>
+<text x="1065" y="481" font-size="12.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Python sandbox</text>
+<text x="1065" y="498" font-size="10.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">python-sandbox :16789</text>
+<text x="1065" y="515" font-size="11" font-weight="600" fill="#0b6e7f" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">activé</text>
+<line x1="978" y1="494" x2="990" y2="494" stroke="#0b6e7f" stroke-width="2"/>
+<rect x="1190" y="459" width="285" height="70" rx="6" fill="#f4f6f8" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1332" y="490" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">pas d'endpoint : exécute des scripts</text>
+<text x="1332" y="507" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">qui appellent les autres outils MCP</text>
+<line x1="1140" y1="494" x2="1190" y2="494" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="990" y="542" width="150" height="70" rx="6" fill="#f4f6f8" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1065" y="564" font-size="12.5" font-weight="600" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">NetOps</text>
+<text x="1065" y="581" font-size="10.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">netops :8081</text>
+<text x="1065" y="598" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">désactivé</text>
+<rect x="1190" y="542" width="285" height="70" rx="6" fill="#f4f6f8" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1332" y="573" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">VCF Operations for Networks</text>
+<text x="1332" y="590" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">non déployé dans le lab</text>
+<line x1="1140" y1="577" x2="1190" y2="577" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="990" y="625" width="150" height="70" rx="6" fill="#f4f6f8" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1065" y="647" font-size="12.5" font-weight="600" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Script assistant</text>
+<text x="1065" y="664" font-size="10.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">vcf-script-assistant</text>
+<text x="1065" y="681" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">désactivé</text>
+<rect x="1190" y="625" width="285" height="70" rx="6" fill="#f4f6f8" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1332" y="656" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">recherche dans la doc des SDK VCF</text>
+<text x="1332" y="673" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">désactivé</text>
+<line x1="1140" y1="660" x2="1190" y2="660" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1332" y="196" font-size="13.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Endpoints</text>
+<text x="1065" y="196" font-size="13.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">Serveurs MCP</text>
+<text x="1332" y="740" font-size="11.5" font-weight="600" fill="#1d232a" text-anchor="middle" font-family="'IBM Plex Sans',system-ui,sans-serif">CA de confiance dans le hub :</text>
+<text x="1332" y="757" font-size="11" font-weight="400" fill="#5d6874" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,Menlo,monospace">vcf-lab-vmca · vc-wld01-a-vmca</text>
+<line x1="40" y1="866" x2="80" y2="866" stroke="#0b6e7f" stroke-width="2"/>
+<text x="88" y="870" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="start" font-family="'IBM Plex Sans',system-ui,sans-serif">utilisé</text>
+<line x1="160" y1="866" x2="200" y2="866" stroke="#a3abb4" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="208" y="870" font-size="11.5" font-weight="400" fill="#5d6874" text-anchor="start" font-family="'IBM Plex Sans',system-ui,sans-serif">désactivé, ou sans endpoint ni données</text>
+</svg>

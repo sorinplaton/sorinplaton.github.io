@@ -1,5 +1,5 @@
 ---
-title: "VCF Agentic AI Hub sur Claude : installation, huit cas de dépannage par l'IA sur NSX, VKS et vSAN, et un cas en CLI"
+title: "VCF Agentic AI Hub sur Claude : installation et dépannage par l'IA"
 draft: false
 date: 2026-12-15
 description: "Le fling VCF Agentic AI Hub place des serveurs MCP pour NSX et d'autres composants VCF derrière une seule gateway, avec une connexion Keycloak et un contrôle de rôle à chaque appel d'outil. Cet article l'installe à côté d'un lab VCF 9.1 imbriqué, définit Claude comme fournisseur LLM de son portail via un petit relais, et pose cinq questions de dépannage aux assistants du portail : une alarme BGP sur un Tier-0 fédéré, la capacité des Edges, la préparation d'un upgrade NSX, une east-west gateway Istio et des clusters VKS qui n'envoient aucune métrique. Trois cas vSAN suivent, une fois l'agent vSAN doté d'un compte vCenter en lecture seule, puis l'assistant NetOps et ses outils. Un dernier cas se déroule en ligne de commande, avec Claude Code connecté via MCP : un distributed firewall qui n'applique rien."

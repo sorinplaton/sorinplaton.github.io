@@ -1,5 +1,5 @@
 ---
-title: "VCF Agentic AI Hub on Claude: install, eight AI troubleshooting cases across NSX, VKS and vSAN, and one CLI case"
+title: "VCF Agentic AI Hub on Claude: install and AI troubleshooting"
 draft: false
 date: 2026-12-15
 description: "The VCF Agentic AI Hub fling puts MCP servers for NSX and other VCF components behind one gateway, with Keycloak sign-in and a role check on every tool call. This post installs it next to a nested VCF 9.1 lab, sets Claude as the LLM provider of its portal through a small relay, and asks the portal's assistants five troubleshooting questions: a BGP alarm on a federated Tier-0, Edge capacity, NSX upgrade readiness, an Istio east-west gateway and VKS clusters that send no metrics. Three vSAN cases follow, once the vSAN agent has a read-only vCenter account, then the NetOps assistant and its tools. One more case runs from the command line, with Claude Code connected over MCP: a distributed firewall that enforces nothing."

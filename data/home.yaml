@@ -135,8 +135,8 @@ posts:
     layer: ops
     img: "vcf-agentic-ai-hub-claude-troubleshooting/portal-agents.webp"
     photo: true
-    en: "The VCF AI hub portal running on Claude, on five NSX and VKS cases, plus one CLI case over MCP."
-    fr: "Le portail du hub IA de VCF sur Claude, sur cinq cas NSX et VKS, plus un cas en CLI via MCP."
+    en: "The VCF AI hub portal running on Claude, on NSX, VKS and vSAN cases, plus one CLI case over MCP."
+    fr: "Le portail du hub IA de VCF sur Claude, sur des cas NSX, VKS et vSAN, plus un cas en CLI via MCP."
 
 strings:
   en:

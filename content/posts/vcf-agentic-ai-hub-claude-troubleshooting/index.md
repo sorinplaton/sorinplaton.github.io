@@ -19,7 +19,7 @@ This post installs the fling next to a nested VCF 9.1 lab and connects Claude to
 
 ## Installing the Agentic AI Hub fling
 
-The fling ships as one 17 GB zip. Inside are the installer for each platform, the runtime CLI (`vmsp`), the VCF services runtime OVA, and the VCF-AI component bundle. The installer deploys a single-node Kubernetes appliance on an existing vCenter, using a temporary bootstrap VM that it deletes at the end, then installs the component on top of it: Keycloak, the Envoy AI gateway, the MCP servers for NSX, VCF Operations for Networks and Logs, a Python sandbox, the script assistant and the built-in assistants.
+The fling ships as one 17 GB zip. Inside are the installer for each platform, the runtime CLI (`vmsp`), the VCF services runtime OVA, and the VCF-AI component bundle. The installer deploys a single-node Kubernetes appliance on an existing vCenter through a temporary bootstrap VM, which it deletes at the end. It then installs the component on top: Keycloak, the Envoy AI gateway, the MCP servers for NSX, VCF Operations for Networks and Logs, a Python sandbox, the script assistant and the built-in assistants.
 
 ### Where it runs in the lab
 
@@ -106,7 +106,7 @@ The CPU warning uses the previous hour's peak and does not block the run. Before
 
 ![Terminal capture of the deploy milestones taken from the installer log, from the preflight to the deletion of the bootstrap VM: 33 minutes for the runtime cluster, 17 for the component.](/images/vcf-agentic-ai-hub-claude-troubleshooting/term-timeline.webp)
 
-The runtime cluster took 33 minutes and the component 17. Most of the wait is the hand-over from the bootstrap VM to the new cluster, and the log is expected to stay silent for about ten minutes during that step.
+The runtime cluster took 33 minutes and the component 17. Most of the wait is the hand-over from the bootstrap VM to the new cluster, and the log stays silent for about ten minutes during that step.
 
 At the end, vCenter holds one appliance VM, `vcf-mgmt-…`, in a `vcf-ai-MMDD` folder and resource pool, plus the powered-off template. The work directory holds the cluster's `kubeconfig` and `vcf-ai-ca.crt`, the self-signed CA of the platform ingress.
 
@@ -130,7 +130,7 @@ The run ended at 0:52 with `Deployment completed successfully`. The cluster repo
 
 ![Terminal capture of the doctor report after the install: no critical finding and two warnings, one pod without resource requests and low CPU headroom on the host.](/images/vcf-agentic-ai-hub-claude-troubleshooting/term-doctor.webp)
 
-The clean-up step logged one error: it could not remove the bootstrap VM's address from the cluster's IP exclude list, because the jumphost resolved names through a DNS server that does not know `vcf-ai.site-a.vcf.lab`. The deploy still succeeded. 10.0.6.60 stays reserved. An installer host that resolves the platform FQDN before the run avoids the error.
+The clean-up step logged one error: it could not remove the bootstrap VM's address from the cluster's IP exclude list, because the jumphost resolved names through a DNS server that does not know `vcf-ai.site-a.vcf.lab`. The deploy still succeeded, and 10.0.6.60 stays reserved. An installer host that resolves the platform FQDN before the run avoids the error.
 
 Last, the lab pins the appliance VM to the R740 with a DRS should-run rule, and deletes the configuration file.
 
@@ -193,7 +193,7 @@ Three things are set in the portal at `https://vcf-ai.site-a.vcf.lab` before any
 
 Every NSX call passes two checks. The hub checks which tools the role of the calling user allows. NSX then checks the account stored in the endpoint. With an Auditor account, NSX refuses any change even if the hub lets one through, so a mistake in the hub's role mapping cannot alter NSX.
 
-The cost is the runbooks. Each diagnostic runbook is installed on NSX Manager before it runs, and an Auditor account may not install it (HTTP 403). The lab therefore moved the workload domain endpoint to `admin` once the runbooks were needed. From then on, only the hub's check protects that NSX Manager, which is why the Claude user keeps the VCF Viewer role.
+The Auditor account blocks the runbooks. Each diagnostic runbook is installed on NSX Manager before it runs, and an Auditor account may not install it (HTTP 403). The lab therefore moved the workload domain endpoint to `admin` once the runbooks were needed. From then on, only the hub's check protects that NSX Manager, which is why the Claude user keeps the VCF Viewer role.
 
 **A user for Claude.** Under Settings › User Management, the lab adds a local user `claude-ro` with the *VCF Viewer* role. The portal shows its temporary password once.
 
@@ -221,7 +221,7 @@ export NODE_EXTRA_CA_CERTS=~/vcf-ai-fling/work/vcf-ai-ca.crt
 claude mcp add --transport http vcf-ai https://vcf-ai.site-a.vcf.lab/mcp
 ```
 
-Inside Claude Code, `/mcp` lists the server as needing authentication. Choosing *Authenticate* opens the Keycloak login in a browser; after signing in as `claude-ro` and changing the temporary password, the browser returns to Claude Code and the tools load.
+Inside Claude Code, `/mcp` lists the server as needing authentication. Choosing *Authenticate* opens the Keycloak login in a browser. After signing in as `claude-ro` and changing the temporary password, the browser returns to Claude Code and the tools load.
 
 ![Claude Code after the login: /mcp reports the vcf-ai server as connected, and the first tool call lists the two NSX endpoints as healthy.](/images/vcf-agentic-ai-hub-claude-troubleshooting/cc-endpoints.webp)
 
@@ -279,7 +279,7 @@ The CLI case near the end of the post uses this connection.
 
 ## Running the portal assistants on Claude
 
-The hub's own portal, VCF Assistant, runs four built-in assistants that carry investigation plans, runbook steps and a fixed report format. They need an LLM provider on the appliance. This part sets Claude as that provider.
+The hub's own portal, VCF Assistant, runs four built-in assistants that carry investigation plans, runbook steps and a fixed report format. This part makes Claude their LLM provider.
 
 ### Provider types and what does not match
 
@@ -367,11 +367,11 @@ The first question, *List the NSX Manager endpoints and their health*, came back
 
 ## Troubleshooting in the portal: five AI cases
 
-The Broadcom post that introduces the hub lists network cases: a connection that fails between two applications, a flapping BGP peer, Edge capacity, NSX upgrade readiness and flow analysis. This part asks the portal's assistants about BGP, Edge capacity and upgrade readiness, and adds two cases from the lab's VKS clusters. Flow analysis is left out because it needs VCF Operations for Networks, which this lab does not run; the NetOps assistant that would answer it is described after the vSAN part. The connection that fails between two applications is the CLI case, near the end of the post.
+The Broadcom post that introduces the hub lists network cases: a connection that fails between two applications, a flapping BGP peer, Edge capacity, NSX upgrade readiness and flow analysis. This part asks the portal's assistants about BGP, Edge capacity and upgrade readiness, and adds two cases from the lab's VKS clusters. Flow analysis needs VCF Operations for Networks, which this lab does not run, so it is left out. The NetOps assistant that would answer it is described after the vSAN part. The connection that fails between two applications is the CLI case, near the end of the post.
 
 ### How the assistants work
 
-Each question goes to the Auto Orchestrator, which hands it to one of the four assistants. The assistants work in turns, and a question rarely gets its final answer in one. Connectivity questions go to a flow the portal calls the Datapath Troubleshooting Agent in its reports. With two NSX Managers configured, it first asks which one to use and waits for the word *confirm*; it repeats the question until it gets it. A runbook that installs on NSX is announced with its duration and waits for a yes. Each sensitive tool call stops on a permission prompt that shows the tool, the endpoint and the operation, with three choices: just this once, for this conversation, or always.
+Each question goes to the Auto Orchestrator, which hands it to one of the four assistants. The assistants work in turns, and a question rarely gets its final answer in one. Connectivity questions go to a flow the portal calls the Datapath Troubleshooting Agent in its reports. With two NSX Managers configured, it first asks which one to use and waits for the word *confirm*. It repeats the question until it gets it. A runbook that installs on NSX is announced with its duration and waits for a yes. Each sensitive tool call stops on a permission prompt that shows the tool, the endpoint and the operation, with three choices: just this once, for this conversation, or always.
 
 <figure class="themefig">
 <img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-assistants.svg" alt="A portal question goes to the Auto Orchestrator, which picks one assistant. nsx-query-agent calls the NSX server; vcf-networking-assistant calls NSX and the Python sandbox; vsan-agent calls vSAN; netops-assistant has no data source and its NetOps server is disabled. Every call crosses the Envoy AI gateway, which checks the user's role, and every assistant reasons with Claude through the LLM route.">
@@ -408,8 +408,6 @@ In the NSX Manager UI, filtered on the BGP event types, the `fed-t0` alarms are 
 ![NSX Manager, alarms filtered on BGP Down and RTEP BGP Down: the fed-t0 alarms are Resolved.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c2-nsx-alarms-bgp.webp)
 
 ![NSX Manager, Tier-0 Gateways list with one gateway, fed-t0, marked Global, Active Active.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c2-nsx-tier0.webp)
-
-> Reading the sessions of a federated Tier-0 through the hub needs the Global Manager registered as an endpoint.
 
 ### Case 2: Edge capacity
 
@@ -448,7 +446,7 @@ The workload domain NSX was upgraded to 9.1.2 three days before, so the question
 
 > Is nsx-wld01-a ready for an NSX upgrade? List anything that would block it. Do not start a precheck job.
 
-In one turn, the assistant notes first that the staged bundle is the running version, 9.1.2, with the last upgrade complete, and frames its findings for any future upgrade. The verdict is NO-GO:
+In one turn, the assistant notes that the staged bundle is the running version, 9.1.2, and that the last upgrade is complete. It frames its findings for the next upgrade. The verdict is NO-GO:
 
 | Finding | What it is in this lab |
 |---|---|
@@ -513,7 +511,7 @@ The two alarms are visible in the NSX Manager UI, filtered on the Load Balancer 
 
 ## Storage: the vSAN agent
 
-The hub also ships a vSAN assistant, `vsan-agent`, with an MCP server for vSAN; both are installed and switched off. The portal describes the assistant as covering OSA and ESA clusters: health alarms, inaccessible or degraded objects, disk and disk group failures, capacity and slack space, network connectivity, MTU and NIC flapping, and performance. The server needs a vCenter endpoint. This part adds the two lab vCenters and asks three questions about the workload domain cluster, `cluster-wld01-01a`.
+The hub also ships a vSAN assistant, `vsan-agent`, with an MCP server for vSAN. Both are installed and switched off. The portal describes the assistant as covering OSA and ESA clusters: health alarms, inaccessible or degraded objects, disk and disk group failures, capacity and slack space, network connectivity, MTU and NIC flapping, and performance. The server needs a vCenter endpoint. This part adds the two lab vCenters and asks three questions about the workload domain cluster, `cluster-wld01-01a`.
 
 ### What the vSAN server exposes
 
@@ -668,7 +666,7 @@ The NSX Manager UI shows the same as its API. With VPC objects shown, the Distri
 
 ### The same question in the portal
 
-Asked on December 16, with the drop policy gone and the two podinfo policies still in place, the portal's datapath assistant reached the symptom on its own. Its traceflow was delivered in both directions with no firewall step, it concluded that the distributed firewall enforces nothing on esx-05a, and it checked that the VPC's default-deny rule would drop this flow if it did. The `DfwRuleRealization` runbook reported the VPC rules as *invalid* in the control plane. The assistant blamed a realization failure and suggested restarting the host agent, after two turns and sixteen permission prompts, most of them for scripts in the Python sandbox.
+Asked on December 16, with the drop policy gone and the two podinfo policies still in place, the portal's datapath assistant reached the symptom on its own. Its traceflow was delivered in both directions with no firewall step, it concluded that the distributed firewall enforces nothing on esx-05a, and it checked that the VPC's default-deny rule would drop this flow if it did. The `DfwRuleRealization` runbook reported the VPC rules as *invalid* in the control plane. After two turns and sixteen permission prompts, most of them for scripts in the Python sandbox, the assistant blamed a realization failure and suggested restarting the host agent.
 
 ![VCF Assistant, firewall case: the final verdict that the distributed firewall does not enforce the VPC rules on esx-05a.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-dfw.webp)
 

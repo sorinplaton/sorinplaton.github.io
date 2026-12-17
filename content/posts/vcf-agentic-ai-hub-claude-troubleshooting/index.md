@@ -2,20 +2,20 @@
 title: "VCF Agentic AI Hub on Claude: install and AI troubleshooting"
 draft: false
 date: 2026-12-15
-description: "The VCF Agentic AI Hub fling puts MCP servers for NSX and other VCF components behind one gateway, with Keycloak sign-in and a role check on every tool call. This post installs it next to a nested VCF 9.1 lab, sets Claude as the LLM provider of its portal through a small relay, and asks the portal's assistants five troubleshooting questions: a BGP alarm on a federated Tier-0, Edge capacity, NSX upgrade readiness, an Istio east-west gateway and VKS clusters that send no metrics. Three vSAN cases follow, once the vSAN agent has a read-only vCenter account, then the NetOps assistant and its tools. One more case runs from the command line, with Claude Code connected over MCP: a distributed firewall that enforces nothing."
-summary: "The VCF Agentic AI Hub fling installed on a physical host in 52 minutes. Its portal runs on Claude once a relay adds what the hub's OpenAI-style calls leave out. The assistants answered five NSX and VKS cases in under six minutes per turn, stated what they could not see, and stopped at the edge of NSX. The vSAN agent, added with a read-only vCenter account, named every health warning and traced part of the datastore use to pod VMs left behind by a failing Supervisor deployment, while overstating how much. The one CLI case, with Claude Code over MCP, went past the hub to the host shell and found why no firewall rule was enforced: no firewall licence."
+description: "The VCF Agentic AI Hub fling puts MCP servers for NSX, vSAN and other VCF components behind one gateway, with Keycloak sign-in and a role check on every tool call. This post installs it next to a nested VCF 9.1 lab and connects Claude both ways: Claude Code over MCP, and Claude as the portal's LLM provider through a small relay. The portal's assistants work five NSX and VKS cases (a BGP alarm on a federated Tier-0, Edge capacity, NSX upgrade readiness, an Istio east-west gateway, VKS clusters that send no metrics), the vSAN agent works three (cluster health, what fills the datastore, the vSAN network), and the NetOps assistant is described. One case runs from the CLI with Claude Code: a distributed firewall that enforces nothing."
+summary: "The VCF Agentic AI Hub fling installed on a physical host in 52 minutes. Its portal runs on Claude once a relay adds what the hub's OpenAI-style calls leave out. The assistants answered five NSX and VKS cases, said what they could not see and stopped at the edge of NSX. The vSAN agent, given a read-only vCenter account, named every health warning and traced part of the datastore use to pod VMs left behind by a failing Supervisor deployment, while overstating how much. The NetOps assistant needs VCF Operations for Networks, which the lab does not run. The one CLI case, with Claude Code over MCP, went past the hub to the host shell and found why no firewall rule was enforced: no firewall licence."
 tags: ["VCF 9.1", "NSX", "AI", "MCP", "Claude", "Agentic AI Hub", "Troubleshooting", "VKS", "Istio", "vSAN", "Field notes"]
 categories: ["Field notes"]
 showToc: true
 tocOpen: false
 images: ["/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-capacity.webp"]
 params:
-  seoDescription: "VCF Agentic AI Hub fling on Claude: install, the portal assistants on NSX, VKS and vSAN troubleshooting cases, the NetOps assistant, and one CLI case with Claude Code over MCP."
+  seoDescription: "VCF Agentic AI Hub fling on Claude: install, NSX and VKS troubleshooting in the portal, vSAN agent setup and three vSAN cases, the NetOps assistant, and one CLI case with Claude Code over MCP."
 ---
 
-The VCF Agentic AI Hub is a fling, a free and unsupported preview. It puts MCP servers for NSX, VCF Operations for Networks and Logs, vSAN, a Python sandbox and a script assistant behind one gateway, with Keycloak for sign-in and a role check on every tool call. It also ships its own assistants, which need an LLM provider configured on the appliance.
+The VCF Agentic AI Hub is a fling, a free and unsupported preview. It puts MCP servers for NSX, VCF Operations for Networks and Logs, vSAN, a Python sandbox and a script assistant behind one gateway, with Keycloak for sign-in and a role check on every tool call. Its portal adds four assistants of its own, which need an LLM provider configured on the appliance.
 
-This post has five parts. The first installs the fling next to a nested VCF 9.1 lab. The second connects Claude to the hub in both directions, in two sections: Claude Code as an external MCP client, then Claude as the LLM provider of the hub's own portal, through a small relay. The third asks the portal's assistants five troubleshooting questions, three from the vendor's list and two from the lab's VKS clusters. The fourth configures the vSAN agent, asks it three storage questions and describes the NetOps assistant, which this lab cannot feed. The fifth is one case run from the command line with Claude Code, where the hub's tools run out and the host shell takes over. The post ends with what the hub is good for and where it stops.
+This post installs the fling next to a nested VCF 9.1 lab and connects Claude to it both ways: Claude Code as an MCP client, and Claude as the LLM provider of the hub's portal, through a small relay. The portal's assistants then work five NSX and VKS cases: a BGP alarm on a federated Tier-0, Edge capacity, NSX upgrade readiness, an Istio east-west gateway on VKS and VKS clusters that send no metrics. The vSAN agent is configured with a read-only vCenter account and asked about cluster health, what fills the datastore and the vSAN network. The NetOps assistant needs VCF Operations for Networks, which the lab does not run, so its section describes what it would read. The last case runs from the command line with Claude Code: a distributed firewall that enforces nothing, because NSX has no firewall licence.
 
 ## Installing the Agentic AI Hub fling
 
@@ -230,7 +230,7 @@ The first start opens the same Keycloak login.
 
 ### Giving Claude the context the portal assistants have
 
-An external client receives only the tools. The built-in assistants also carry investigation plans, domain prompts and guardrails, and those stay inside the hub. A short `CLAUDE.md` in the working directory closes most of that gap:
+An external client receives only the tools. The built-in assistants also carry investigation plans, domain prompts and guardrails, and those stay inside the hub. A short `CLAUDE.md` in the working directory gives Claude the lab context and the working rules:
 
 ```text
 # VCF lab: NSX investigations through the vcf-ai MCP server
@@ -342,9 +342,9 @@ A new provider starts disabled. Enabling it makes it the active one and disables
 
 ### First question
 
-The first question, *List the NSX Manager endpoints and their health*, came back correct in 9 seconds: both managers healthy on NSX 9.1.2. The relay log shows the shape of one portal turn, a routing call with a JSON schema, then the assistant's calls with its 15 tools. A local 4-billion-parameter model tried first on the same appliance took 3 min 7 s for this answer and got the BGP question of case 1 below wrong.
+The first question, *List the NSX Manager endpoints and their health*, came back correct: both managers healthy on NSX 9.1.2. The relay log shows the shape of one portal turn, a routing call with a JSON schema, then the assistant's calls with its 15 tools. A local 4-billion-parameter model, tried first on the same appliance, got the BGP question of case 1 below wrong.
 
-![VCF Assistant answering with Claude: both NSX Manager endpoints healthy on NSX 9.1.2, after 9 seconds of thinking.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-endpoints.webp)
+![VCF Assistant answering with Claude: both NSX Manager endpoints healthy on NSX 9.1.2.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-endpoints.webp)
 
 ## Troubleshooting in the portal: five AI cases
 
@@ -370,7 +370,7 @@ The workload domain has a federated Tier-0, `fed-t0` (AS 65110), whose Edges `ed
 
 > A BGP Down alarm was raised on Tier-0 gateway fed-t0 on nsx-wld01-a. Check the BGP sessions on edge-wld01-02a and tell me if the alarm is still valid.
 
-The first turn took 2 min 14 s and five permission prompts, all for `list` calls on NSX objects. `get_bgp_alarm_context` finds no open BGP or routing alarm on either manager. Every attempt to read the Tier-0 then fails: `/infra/tier-0s/fed-t0` is an invalid path on both managers, and the Tier-0 list is empty. The assistant reads the reason correctly. The Edge cluster `fed-ec-a` has inter-site forwarding enabled, so `fed-t0` is a federated object that lives under the Global Manager's `/global-infra`, and no Global Manager endpoint is configured in the hub.
+The first turn needed five permission prompts, all for `list` calls on NSX objects. `get_bgp_alarm_context` finds no open BGP or routing alarm on either manager. Every attempt to read the Tier-0 then fails: `/infra/tier-0s/fed-t0` is an invalid path on both managers, and the Tier-0 list is empty. The assistant reads the reason correctly. The Edge cluster `fed-ec-a` has inter-site forwarding enabled, so `fed-t0` is a federated object that lives under the Global Manager's `/global-infra`, and no Global Manager endpoint is configured in the hub.
 
 The second turn, after a yes, ran the BGP runbooks that do not need the Tier-0 object: the flap diagnostic returned no flap recorded on the Edge, and the utilization check found the datapath CPU at 0% and memory below 85%.
 
@@ -378,7 +378,7 @@ The second turn, after a yes, ran the BGP runbooks that do not need the Tier-0 o
 
 The verdict: the alarm is no longer valid, and the live session state cannot be read until a Global Manager endpoint is added. It lists the exact calls to run once that endpoint exists.
 
-The NSX Manager UI shows the same thing from the other side. Filtered on the BGP event types, the `fed-t0` alarms are Resolved, and the Tier-0 list carries the Global badge that keeps the gateway out of the hub's Tier-0 tools.
+In the NSX Manager UI, filtered on the BGP event types, the `fed-t0` alarms are Resolved, and the Tier-0 list carries the Global badge that keeps the gateway out of the hub's Tier-0 tools.
 
 ![NSX Manager, alarms filtered on BGP Down and RTEP BGP Down: the fed-t0 alarms are Resolved.](/images/vcf-agentic-ai-hub-claude-troubleshooting/c2-nsx-alarms-bgp.webp)
 
@@ -392,7 +392,7 @@ The workload domain routes its VPCs through two Virtual Network Appliance nodes,
 
 > Check VNA utilization
 
-The portal suggests this exact wording on its home page. The first answer, after 7.5 seconds, found no open datapath CPU or memory pool alarm and asked which VNA to analyse. The second named both and asked if a resize or a scale-out was needed; the assistant announced the `EdgeCapacity` runbook, about two minutes, and waited. The third turn, a yes, took 2 min 9 s.
+The portal suggests this exact wording on its home page. The first answer found no open datapath CPU or memory pool alarm and asked which VNA to analyse. The second message named both VNAs and asked if a resize or a scale-out was needed; the assistant announced the `EdgeCapacity` runbook and its expected duration, then waited. A yes in the third turn started it.
 
 | Node | HA state | Datapath CPU | Service CPU | Service memory | Highest memory pool |
 |---|---|---|---|---|---|
@@ -413,7 +413,7 @@ The workload domain NSX was upgraded to 9.1.2 three days before, so the question
 
 > Is nsx-wld01-a ready for an NSX upgrade? List anything that would block it. Do not start a precheck job.
 
-One turn, 1 min 17 s. The assistant notes first that the staged bundle is the running version, 9.1.2, with the last upgrade complete, and frames its findings for any future upgrade. The verdict is NO-GO:
+In one turn, the assistant notes first that the staged bundle is the running version, 9.1.2, with the last upgrade complete, and frames its findings for any future upgrade. The verdict is NO-GO:
 
 | Finding | What it is in this lab |
 |---|---|
@@ -436,7 +436,7 @@ Cases 4 and 5 are not on Broadcom's list. They come from the VKS clusters of the
 
 > Workloads in VKS cluster mesh-a call a service in mesh-b through the Istio east-west gateway at 10.200.200.34, TCP 15443. Check connectivity from the mesh-a worker node 10.17.17.68 to 10.200.200.34 port 15443 and the state of that load balancer.
 
-After *confirm*, the datapath assistant spent about four minutes and three permission prompts on endpoint discovery, then 1 min 32 s on the final turn. Its live trace captured five real packets of mesh traffic in two flows, from the worker node to the gateway address. The path is clear hop by hop: the packet enters the VPC router of `vpc-podinfo-demo-9r65t` on esx-07a, follows the route `10.200.200.34/32` to next hop `100.64.32.3`, is tunnelled from VTEP `10.1.3.132` to `10.1.3.131` and is delivered to the trunk port of `vna-wld01-02a` on esx-05a. The result is *partial path*, because the trace cannot follow the packet inside the VNA, and no return packet was captured.
+After *confirm* and three permission prompts during endpoint discovery, the datapath assistant ran a live trace. It captured five real packets of mesh traffic in two flows, from the worker node to the gateway address. The trace shows the path hop by hop: the packet enters the VPC router of `vpc-podinfo-demo-9r65t` on esx-07a, follows the route `10.200.200.34/32` to next hop `100.64.32.3`, is tunnelled from VTEP `10.1.3.132` to `10.1.3.131` and is delivered to the trunk port of `vna-wld01-02a` on esx-05a. The result is *partial path*, because the trace cannot follow the packet inside the VNA, and no return packet was captured.
 
 It then found the virtual server `mesh-b-9fcc008200932b2d1aa55_15443_TCP` in the VPC load balancer inventory: VIP `10.200.200.34:15443`, enabled, realized, created for a Kubernetes Service of type LoadBalancer, with the three companion ports on the same address.
 
@@ -456,7 +456,7 @@ Nobody staged this fault. It was noted on December 14: Telegraf in the VKS clust
 
 > VKS clusters send no metrics: Telegraf times out posting to 10.1.8.136 port 10093. What is wrong with that load balancer virtual server?
 
-The first turn took 45 seconds. The assistant found the virtual server `workload-metrics-loadbalancer_10093_TCP` in the VPC `vmware-system-supervisor-services-vpc`: enabled, realized, and DOWN at runtime. Its pool is DOWN too, with no members, no member group and no health monitor. The second turn confirmed it and added a detail: the pool has been revised 322 times, so a controller keeps managing it, yet it holds nothing.
+In the first turn, the assistant found the virtual server `workload-metrics-loadbalancer_10093_TCP` in the VPC `vmware-system-supervisor-services-vpc`: enabled, realized, and DOWN at runtime. Its pool is DOWN too, with no members, no member group and no health monitor. The second turn confirmed it and added a detail: the pool has been revised 322 times, so a controller keeps managing it, yet it holds nothing.
 
 ![VCF Assistant, VKS metrics case: the load balancer virtual server on 10.1.8.136:10093 is DOWN because its pool has no members.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-vks.webp)
 
@@ -498,7 +498,7 @@ The relay needed one more change. The vSAN agent sends `temperature` and `top_p`
 
 > What is the current health status of the vSAN cluster cluster-wld01-01a on vc-wld01-a? List any failed health checks and what they mean.
 
-One turn, 1 min 25 s. The cluster runs vSAN 9.1.2 OSA, with a health score of 97: 45 of 49 checks pass, and three warn. The on-disk format is below version 25 on all nine disks, the PVSCSI controller is not on the compatibility guide (so four dependent controller checks are skipped), and the performance service is disabled. A second turn, after a yes, added the host roles (esx-07a master, esx-06a backup), the disk layout (one 90 GiB cache disk and two 450 GiB capacity disks per host) and the capacity breakdown.
+The first turn reports a vSAN 9.1.2 OSA cluster with a health score of 97: 45 of 49 checks pass, and three warn. The on-disk format is below version 25 on all nine disks, the PVSCSI controller is not on the compatibility guide (so four dependent controller checks are skipped), and the performance service is disabled. A second turn, after a yes, added the host roles (esx-07a master, esx-06a backup), the disk layout (one 90 GiB cache disk and two 450 GiB capacity disks per host) and the capacity breakdown.
 
 ![VCF Assistant, vSAN health case: the performance service warning, the CEIP notice and a summary table of priority actions.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-vsan-health.webp)
 
@@ -512,7 +512,7 @@ The assistant read the controller warning as expected in a nested lab and kept i
 
 > Why is the vSAN datastore on cluster-wld01-01a filling up and what is consuming the space? Include the capacity trend and how much room is left before vSAN slack space is at risk.
 
-The two turns took 2 min 54 s and 7 min 34 s; the second is the longest turn of the post. The datastore holds 1.52 TiB of 2.64 TiB, 57.7%, with no snapshot space. Virtual disks take 1.14 TiB and VM namespaces 251 GiB. No trend is available: the historical capacity call fails with *Stats primary cannot be found in the cluster*, a consequence of the performance service that case 6 found disabled.
+The datastore holds 1.52 TiB of 2.64 TiB, 57.7%, with no snapshot space. Virtual disks take 1.14 TiB and VM namespaces 251 GiB. No trend is available: the historical capacity call fails with *Stats primary cannot be found in the cluster*, a consequence of the performance service that case 6 found disabled.
 
 In the second turn the assistant listed the VMs and found 363 of them powered off, most named `metrics-aggregator-6ddb867dfb-*` or `auto-attach-*`. The `metrics-aggregator` VMs are vSphere Pods of the Supervisor deployment from case 5, the metrics receiver that fails on its missing TLS Secret. The assistant also reported 84 unassociated vSAN objects, 57 disks and 27 namespaces, with a thin-provisioned logical size of 8 TiB.
 
@@ -528,7 +528,7 @@ The slack space part needs a second reading. The assistant's own formula put the
 
 > Check the vSAN network on cluster-wld01-01a: vmkernel adapters, MTU, partitions, and any NIC flapping on the hosts.
 
-The first turn, 2 min 22 s, read the network part of the health checks: a vSAN vmknic on every host, the large packet ping passed for vSAN and vMotion, no partition, unicast connectivity and latency within range, and no TSO, LACP or duplicate IP issue. The second turn tried the three checks the health service does not cover, and reported each one as not run, with the reason.
+The first turn read the network part of the health checks: a vSAN vmknic on every host, the large packet ping passed for vSAN and vMotion, no partition, unicast connectivity and latency within range, and no TSO, LACP or duplicate IP issue. The second turn tried the three checks the health service does not cover, and reported each one as not run, with the reason.
 
 ![VCF Assistant, vSAN network case: the final table, every vCenter health check green and three checks not run, with the verdict healthy with coverage gaps.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-vsan-network.webp)
 
@@ -537,7 +537,7 @@ The first turn, 2 min 22 s, read the network part of the health checks: a vSAN v
 | vmkernel adapter detail, live ping between hosts | The tools need each ESXi host registered as an endpoint of type `esxi-host`, and only the two vCenters are |
 | NIC flapping (*NIC Link is Down* in the kernel log) | The Log Insight server is enabled in the hub but has no endpoint |
 
-The verdict, healthy with two coverage gaps, matches the hub's configuration. Two minutes after the answer, vCenter raised a *Network latency check* alarm on the cluster, next to CPU alarms on esx-06a and esx-07a. The health check is a reading at one moment, and the three nested hosts share physical hardware.
+The verdict, healthy with two coverage gaps, matches the hub's configuration. After the answer, vCenter raised a *Network latency check* alarm on the cluster, next to CPU alarms on esx-06a and esx-07a: the health check is a reading at one moment, and the three nested hosts share physical hardware.
 
 ## The NetOps assistant
 
@@ -545,7 +545,7 @@ The `netops-assistant` answers flow questions: dropped or allowed traffic, traff
 
 Its tool set is small and read-only: `get_flows`, `get_flows_paginated`, `get_flow_summary`, `get_top_talkers`, `get_unprotected_flows` (flows that no firewall rule covers), `search_ql` for the product's search language, and `get_version`. The admission policy removes `raw_api` and `entity_crud`, so it cannot change anything in VCF Operations for Networks either. Its endpoint form is the same as the vSAN one: an address, an account and the certificate check.
 
-This lab does not run VCF Operations for Networks, so the assistant has nothing to read. Asked one of the portal's own suggestions, it answers in under three seconds and points at the server that is switched off.
+This lab does not run VCF Operations for Networks, so the assistant has nothing to read. Asked one of the portal's own suggestions, it replies that the VCF Operations for Networks tools are not available and points at the server that is switched off.
 
 ![VCF Assistant answering "How many flows were dropped in the last 7 days?": the VCF Operations for Networks tools are not available, enable the MCP server under Settings.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-netops-flows.webp)
 
@@ -555,7 +555,7 @@ Two cases of this post show where it would fit. In the CLI case, flow records wo
 
 The one case run from the command line uses Claude Code connected to the hub's MCP endpoint, as set up earlier. It is the first network case of Broadcom's list, a connection between two applications. Unlike the portal, Claude Code can carry on outside the hub when the hub's tools run out, with SSH and the NSX API, if its user allows it.
 
-Claude Code sees the NSX, Log Insight and Python sandbox tool sets. Two tool limits showed up in the first minutes. `list_vms` calls a vCenter path on NSX Manager and returns 404; `search` with `resource_type:VirtualMachine` gives the same inventory. The connectivity check cannot resolve a VM that has no NSX-managed IP address; passing the source and destination IP works.
+Claude Code sees the NSX, Log Insight and Python sandbox tool sets. Two tool limits showed up early. `list_vms` calls a vCenter path on NSX Manager and returns 404; `search` with `resource_type:VirtualMachine` gives the same inventory. The connectivity check cannot resolve a VM that has no NSX-managed IP address; passing the source and destination IP works.
 
 ### Tracing a flow that a policy should drop
 
@@ -603,7 +603,7 @@ The NSX Manager UI shows the same as its API. With VPC objects shown, the Distri
 
 ### The same question in the portal
 
-Asked on December 16, with the drop policy gone and the two podinfo policies still in place, the portal's datapath assistant reached the symptom on its own. Its traceflow was delivered in both directions with no firewall step, it concluded that the distributed firewall enforces nothing on esx-05a, and it checked that the VPC's default-deny rule would drop this flow if it did. The `DfwRuleRealization` runbook reported the VPC rules as *invalid* in the control plane. The assistant blamed a realization failure and suggested restarting the host agent, after 5 min 34 s and 3 min 4 s over two turns and sixteen permission prompts, most of them for scripts in the Python sandbox.
+Asked on December 16, with the drop policy gone and the two podinfo policies still in place, the portal's datapath assistant reached the symptom on its own. Its traceflow was delivered in both directions with no firewall step, it concluded that the distributed firewall enforces nothing on esx-05a, and it checked that the VPC's default-deny rule would drop this flow if it did. The `DfwRuleRealization` runbook reported the VPC rules as *invalid* in the control plane. The assistant blamed a realization failure and suggested restarting the host agent, after two turns and sixteen permission prompts, most of them for scripts in the Python sandbox.
 
 ![VCF Assistant, firewall case: the final verdict that the distributed firewall does not enforce the VPC rules on esx-05a.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-dfw.webp)
 
@@ -611,10 +611,10 @@ The symptom and the host were right. The cause, no firewall licence, sits in the
 
 ## What the hub is good for, and its limits
 
-On Claude, the portal's assistants turned NSX state into a located answer in under six minutes per turn. They follow a plan, confirm before a runbook, ask before each sensitive call and report with an evidence table. In case 2 they returned a per-gateway capacity breakdown that the NSX UI does not show, and in case 5 two load balancer objects led straight to the Supervisor. The runbooks only run when the NSX endpoint uses an account allowed to install them, which in this lab meant `admin` on the workload domain endpoint, with the hub's role check as the only guard.
+On Claude, the portal's assistants follow a plan, confirm before a runbook, ask before each sensitive call and report with an evidence table. In case 2 they returned a per-gateway capacity breakdown that the NSX UI does not show, and in case 5 two load balancer objects led straight to the Supervisor. The runbooks only run when the NSX endpoint uses an account allowed to install them, which in this lab meant `admin` on the workload domain endpoint, with the hub's role check as the only guard.
 
-The assistants share the hub's limits. The Tier-0 tools do not read a federated Tier-0 under `/global-infra`, CLI over SSH is blocked for every role, and the hub has no Kubernetes or Istio tools, so cases 4 and 5 ended at the edge of NSX and the CLI case needed the host shell. Twice a clean NSX view left out what mattered: realized policies that no host enforced, and a load balancer pool with no health monitor that cannot tell whether anything answers behind it.
+The assistants share the hub's limits. The Tier-0 tools do not read a federated Tier-0 under `/global-infra`, CLI over SSH is blocked for every role, and the hub has no Kubernetes or Istio tools, so cases 4 and 5 ended at the edge of NSX and the CLI case needed the host shell. Twice the NSX view looked clean while the fault sat elsewhere: realized policies that no host enforced, and a load balancer pool with no health monitor that cannot tell whether anything answers behind it.
 
-The vSAN agent worked the same way on storage. With a read-only vCenter account and no ESXi or Log Insight endpoint, it named every health warning correctly, said which checks it could not run, and found the stale pod VMs behind part of the datastore use. It also overstated that lead and contradicted its own health checks on slack space, so its figures need the same check as any first reading. The NetOps assistant needs VCF Operations for Networks and stays idle without it.
+With a read-only vCenter account and no ESXi or Log Insight endpoint, the vSAN agent named every health warning correctly, said which checks it could not run, and found the stale pod VMs behind part of the datastore use. It also overstated that lead and contradicted its own health checks on slack space, so its figures need checking against vCenter. The NetOps assistant needs VCF Operations for Networks and stays idle without it.
 
-The portal had to be adapted to run on Claude. The hub has no Anthropic provider type, and its health probe and routing call do not match Anthropic's OpenAI-compatible endpoint, so a small relay sits between them. Claude Code needs no such relay: it connects to the MCP endpoint with an OAuth sign-in, gets only the tools, and can leave the hub when the tools run out, which is how the CLI case found the missing licence.
+The hub has no Anthropic provider type, and its health probe and routing call do not match Anthropic's OpenAI-compatible endpoint, so the portal needs a small relay to run on Claude. Claude Code needs no relay: it connects to the MCP endpoint with an OAuth sign-in, gets only the tools, and can leave the hub when the tools run out, which is how the CLI case found the missing licence.

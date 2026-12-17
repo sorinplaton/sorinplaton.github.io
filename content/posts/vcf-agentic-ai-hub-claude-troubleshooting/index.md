@@ -25,7 +25,10 @@ The fling ships as one 17 GB zip. Inside are the installer for each platform, th
 
 The installer warns against nested ESXi. The appliance runs etcd, and a nested host adds a second hypervisor under every write and every vCPU. The lab therefore deploys the appliance through the outer vCenter onto the physical Dell R740, outside the Holodeck domains. This placement also keeps the appliance running when the nested lab is shut down.
 
-![Where the hub runs: the jumphost, the outer vCenter and the upstream router on the 10.0.4.0/22 lab network, the three appliance VMs and the VIP on the Dell R740, and the holorouter as the appliance's gateway to the Holodeck lab in 10.1.1.0/24.](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-placement.en.svg)
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-placement.svg" alt="Where the hub runs. ubuntu-jump 10.0.6.27, the upstream router 10.0.4.1 and the outer vCenter vcsa8.corp.local 10.0.6.21 connect to the MikroTik CRS309 10.0.6.77 on the lab network 10.0.4.0/22. Below it, the Dell R740, ESXi 10.0.6.5, runs the three appliance VMs 10.0.6.60 to .62 with the platform VIP 10.0.6.63, and the holorouter 10.0.6.33 leads to the Holodeck lab 10.1.1.0/24 with nsx-wld01-a, nsx-mgmt-a, vc-wld01-a and vc-mgmt-a.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-placement.dark.svg" alt="Where the hub runs. ubuntu-jump 10.0.6.27, the upstream router 10.0.4.1 and the outer vCenter vcsa8.corp.local 10.0.6.21 connect to the MikroTik CRS309 10.0.6.77 on the lab network 10.0.4.0/22. Below it, the Dell R740, ESXi 10.0.6.5, runs the three appliance VMs 10.0.6.60 to .62 with the platform VIP 10.0.6.63, and the holorouter 10.0.6.33 leads to the Holodeck lab 10.1.1.0/24 with nsx-wld01-a, nsx-mgmt-a, vc-wld01-a and vc-mgmt-a.">
+</figure>
 
 | Requirement | Fling | Lab value |
 |---|---|---|
@@ -143,7 +146,10 @@ At the first login it asks for an LLM provider and MCP servers before its own as
 
 The hub offers two ways in. An external MCP client such as Claude Code talks straight to the MCP servers through the hub's gateway and needs no LLM on the appliance. The hub's own portal runs built-in assistants, which need an LLM provider configured on the appliance. This part connects Claude Code, and the next part makes Claude the portal's provider.
 
-![Topology of the hub in the lab: Claude Code and the browser on the jumphost, Keycloak, the portal and its four assistants, the Envoy AI gateway with its MCP and LLM routes, the six MCP servers and their endpoints, and the Claude relay to the Anthropic API.](/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-topology.en.svg)
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-access.svg" alt="Two ways into the hub. Claude Code on ubuntu-jump 10.0.6.27 signs in with Keycloak and calls the gateway's MCP route with an OAuth token. The browser opens the portal, whose assistants use the MCP route for tools and the LLM route for the model. The LLM route calls the Claude relay on 10.0.6.27:8443, which forwards to api.anthropic.com. The MCP route leads to the MCP servers and their endpoints: two NSX Managers and two vCenters.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-access.dark.svg" alt="Two ways into the hub. Claude Code on ubuntu-jump 10.0.6.27 signs in with Keycloak and calls the gateway's MCP route with an OAuth token. The browser opens the portal, whose assistants use the MCP route for tools and the LLM route for the model. The LLM route calls the Claude relay on 10.0.6.27:8443, which forwards to api.anthropic.com. The MCP route leads to the MCP servers and their endpoints: two NSX Managers and two vCenters.">
+</figure>
 
 ![Agents page of the portal with the four built-in agents: netops-assistant, nsx-query-agent, vcf-networking-assistant and vsan-agent.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-agents.webp)
 
@@ -164,6 +170,11 @@ Tool names are prefixed with the server they come from, for example `nsx__get_bg
 ### Preparing the hub
 
 Three things are set in the portal at `https://vcf-ai.site-a.vcf.lab` before any client connects.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-endpoints.svg" alt="MCP servers and their endpoints. NSX calls nsx-wld01-a 10.1.1.24 with account admin, the default, and nsx-mgmt-a 10.1.1.21 with account audit. vSAN calls vc-wld01-a 10.1.1.11, the default, and vc-mgmt-a 10.1.1.10 with a read-only account. Log Insight is enabled with no endpoint, the Python sandbox needs none, NetOps and the script assistant are disabled. The hub trusts vcf-lab-vmca and vc-wld01-a-vmca.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-endpoints.dark.svg" alt="MCP servers and their endpoints. NSX calls nsx-wld01-a 10.1.1.24 with account admin, the default, and nsx-mgmt-a 10.1.1.21 with account audit. vSAN calls vc-wld01-a 10.1.1.11, the default, and vc-mgmt-a 10.1.1.10 with a read-only account. Log Insight is enabled with no endpoint, the Python sandbox needs none, NetOps and the script assistant are disabled. The hub trusts vcf-lab-vmca and vc-wld01-a-vmca.">
+</figure>
 
 **Certificates.** The MCP servers verify the appliances they call. The lab CA and the NSX Manager certificates are uploaded on the Certificates page. Without them, an endpoint shows *TLS verification failed*.
 
@@ -361,6 +372,11 @@ The Broadcom post that introduces the hub lists network cases: a connection that
 ### How the assistants work
 
 Each question goes to the Auto Orchestrator, which hands it to one of the four assistants. The assistants work in turns, and a question rarely gets its final answer in one. Connectivity questions go to a flow the portal calls the Datapath Troubleshooting Agent in its reports. With two NSX Managers configured, it first asks which one to use and waits for the word *confirm*; it repeats the question until it gets it. A runbook that installs on NSX is announced with its duration and waits for a yes. Each sensitive tool call stops on a permission prompt that shows the tool, the endpoint and the operation, with three choices: just this once, for this conversation, or always.
+
+<figure class="themefig">
+<img class="fig-light" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-assistants.svg" alt="A portal question goes to the Auto Orchestrator, which picks one assistant. nsx-query-agent calls the NSX server; vcf-networking-assistant calls NSX and the Python sandbox; vsan-agent calls vSAN; netops-assistant has no data source and its NetOps server is disabled. Every call crosses the Envoy AI gateway, which checks the user's role, and every assistant reasons with Claude through the LLM route.">
+<img class="fig-dark" src="/images/vcf-agentic-ai-hub-claude-troubleshooting/diagram-assistants.dark.svg" alt="A portal question goes to the Auto Orchestrator, which picks one assistant. nsx-query-agent calls the NSX server; vcf-networking-assistant calls NSX and the Python sandbox; vsan-agent calls vSAN; netops-assistant has no data source and its NetOps server is disabled. Every call crosses the Envoy AI gateway, which checks the user's role, and every assistant reasons with Claude through the LLM route.">
+</figure>
 
 ![VCF Assistant permission prompt before an NSX tool call: the tool, the endpoint, the operation list, and a choice between this once, this conversation and always.](/images/vcf-agentic-ai-hub-claude-troubleshooting/portal-claude-approval.webp)
 

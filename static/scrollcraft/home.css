@@ -198,3 +198,64 @@ body.home { background: var(--sc-canvas); color: var(--sc-ink); }
 .plate__links { padding-top: var(--sc-3) !important; }
 .plate__small { margin: 0; font-size: var(--sc-t-xs); color: var(--sc-ink-soft); }
 
+
+
+/* ---- 5 · colour pass: one hue per layer, used in the stack, the index and the rows ---- */
+:root { --c-ops: #a86a00; --c-vcfa: #6a4fc4; --c-vks: #0d8573; --c-nsx: #0f5fb5; --c-vsphere: #b0503a; --c: var(--sc-ink-soft); }
+:root[data-theme="dark"] { --c-ops: #e0a84a; --c-vcfa: #ab8ee8; --c-vks: #45c1a7; --c-nsx: #6ba9f0; --c-vsphere: #e8937c; }
+[data-layer="ops"], [data-filter="ops"] { --c: var(--c-ops); }
+[data-layer="vcfa"], [data-filter="vcfa"] { --c: var(--c-vcfa); }
+[data-layer="vks"], [data-filter="vks"] { --c: var(--c-vks); }
+[data-layer="nsx"], [data-filter="nsx"] { --c: var(--c-nsx); }
+[data-layer="vsphere"], [data-filter="vsphere"] { --c: var(--c-vsphere); }
+
+/* paper: a faint dot grid behind the opening and the stack */
+.exhibit, .build { background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--sc-ink) 9%, transparent) 1px, transparent 1.5px); background-size: 28px 28px; }
+.build { -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+
+/* opening */
+.kicker { margin: 0 0 var(--sc-4); font-size: var(--sc-t-xs); letter-spacing: .14em; text-transform: uppercase; color: var(--c-vks); }
+.exhibit__title { font-weight: 700; }
+.latest { display: inline-grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sc-3); max-width: 34rem; margin-top: var(--sc-6); padding: .7rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--sc-surface); text-decoration: none !important; box-shadow: 0 1px 2px hsl(var(--sc-shadow-color) / .06), 0 8px 24px -12px hsl(var(--sc-shadow-color) / .18); transition: border-color var(--sc-d-fast) var(--sc-ease-out), transform var(--sc-d-fast) var(--sc-ease-out); }
+.latest:hover { border-color: var(--c-vks); transform: translateY(-1px); }
+.latest__k { font-size: var(--sc-t-xs); letter-spacing: .1em; text-transform: uppercase; color: var(--c-vks); white-space: nowrap; }
+.latest__t { color: var(--sc-ink); font-weight: 600; font-size: var(--sc-t-sm); line-height: 1.35; }
+.latest__a { color: var(--c-vks); transition: transform var(--sc-d-fast) var(--sc-ease-out); }
+.latest:hover .latest__a { transform: translateX(3px); }
+.host .ink > rect:first-child { fill: var(--sc-surface); }
+.host .ink > circle { stroke: var(--c-vks); fill: color-mix(in oklab, var(--c-vks) 30%, transparent); }
+
+/* the stack: each layer drawn in its hue, with a tint that arrives as the outline closes */
+.layer:not([data-layer="host"]) .ink { stroke: var(--c); }
+.layer .draw > rect:first-child { fill: var(--c); fill-opacity: calc(var(--q) * .07); }
+.layer[data-layer="host"] .draw > rect:first-child { fill: var(--sc-ink); fill-opacity: .03; }
+.layer:not([data-layer="host"]) .leader { stroke: var(--c); }
+@media (prefers-reduced-motion: reduce) { .layer .draw > rect:first-child { fill-opacity: .07; } }
+
+/* the index: bars in the layer's hue */
+.index__btn .index__bar { border-color: var(--c); }
+.index__btn[aria-current="true"] .index__bar { background: color-mix(in oklab, var(--c) 26%, transparent); border-color: var(--c); }
+.index__btn[aria-pressed="true"] .index__bar { background: var(--c); border-color: var(--c); }
+.index__btn:hover .index__bar { background: color-mix(in oklab, var(--c) 14%, transparent); }
+.index__btn[aria-pressed="true"]:hover .index__bar { background: var(--c); }
+
+/* the rows */
+.list__count { display: inline-block; padding: .15em .7em; border: 1px solid var(--line); border-radius: 99px; font-family: var(--sc-font-mono); font-size: var(--sc-t-xs); vertical-align: middle; }
+.row { position: relative; padding-inline: var(--sc-4); margin-inline: calc(-1 * var(--sc-4)); border-radius: 8px; transition: background-color var(--sc-d-fast) var(--sc-ease-out); }
+.row::before { content: ""; position: absolute; left: 0; top: var(--sc-5); bottom: var(--sc-5); width: 2px; border-radius: 2px; background: var(--c); transform: scaleY(0); transform-origin: top; transition: transform var(--sc-d-fast) var(--sc-ease-out); }
+.row:hover, .row:focus-within { background: color-mix(in oklab, var(--c) 6%, transparent); }
+.row:hover::before, .row:focus-within::before { transform: scaleY(1); }
+.row__meta { font-family: var(--sc-font-mono); font-size: var(--sc-t-xs); gap: 4px; letter-spacing: .01em; }
+.row__layer { color: var(--c); font-weight: 500; }
+.row__title a::after { content: ""; position: absolute; inset: 0; }
+.row__title a:hover { color: var(--c); text-decoration: none; }
+.row:hover .row__title a { color: var(--c); }
+@media (prefers-reduced-motion: reduce) { .row, .row::before, .latest, .latest__a { transition: none; } }
+@media (max-width: 860px) {
+  .row { padding-inline: var(--sc-3); margin-inline: calc(-1 * var(--sc-3)); }
+  .row::before { top: var(--sc-4); bottom: var(--sc-4); }
+  .latest { margin-top: var(--sc-5); }
+}
+
+/* the plate: a ruled card instead of loose lines */
+.plate__wrap { border-top: 1px solid var(--line); padding-top: var(--sc-6); }

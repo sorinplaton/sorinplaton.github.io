@@ -60,8 +60,12 @@
   <section class="exhibit sc-section" data-sc-act="flow">
     <div class="sc-wrap exhibit__grid">
       <div class="exhibit__copy sc-stack" data-sc-in data-sc-stagger="60">
+        <p class="kicker mono">{{ $t.hero_kicker }}</p>
         <h1 class="exhibit__title">{{ site.Params.homeInfoParams.Title }}</h1>
         <p class="label"><span class="label__k">{{ $t.exhibit_name }}.</span> {{ $t.exhibit_line }}</p>
+        {{- with index $posts.ByDate.Reverse 0 }}
+        <a class="latest" href="{{ .RelPermalink }}"><span class="latest__k mono">{{ $t.latest }}</span><span class="latest__t">{{ .Title }}</span><span class="latest__a" aria-hidden="true">→</span></a>
+        {{- end }}
       </div>
       <figure class="exhibit__fig" aria-hidden="true">
         <svg class="host" viewBox="0 0 560 300" role="presentation">
@@ -173,7 +177,7 @@
           {{- $m := index $d.posts $key }}
           {{- $lname := "" }}{{ with $m }}{{ range $d.layers }}{{ if eq .id $m.layer }}{{ $lname = (index . $lang).name }}{{ end }}{{ end }}{{ end }}
           <li class="row" data-layer="{{ with $m }}{{ .layer }}{{ end }}">
-            <p class="row__meta"><time datetime="{{ $p.Date.Format "2006-01-02" }}">{{ $p.Date | time.Format ":date_medium" }}</time><span>{{ $p.ReadingTime }} {{ $t.min }}</span>{{ with $lname }}<span>{{ . }}</span>{{ end }}</p>
+            <p class="row__meta"><time datetime="{{ $p.Date.Format "2006-01-02" }}">{{ $p.Date | time.Format ":date_medium" }}</time><span>{{ $p.ReadingTime }} {{ $t.min }}</span>{{ with $lname }}<span class="row__layer">{{ . }}</span>{{ end }}</p>
             <div class="row__main">
               <h3 class="row__title"><a href="{{ $p.RelPermalink }}">{{ $p.Title }}</a></h3>
               <p class="row__line">{{ with $m }}{{ index . $lang }}{{ else }}{{ $p.Summary | plainify | truncate 160 }}{{ end }}</p>

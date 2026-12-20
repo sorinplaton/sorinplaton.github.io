@@ -26,9 +26,16 @@ The posts here are field notes on VCF, end to end:
 - Holodeck: the nested VCF 9.1 lab all of the above is built on. It puts the whole
   stack on one host, which makes it easy to tear down and rebuild as often as an idea needs.
 
-Everything is written up as working configs with the traps called out, because that's
+Everything is written up as working configs with the things to watch called out, because that's
 what Sorin wished existed when searching for answers. If a post says a config works, it ran
 on the Holodeck first.
+
+This is a personal blog. The content and opinions are the author's own and do not
+represent any employer, past or present.
+
+Claude, an AI assistant, helps with drafting, translation, diagrams and some of the
+automation code. The lab work, the tests and the conclusions are the author's, and every
+post is reviewed before it goes out.
 
 Based in Quebec. Posts are in English and French, and Sorin answers questions in either language.
 

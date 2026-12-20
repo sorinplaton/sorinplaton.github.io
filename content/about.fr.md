@@ -27,9 +27,16 @@ Vous trouverez ici des notes de terrain sur VCF, de bout en bout :
   pile tient sur un seul hôte, ce qui permet de la démolir et de la reconstruire aussi
   souvent qu'une idée l'exige.
 
-Tout est rédigé sous forme de configurations qui fonctionnent, avec les pièges signalés,
+Tout est rédigé sous forme de configurations qui fonctionnent, avec les points d'attention signalés,
 parce que c'est ce que Sorin aurait voulu trouver en cherchant des réponses. Si un article
 dit qu'une configuration fonctionne, elle a d'abord tourné sur le Holodeck.
+
+Ce blog est personnel. Le contenu et les opinions sont ceux de l'auteur et ne
+représentent aucun employeur, passé ou présent.
+
+Claude, un assistant IA, aide à la rédaction, à la traduction, aux diagrammes et à une partie
+du code d'automatisation. Le travail de lab, les tests et les conclusions sont ceux de l'auteur,
+et chaque article est relu avant sa mise en ligne.
 
 Basé au Québec. Les articles sont en anglais et en français, et Sorin répond aux questions dans les deux langues.
 

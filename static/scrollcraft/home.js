@@ -8,10 +8,15 @@
 
   // Theme toggle, same storage key as PaperMod so the choice follows the reader into posts.
   var tgl = document.querySelector("[data-theme-toggle]");
+  // Run a change to the page as a view transition; without them, or with reduced motion, just run it.
+  function swap(fn) {
+    if (!document.startViewTransition || reduced) { fn(); return; }
+    document.startViewTransition(fn);
+  }
   if (tgl) tgl.addEventListener("click", function () {
     var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
     try { localStorage.setItem("pref-theme", next); } catch (e) {}
+    swap(function () { document.documentElement.setAttribute("data-theme", next); });
   });
 
   if (window.ScrollCraft) window.ScrollCraft.mount(document.body);
@@ -30,16 +35,21 @@
     count.textContent = n === 1 ? count.getAttribute("data-one") : count.getAttribute("data-many").replace("%d", n);
   }
 
+  // A name per row lets each one travel to its new place on its own when the filter changes.
+  rows.forEach(function (r, i) { r.style.viewTransitionName = "row-" + i; });
+
   function applyFilter(id) {
     filter = id;
-    var n = 0;
-    rows.forEach(function (r) {
-      var show = !id || r.getAttribute("data-layer") === id;
-      if (show) { r.removeAttribute("hidden"); n++; } else r.setAttribute("hidden", "");
+    swap(function () {
+      var n = 0;
+      rows.forEach(function (r) {
+        var show = !id || r.getAttribute("data-layer") === id;
+        if (show) { r.removeAttribute("hidden"); n++; } else r.setAttribute("hidden", "");
+      });
+      btns.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-filter") === id ? "true" : "false"); });
+      setCount(n);
+      light();
     });
-    btns.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-filter") === id ? "true" : "false"); });
-    setCount(n);
-    light();
     // Keep the list heading in view so a filter from the bottom of a long list does not strand the reader.
     var top = list.getBoundingClientRect().top;
     if (top < -40) window.scrollTo({ top: list.getBoundingClientRect().top + scrollY - (phone.matches ? 56 : 72), behavior: reduced ? "instant" : "smooth" });

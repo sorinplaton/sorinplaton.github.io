@@ -259,3 +259,40 @@ body.home { background: var(--sc-canvas); color: var(--sc-ink); }
 
 /* the plate: a ruled card instead of loose lines */
 .plate__wrap { border-top: 1px solid var(--line); padding-top: var(--sc-6); }
+
+
+/* ---- 6 · motion carried over from the card home page ------------------------------------ */
+/* The finished stack is alive: layers float a few pixels, out of step, and points of light
+   travel up through them. Both wait until the drawing is complete (flow progress past .62). */
+.build .layer { animation: flo 5s ease-in-out infinite; }
+.build .layer:nth-of-type(2) { animation-delay: -.7s; } .build .layer:nth-of-type(3) { animation-delay: -1.4s; }
+.build .layer:nth-of-type(4) { animation-delay: -2.1s; } .build .layer:nth-of-type(5) { animation-delay: -2.8s; }
+.build .layer:nth-of-type(6) { animation-delay: -3.5s; }
+.flow { opacity: clamp(0, (var(--sc-p, 0) - .62) * 8, 1); }
+.up { fill: var(--c); stroke: none; filter: drop-shadow(0 0 5px var(--c)); animation: rise 4.2s linear infinite; }
+@keyframes rise { 0% { transform: translateY(0); opacity: 0; } 12%, 88% { opacity: 1; } 100% { transform: translateY(-500px); opacity: 0; } }
+@keyframes flo { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+/* the lab host in the opening: status lights breathe */
+@media (prefers-reduced-motion: no-preference) {
+  .host .ink > circle { animation: sc-draw 1.6s var(--sc-ease-out) .25s forwards, led 2.6s ease-in-out 1.9s infinite; }
+  .host .ink > circle:nth-of-type(2n) { animation-delay: .25s, 3.2s; }
+}
+@keyframes led { 0%, 100% { fill-opacity: .25; } 50% { fill-opacity: 1; } }
+.host .ink > circle { fill: var(--c-vks); }
+
+/* Filter and theme changes glide (View Transitions). Browsers without them switch at once. */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: .38s; animation-timing-function: var(--sc-ease-out); }
+::view-transition-old(*):only-child { animation: vt-out .16s ease-in both; }
+::view-transition-new(*):only-child { animation: vt-in .26s var(--sc-ease-out) both; }
+@keyframes vt-out { to { opacity: 0; transform: scale(.96); } }
+@keyframes vt-in { from { opacity: 0; transform: scale(.94); } }
+body.home .bar { view-transition-name: site-bar; }
+.index { view-transition-name: home-index; }
+.plate { view-transition-name: home-plate; }
+
+@media (prefers-reduced-motion: reduce) {
+  .build .layer, .up { animation: none; }
+  .up { display: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

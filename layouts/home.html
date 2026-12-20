@@ -147,6 +147,12 @@
           </g>
         </g>
         {{- end }}
+        <g class="flow" aria-hidden="true">
+          <circle class="up" data-layer="vks" cx="120" cy="600" r="4.5"/>
+          <circle class="up" data-layer="ops" cx="200" cy="600" r="4.5" style="animation-delay:-1.3s"/>
+          <circle class="up" data-layer="nsx" cx="280" cy="600" r="4.5" style="animation-delay:-2.6s"/>
+          <circle class="up" data-layer="vcfa" cx="350" cy="600" r="4.5" style="animation-delay:-3.4s"/>
+        </g>
         <g class="dim" style="--s:0.55;--l:0.08">
           <path class="ink draw" d="M60 96V86H400V96M230 86V74" pathLength="1"/>
           <text class="dim__label" x="230" y="64" text-anchor="middle">{{ $t.dim_label }}</text>

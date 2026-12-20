@@ -296,3 +296,24 @@ body.home .bar { view-transition-name: site-bar; }
   .up { display: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+
+/* ---- 7 · the stack as slabs: each layer drops into place on scroll, then floats, with
+        points of light rising through the pile ---------------------------------------------- */
+.stack--iso .rail { fill: none; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 3 7; vector-effect: non-scaling-stroke; }
+.stack--iso .layer { animation: none; opacity: clamp(0, var(--q) * 1.6, 1); transform: translateY(calc((1 - var(--q)) * -54px)); }
+.stack--iso .layer--tag { opacity: 1; transform: none; }
+.stack--iso .slab { animation: flo 5s ease-in-out infinite; }
+.stack--iso .slab__side { fill: color-mix(in srgb, var(--c) 18%, var(--sc-canvas)); stroke: var(--c); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.stack--iso .slab__top { fill: color-mix(in srgb, var(--c) 10%, var(--sc-surface)); stroke: var(--c); stroke-width: 2; vector-effect: non-scaling-stroke; }
+:root[data-theme="dark"] .stack--iso .slab__top { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--c) 55%, transparent)); }
+.stack--iso [data-layer="host"] .slab path { stroke-dasharray: 6 6; }
+.stack--iso .up { animation-name: rise-iso; }
+@keyframes rise-iso { 0% { transform: translateY(0); opacity: 0; } 12%, 88% { opacity: 1; } 100% { transform: translateY(-380px); opacity: 0; } }
+.stack--iso .tag__name { font-size: 20px; }
+.stack--iso .tag__sub { font-size: 13px; }
+.stack--iso .tag__m { font-size: 26px; }
+@media (prefers-reduced-motion: reduce) {
+  .stack--iso .layer { opacity: 1; transform: none; }
+  .stack--iso .slab { animation: none; }
+}

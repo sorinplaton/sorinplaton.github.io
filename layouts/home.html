@@ -1,18 +1,15 @@
 {{- /*
-  Home page. A complete document (no PaperMod baseof), so post pages keep the theme.
-  Hero with the VCF stack, three numbers, the latest post with its picture, then every post as a plain
-  list (date, title, layer) that the chips filter by layer. Strings, layers, and each post's layer,
-  one-liner and picture: data/home.yaml. Styles and script: static/home/.
-  Earlier versions: git tag home-before-redesign (ScrollCraft); the wall of picture cards is commit 13166a1.
+  Home page built with ScrollCraft (static/scrollcraft, MIT, github.com/nateherkai/scroll-craft).
+  A complete document: it does not use PaperMod's baseof, so post pages keep the theme
+  and only the home page changes. Grammar: gallery. The posts are the objects; the VCF
+  stack drawing is their index. Strings, layers and the post-to-layer map: data/home.yaml.
 */ -}}
 {{- $lang := site.Language.Lang -}}
 {{- $d := hugo.Data.home -}}
 {{- $t := index $d.strings $lang -}}
-{{- $posts := (where site.RegularPages "Section" "posts").ByDate.Reverse -}}
-{{- $n := len $posts -}}
-{{- $counts := newScratch -}}
-{{- range $posts }}{{ with index $d.posts .File.ContentBaseName }}{{ $counts.Add .layer 1 }}{{ end }}{{ end -}}
-{{- $names := dict -}}{{- range $d.layers }}{{ $names = merge $names (dict .id (index . $lang).name) }}{{ end -}}
+{{- $short := dict "vsphere" "ESX" "nsx" "NSX" "vks" "VKS" "vcfa" "VCFA" "ops" "Ops" -}}
+{{- $posts := where site.RegularPages "Section" "posts" -}}
+{{- $other := "" -}}{{- range .Translations }}{{ $other = . }}{{ end -}}
 <!doctype html>
 <html lang="{{ site.Language.LanguageCode | default $lang }}">
 <head>
@@ -46,127 +43,170 @@
     if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", t);
   })();
-  /* "js" lets home.css hold sections back until home.js eases them in. If home.js never arrives, show everything. */
-  document.documentElement.classList.add("js");
-  setTimeout(function () { if (!window.homeReady) document.documentElement.classList.remove("js"); }, 2500);
 </script>
-<link rel="stylesheet" href="{{ "home/home.css" | relURL }}">
+<link rel="stylesheet" href="{{ "scrollcraft/scrollcraft.css" | relURL }}">
 <link rel="stylesheet" href="{{ "css/bar.css" | relURL }}">
-<link rel="stylesheet" href="{{ "css/subscribe.css" | relURL }}">
+<link rel="stylesheet" href="{{ "scrollcraft/home.css" | relURL }}">
 </head>
 <body class="home">
 
-<a class="skip" href="#posts">{{ $t.wall_title }}</a>
+<a class="skip" href="#posts">{{ $t.list_title }}</a>
 
 {{ partial "site_bar.html" . }}
 
-<main id="top" class="wrap">
+<main id="top">
 
-  <section class="hero">
-    <div class="hero__copy">
-      <p class="kicker">{{ $t.hero_kicker }}</p>
-      <h1 class="hero__title">{{ $t.hero_a }} <em>{{ $t.hero_em }}</em> {{ $t.hero_b }}</h1>
-      <p class="hero__sub">{{ $t.hero_sub }}</p>
-      <p class="hero__cta">
-        {{- with index $posts 0 }}<a class="btn btn--main" href="{{ .RelPermalink }}">{{ $t.cta_latest }}</a>{{ end }}
-        <a class="btn" href="#posts">{{ $t.cta_browse }}</a>
-      </p>
-    </div>
-    <svg class="stack" viewBox="0 0 760 500" role="img" aria-label="{{ $t.stack_aria }}">
-      <path class="rail" d="M210 420V40M290 420V40M370 420V40"/>
-      {{- range $i, $L := $d.layers }}
-      {{- $cy := sub 392 (mul $i 66) }}
-      <g class="slab h-{{ $L.id }}" style="animation-delay:-{{ mul $i 7 }}00ms">
-        <path class="slab__side" d="M90 {{ $cy }}V{{ add $cy 16 }}L290 {{ add $cy 62 }}L490 {{ add $cy 16 }}V{{ $cy }}L290 {{ add $cy 46 }}Z"/>
-        <path class="slab__top" d="M290 {{ sub $cy 46 }}L490 {{ $cy }}L290 {{ add $cy 46 }}L90 {{ $cy }}Z"/>
-      </g>
-      {{- end }}
-      <circle class="up h-vks" cx="210" cy="420" r="5"/>
-      <circle class="up h-ops" cx="290" cy="420" r="5" style="animation-delay:-1.3s"/>
-      <circle class="up h-nsx" cx="370" cy="420" r="5" style="animation-delay:-2.6s"/>
-      <circle class="up h-vcfa" cx="250" cy="420" r="5" style="animation-delay:-3.4s"/>
-      {{- range $i, $L := $d.layers }}
-      {{- $cy := sub 392 (mul $i 66) }}
-      {{- $c := $counts.Get $L.id | default 0 }}
-      <g class="lbl h-{{ $L.id }}">
-        <path d="M490 {{ $cy }}H528"/>
-        <text class="lbl__n" x="538" y="{{ sub $cy 2 }}">{{ (index $L $lang).name }}</text>
-        <text class="lbl__c" x="538" y="{{ add $cy 17 }}">{{ if eq $L.id "host" }}{{ $t.host_sub }}{{ else if eq $c 1 }}{{ $t.list_count_one }}{{ else }}{{ printf $t.list_count $c }}{{ end }}</text>
-      </g>
-      {{- end }}
-    </svg>
-  </section>
-
-  <section class="stats" data-rise aria-label="{{ site.Title }}">
-    <div class="h-vks"><b>{{ $n }}</b><span>{{ $t.stat_posts }}</span></div>
-    <div class="h-vcfa"><b>{{ sub (len $d.layers) 1 }}</b><span>{{ $t.stat_layers }}</span></div>
-    <div class="h-ops"><b>1</b><span>{{ $t.stat_lab }}</span></div>
-  </section>
-
-  {{- with index $posts 0 }}
-  {{- $m := index $d.posts .File.ContentBaseName | default dict }}
-  <section class="feature" data-rise aria-labelledby="latest-h">
-    <a class="feature__pic" href="{{ .RelPermalink }}" tabindex="-1" aria-hidden="true">{{ partial "home_pic.html" (dict "m" $m "lang" $lang "alt" "" "eager" true) }}</a>
-    <div class="feature__copy">
-      <p id="latest-h" class="kicker">{{ $t.latest }} · <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_medium" }}</time></p>
-      <h2 class="feature__title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
-      <p class="feature__line">{{ index $m $lang | default (.Summary | plainify | truncate 150) }}</p>
-      <a class="feature__more" href="{{ .RelPermalink }}">{{ $t.read_post }} →</a>
-    </div>
-  </section>
-  {{- end }}
-
-  <section id="posts" class="wall" aria-labelledby="posts-h">
-    <div class="wall__head" data-rise>
-      <div>
-        <h2 id="posts-h" class="wall__title" data-all="{{ $t.wall_title }}">{{ $t.wall_title }}</h2>
-        <p class="wall__count" data-fmt="{{ $t.wall_count }}" aria-live="polite">{{ printf $t.wall_count $n $n }}</p>
+  {{- /* 1 · RECOGNITION. Object one, already in view and labelled: the lab host. */}}
+  <section class="exhibit sc-section" data-sc-act="flow">
+    <div class="sc-wrap exhibit__grid">
+      <div class="exhibit__copy sc-stack" data-sc-in data-sc-stagger="60">
+        <h1 class="exhibit__title">{{ site.Params.homeInfoParams.Title }}</h1>
+        <p class="label"><span class="label__k">{{ $t.exhibit_name }}.</span> {{ $t.exhibit_line }}</p>
       </div>
-      <div class="chips" role="group" aria-label="{{ $t.wall_filter }}">
-        <button class="chip" type="button" data-layer="" aria-pressed="true">{{ $t.wall_all }} · {{ $n }}</button>
-        {{- range (collections.Reverse $d.layers) }}
-        {{- $c := $counts.Get .id | default 0 }}
-        {{- if and (ne .id "host") (gt $c 0) }}
-        <button class="chip h-{{ .id }}" type="button" data-layer="{{ .id }}" data-name="{{ (index . $lang).name }}" aria-pressed="false">{{ (index . $lang).name }} · {{ $c }}</button>
-        {{- end }}
-        {{- end }}
-      </div>
+      <figure class="exhibit__fig" aria-hidden="true">
+        <svg class="host" viewBox="0 0 560 300" role="presentation">
+          <g class="ink draw-in">
+            <rect x="20" y="70" width="400" height="150" rx="4" pathLength="1"/>
+            <line x1="20" y1="145" x2="420" y2="145" pathLength="1"/>
+            <rect x="40" y="88" width="250" height="40" rx="2" pathLength="1"/>
+            <rect x="40" y="162" width="250" height="40" rx="2" pathLength="1"/>
+            <path d="M72 88v40M104 88v40M136 88v40M168 88v40M200 88v40M232 88v40M264 88v40" pathLength="1"/>
+            <path d="M72 162v40M104 162v40M136 162v40M168 162v40M200 162v40M232 162v40M264 162v40" pathLength="1"/>
+            <circle cx="340" cy="108" r="6" pathLength="1"/><circle cx="364" cy="108" r="6" pathLength="1"/>
+            <circle cx="340" cy="182" r="6" pathLength="1"/><circle cx="364" cy="182" r="6" pathLength="1"/>
+            <path d="M392 96v24M392 170v24" pathLength="1"/>
+          </g>
+          <g class="callout draw-in late">
+            <path d="M420 108H452V60H472" pathLength="1"/>
+            <path d="M420 182H452V236H472" pathLength="1"/>
+          </g>
+          <text class="cl" x="480" y="65">{{ $t.exhibit_c1 }}</text>
+          <text class="cl" x="480" y="241">{{ $t.exhibit_c2 }}</text>
+        </svg>
+      </figure>
     </div>
-    <ol class="list">
-      {{- range $posts }}
-      {{- $m := index $d.posts .File.ContentBaseName | default dict }}
-      <li class="post h-{{ $m.layer | default "host" }}" data-layer="{{ $m.layer }}" data-rise>
-        <a href="{{ .RelPermalink }}">
-          <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_medium" }}</time>
-          <span class="post__title">{{ .Title }}</span>
-          <span class="post__layer">{{ index $names ($m.layer | default "host") }}</span>
-        </a>
-      </li>
-      {{- end }}
-    </ol>
   </section>
 
-  <div class="home-sub" data-rise>{{ partial "subscribe.html" . }}</div>
+  {{- /* 2 · AWE, the peak. The stack draws itself on the host as the section scrolls through
+         (flow progress drives the strokes; the inner block is sticky so the drawing stays in
+         view while it completes). The host layer is always drawn. */}}
+  <section class="build" data-sc-act="flow" aria-labelledby="build-h">
+    <div class="build__stage">
+      <div class="build__copy">
+        <h2 id="build-h" class="build__title">{{ $t.stack_title }}</h2>
+        <p class="build__turn">{{ $t.stack_turn }}</p>
+      </div>
+      <svg class="stack" viewBox="0 0 760 640" role="img" aria-labelledby="build-h">
+        {{- $ys := slice 546 460 374 288 202 116 }}
+        {{- range $i, $L := $d.layers }}
+        {{- $y := index $ys $i }}
+        {{- $s := cond (eq $i 0) -1.0 (add 0.14 (mul (sub $i 1) 0.085)) }}
+        {{- $nm := index $L $lang }}
+        <g class="layer" data-layer="{{ $L.id }}" style="--s:{{ $s }};--l:0.11">
+          <g class="ink draw">
+            <rect x="60" y="{{ $y }}" width="340" height="64" rx="3" pathLength="1"/>
+            {{- if eq $L.id "host" }}
+            <line x1="60" y1="{{ add $y 32 }}" x2="400" y2="{{ add $y 32 }}" pathLength="1"/>
+            <path d="M84 {{ add $y 8 }}v16M104 {{ add $y 8 }}v16M124 {{ add $y 8 }}v16M144 {{ add $y 8 }}v16M84 {{ add $y 40 }}v16M104 {{ add $y 40 }}v16M124 {{ add $y 40 }}v16M144 {{ add $y 40 }}v16" pathLength="1"/>
+            <circle cx="360" cy="{{ add $y 16 }}" r="4" pathLength="1"/><circle cx="360" cy="{{ add $y 48 }}" r="4" pathLength="1"/>
+            {{- else if eq $L.id "vsphere" }}
+            {{- range (slice 84 164 244 324) }}
+            <rect x="{{ . }}" y="{{ add $y 14 }}" width="52" height="36" rx="2" pathLength="1"/>
+            <path d="M{{ add . 8 }} {{ add $y 26 }}h36M{{ add . 8 }} {{ add $y 38 }}h36" pathLength="1"/>
+            {{- end }}
+            {{- else if eq $L.id "nsx" }}
+            <path d="M84 {{ add $y 44 }}H376" pathLength="1"/>
+            {{- range (slice 110 180 250 320) }}
+            <path d="M{{ add . 10 }} {{ add $y 44 }}V{{ add $y 30 }}" pathLength="1"/>
+            <rect x="{{ . }}" y="{{ add $y 12 }}" width="20" height="18" rx="2" pathLength="1"/>
+            {{- end }}
+            {{- else if eq $L.id "vks" }}
+            {{- range (slice 90 190 290) }}
+            <rect x="{{ . }}" y="{{ add $y 12 }}" width="80" height="40" rx="3" pathLength="1"/>
+            <rect x="{{ add . 10 }}" y="{{ add $y 22 }}" width="16" height="20" rx="2" pathLength="1"/>
+            <rect x="{{ add . 32 }}" y="{{ add $y 22 }}" width="16" height="20" rx="2" pathLength="1"/>
+            <rect x="{{ add . 54 }}" y="{{ add $y 22 }}" width="16" height="20" rx="2" pathLength="1"/>
+            {{- end }}
+            {{- else if eq $L.id "vcfa" }}
+            <path d="M90 {{ add $y 42 }}H370M210 {{ add $y 42 }}V{{ add $y 20 }}H300" pathLength="1"/>
+            <circle cx="120" cy="{{ add $y 42 }}" r="7" pathLength="1"/><circle cx="210" cy="{{ add $y 42 }}" r="7" pathLength="1"/>
+            <circle cx="300" cy="{{ add $y 20 }}" r="7" pathLength="1"/><circle cx="350" cy="{{ add $y 42 }}" r="7" pathLength="1"/>
+            {{- else if eq $L.id "ops" }}
+            <path d="M84 {{ add $y 48 }}H128V{{ add $y 36 }}H176V{{ add $y 42 }}H224V{{ add $y 22 }}H272V{{ add $y 30 }}H320V{{ add $y 14 }}H376" pathLength="1"/>
+            {{- end }}
+          </g>
+          <g class="tag">
+            <path class="leader" d="M400 {{ add $y 32 }}H436" pathLength="1"/>
+            <text class="tag__name" x="448" y="{{ add $y 30 }}">{{ $nm.name }}</text>
+            <text class="tag__m" x="448" y="{{ add $y 42 }}" aria-hidden="true">{{ $nm.m }}</text>
+            <text class="tag__sub" x="448" y="{{ add $y 52 }}">{{ $nm.sub }}</text>
+          </g>
+        </g>
+        {{- end }}
+        <g class="dim" style="--s:0.55;--l:0.08">
+          <path class="ink draw" d="M60 96V86H400V96M230 86V74" pathLength="1"/>
+          <text class="dim__label" x="230" y="64" text-anchor="middle">{{ $t.dim_label }}</text>
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  {{- /* 3 · APPETITE. Every post, newest first. The stack is the index: it lights the layer
+         of the post under the eye, and a tap filters the list. */}}
+  <section id="posts" class="list sc-section" data-sc-act="flow" aria-labelledby="list-h">
+    <div class="sc-wrap list__wrap">
+      <nav class="index" aria-label="{{ $t.index_hint }}">
+        <p class="index__hint">{{ $t.index_hint }}</p>
+        <ul class="index__stack">
+          {{- range $i := seq (sub (len $d.layers) 1) -1 1 }}{{ with index $d.layers $i }}
+          <li><button type="button" class="index__btn" data-filter="{{ .id }}" aria-pressed="false"><span class="index__bar" aria-hidden="true"></span><span class="index__name">{{ (index . $lang).name }}</span><span class="index__short" aria-hidden="true">{{ index $short .id }}</span></button></li>
+          {{- end }}{{ end }}
+          <li class="index__base" aria-hidden="true"><span class="index__bar"></span><span class="index__name">{{ (index (index $d.layers 0) $lang).name }}</span></li>
+          <li class="index__all"><button type="button" class="index__btn index__btn--all" data-filter="" aria-pressed="true"><span class="index__name">{{ $t.index_all }}</span></button></li>
+        </ul>
+      </nav>
+      <div class="list__main">
+        <h2 id="list-h" class="list__title">{{ $t.list_title }} <span class="list__count" data-count data-one="{{ $t.list_count_one }}" data-many="{{ $t.list_count }}">{{ printf $t.list_count (len $posts) }}</span></h2>
+        <ol class="list__items" data-sc-in data-sc-stagger="40">
+          {{- range $p := $posts.ByDate.Reverse }}
+          {{- $key := path.Base $p.File.Dir }}
+          {{- $m := index $d.posts $key }}
+          {{- $lname := "" }}{{ with $m }}{{ range $d.layers }}{{ if eq .id $m.layer }}{{ $lname = (index . $lang).name }}{{ end }}{{ end }}{{ end }}
+          <li class="row" data-layer="{{ with $m }}{{ .layer }}{{ end }}">
+            <p class="row__meta"><time datetime="{{ $p.Date.Format "2006-01-02" }}">{{ $p.Date | time.Format ":date_medium" }}</time><span>{{ $p.ReadingTime }} {{ $t.min }}</span>{{ with $lname }}<span>{{ . }}</span>{{ end }}</p>
+            <div class="row__main">
+              <h3 class="row__title"><a href="{{ $p.RelPermalink }}">{{ $p.Title }}</a></h3>
+              <p class="row__line">{{ with $m }}{{ index . $lang }}{{ else }}{{ $p.Summary | plainify | truncate 160 }}{{ end }}</p>
+            </div>
+          </li>
+          {{- end }}
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  {{- /* 4 · RESOLVE. The author, set as one more label. The smallest type on the page. */}}
+  <section class="plate" data-sc-act="flow" aria-label="Sorin Platon">
+    <div class="sc-wrap plate__wrap">
+      <div class="plate__label" data-sc-reveal="up" data-sc-reveal-at="0.02 0.3">
+        <p class="plate__name">Sorin Platon.</p>
+        <p>{{ $t.plate_role }}.</p>
+        <p class="mono">{{ $t.plate_creds }}</p>
+        <p>{{ $t.plate_lang }}</p>
+        <p class="plate__links">
+          <a href="{{ "about/" | relLangURL }}">{{ $t.plate_more }}</a>,
+          {{- range $i, $s := site.Params.socialIcons }}{{ if $i }},{{ end }}
+          <a href="{{ $s.url | relLangURL }}"{{ if hasPrefix $s.url "http" }} rel="me noopener"{{ end }}>{{ if eq $s.name "github" }}GitHub{{ else if eq $s.name "linkedin" }}LinkedIn{{ else if eq $s.name "rss" }}RSS{{ else }}{{ $s.name }}{{ end }}</a>
+          {{- end }}.
+        </p>
+      </div>
+      <p class="plate__small">© {{ now.Year }} Sorin Platon. {{ $t.small }}</p>
+    </div>
+  </section>
 
 </main>
 
-<footer class="foot">
-  <div class="wrap foot__in">
-    <div>
-      <p class="foot__name">Sorin Platon</p>
-      <p>{{ $t.plate_role }}. {{ $t.plate_lang }}</p>
-      <p class="mono">{{ $t.plate_creds }}</p>
-    </div>
-    <p class="foot__links">
-      <a href="{{ "about/" | relLangURL }}">{{ $t.plate_more }}</a>
-      {{- range site.Params.socialIcons }}
-      <a href="{{ .url | relLangURL }}"{{ if hasPrefix .url "http" }} rel="me noopener"{{ end }}>{{ if eq .name "github" }}GitHub{{ else if eq .name "linkedin" }}LinkedIn{{ else if eq .name "rss" }}RSS{{ else }}{{ .name }}{{ end }}</a>
-      {{- end }}
-    </p>
-    <p class="foot__small">© {{ now.Year }} Sorin Platon. {{ $t.small_home }}</p>
-  </div>
-</footer>
-
-<script src="{{ "home/home.js" | relURL }}"></script>
+<script src="{{ "scrollcraft/scrollcraft.js" | relURL }}"></script>
+<script src="{{ "scrollcraft/home.js" | relURL }}"></script>
 </body>
 </html>

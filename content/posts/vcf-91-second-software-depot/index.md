@@ -33,7 +33,7 @@ The offline depot is the web server you build: the Offline Depot Appliance (ODA)
 
 Instance B joins the fleet on software depot A, which pulls from ODA A. After the change it pulls from software depot B, which pulls from ODA B.
 
-![Two dashed zones side by side. On the left, region A, already in place: ODA A feeds software depot A, the fleet-level depot inside VCF instance A, which serves SDDC Manager, vCenter and VCF Operations. On the right, region B, added in this post: ODA B, built like ODA A and filled from it by a line labelled step 2, feeds software depot B inside VCF instance B, which serves SDDC Manager and vCenter of instance B. The link from ODA B to software depot B carries steps 3 and 5: reachable from the runtime IP pool, Offline Depot mode with the ODA B URL. A dashed line from VCF Operations in instance A to software depot B is step 4, the deploy.](/images/second-software-depot/fig-01-depot-b.svg)
+![Two dashed zones side by side. On the left, region A in grey, already in place: ODA A, then software depot A, then VCF instance A, stacked top to bottom and joined by arrows. On the right, region B in blue, added in this post: ODA B, software depot B and VCF instance B in the same stack. A solid arrow from ODA A to ODA B carries badge 2, the fill. A dashed line from VCF instance A to software depot B carries badge 4, the deploy. Badge 1 is on ODA B, badge 3 on the link from ODA B to software depot B, badge 5 on software depot B and badge 6 on VCF instance B. A band under the drawing names the six steps.](/images/second-software-depot/fig-01-depot-b.svg)
 
 Grey parts already exist. The numbers are the steps below.
 

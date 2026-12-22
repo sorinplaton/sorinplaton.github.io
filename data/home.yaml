@@ -137,6 +137,11 @@ posts:
     photo: true
     en: "The VCF AI hub portal running on Claude, on NSX, VKS and vSAN cases, plus one CLI case over MCP."
     fr: "Le portail du hub IA de VCF sur Claude, sur des cas NSX, VKS et vSAN, plus un cas en CLI via MCP."
+  vcf-91-second-software-depot:
+    layer: vsphere
+    img: "second-software-depot/fig-01-depot-b.svg"
+    en: "A second software depot in the remote instance, pointed at a local ODA."
+    fr: "Un deuxième software depot dans l'instance distante, pointé vers un ODA local."
 
 strings:
   en:

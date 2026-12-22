@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="566" viewBox="0 0 1400 566" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1d2733">
+<rect width="1400" height="566" fill="#ffffff"/>
+<defs><marker id="arr" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1d2733"/></marker><marker id="arrb" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1f4e9c"/></marker><marker id="arrp" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5b3fa0"/></marker><marker id="arrm" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#6b7785"/></marker></defs>
+<text x="700" y="30" font-size="21" fill="#1d2733" text-anchor="middle" font-weight="bold">L'instance B tire ses binaires de l'ODA B une fois le software depot B déployé et pointé dessus</text>
+<text x="700" y="54" font-size="13" fill="#6b7785" text-anchor="middle">Les numéros renvoient aux étapes du billet. Les éléments en gris existent déjà.</text>
+<rect x="40" y="80" width="640" height="444" rx="6" fill="none" stroke="#6b7785" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="52" y="98" font-size="13.2" fill="#6b7785" text-anchor="start" font-weight="bold">Région A</text>
+<text x="52" y="114" font-size="12.1" fill="#6b7785" text-anchor="start">déjà en place</text>
+<rect x="720" y="80" width="640" height="444" rx="6" fill="none" stroke="#1f4e9c" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="732" y="98" font-size="13.2" fill="#1f4e9c" text-anchor="start" font-weight="bold">Région B</text>
+<text x="732" y="114" font-size="12.1" fill="#6b7785" text-anchor="start">ajouté dans ce billet</text>
+<rect x="70" y="234" width="580" height="262" rx="6" fill="none" stroke="#9aa5b1" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="638" y="252" font-size="13.2" fill="#6b7785" text-anchor="end" font-weight="bold">Instance VCF A</text>
+<text x="638" y="268" font-size="12.1" fill="#6b7785" text-anchor="end">première instance</text>
+<rect x="750" y="234" width="580" height="262" rx="6" fill="none" stroke="#2e7d32" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="1318" y="252" font-size="13.2" fill="#2e7d32" text-anchor="end" font-weight="bold">Instance VCF B</text>
+<text x="1318" y="268" font-size="12.1" fill="#6b7785" text-anchor="end">passe du depot A au depot B</text>
+<path d="M130,146 L130,128 L810,128 L810,145" fill="none" stroke="#1f4e9c" stroke-width="1.6" marker-end="url(#arrb)"/>
+<text x="470" y="121" font-size="12" fill="#1f4e9c" text-anchor="middle" font-style="italic">2  Remplir l'ODA B depuis l'ODA A</text>
+<rect x="113" y="146" width="34" height="28" rx="3" fill="#ffffff" stroke="#6b7785" stroke-width="1.5"/>
+<line x1="118" y1="155.3" x2="137" y2="155.3" stroke="#6b7785" stroke-width="1.1"/><circle cx="141" cy="155.3" r="1.4" fill="#6b7785"/>
+<line x1="118" y1="164.7" x2="137" y2="164.7" stroke="#6b7785" stroke-width="1.1"/><circle cx="141" cy="164.7" r="1.4" fill="#6b7785"/>
+<text x="160" y="158" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">ODA A</text>
+<text x="160" y="174" font-size="12.1" fill="#6b7785" text-anchor="start">offline depot, sert PROD</text>
+<rect x="793" y="146" width="34" height="28" rx="3" fill="#ffffff" stroke="#1f4e9c" stroke-width="1.5"/>
+<line x1="798" y1="155.3" x2="817" y2="155.3" stroke="#1f4e9c" stroke-width="1.1"/><circle cx="821" cy="155.3" r="1.4" fill="#1f4e9c"/>
+<line x1="798" y1="164.7" x2="817" y2="164.7" stroke="#1f4e9c" stroke-width="1.1"/><circle cx="821" cy="164.7" r="1.4" fill="#1f4e9c"/>
+<text x="840" y="158" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">ODA B</text>
+<text x="840" y="174" font-size="12.1" fill="#1f4e9c" text-anchor="start" font-style="italic">1  Même construction que l'ODA A, sans le téléchargement</text>
+<path d="M130,174 L130,263" fill="none" stroke="#6b7785" stroke-width="1.2" marker-end="url(#arrm)"/>
+<text x="142" y="206" font-size="12" fill="#6b7785" text-anchor="start" font-style="italic">en place : URL = ODA A</text>
+<path d="M810,174 L810,263" fill="none" stroke="#5b3fa0" stroke-width="1.6" marker-end="url(#arrp)"/>
+<text x="822" y="200" font-size="12" fill="#5b3fa0" text-anchor="start" font-style="italic">3  Joignable depuis le pool IP du runtime de l'instance B</text>
+<text x="822" y="218" font-size="12" fill="#5b3fa0" text-anchor="start" font-style="italic">5  Mode Offline Depot, URL = ODA B</text>
+<path d="M113,269 L113,293 A17,5 0 0 0 147,293 L147,269" fill="#ffffff" stroke="#6b7785" stroke-width="1.5"/><ellipse cx="130" cy="269" rx="17" ry="5" fill="#ffffff" stroke="#6b7785" stroke-width="1.5"/><path d="M113,280 A17,5 0 0 0 147,280" fill="none" stroke="#6b7785" stroke-width="1.1"/>
+<text x="160" y="278" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">Software depot A</text>
+<text x="160" y="294" font-size="12.1" fill="#6b7785" text-anchor="start">niveau fleet, par défaut pour toutes les instances</text>
+<path d="M793,269 L793,293 A17,5 0 0 0 827,293 L827,269" fill="#ffffff" stroke="#5b3fa0" stroke-width="1.5"/><ellipse cx="810" cy="269" rx="17" ry="5" fill="#ffffff" stroke="#5b3fa0" stroke-width="1.5"/><path d="M793,280 A17,5 0 0 0 827,280" fill="none" stroke="#5b3fa0" stroke-width="1.1"/>
+<text x="840" y="278" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">Software depot B</text>
+<text x="840" y="294" font-size="12.1" fill="#6b7785" text-anchor="start">secondaire, affecté à l'instance B</text>
+<path d="M130,298 L130,412 L169,412" fill="none" stroke="#6b7785" stroke-width="1.2" marker-end="url(#arrm)"/>
+<path d="M130,358 L169,358" fill="none" stroke="#6b7785" stroke-width="1.2" marker-end="url(#arrm)"/>
+<rect x="170" y="344" width="34" height="28" rx="3" fill="#ffffff" stroke="#6b7785" stroke-width="1.5"/>
+<line x1="175" y1="353.3" x2="194" y2="353.3" stroke="#6b7785" stroke-width="1.1"/><circle cx="198" cy="353.3" r="1.4" fill="#6b7785"/>
+<line x1="175" y1="362.7" x2="194" y2="362.7" stroke="#6b7785" stroke-width="1.1"/><circle cx="198" cy="362.7" r="1.4" fill="#6b7785"/>
+<text x="217" y="356" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">SDDC Manager, vCenter</text>
+<text x="217" y="372" font-size="12.1" fill="#6b7785" text-anchor="start">instance A, inchangée</text>
+<rect x="170" y="398" width="34" height="28" rx="3" fill="#ffffff" stroke="#6b7785" stroke-width="1.5"/>
+<line x1="175" y1="407.3" x2="194" y2="407.3" stroke="#6b7785" stroke-width="1.1"/><circle cx="198" cy="407.3" r="1.4" fill="#6b7785"/>
+<line x1="175" y1="416.7" x2="194" y2="416.7" stroke="#6b7785" stroke-width="1.1"/><circle cx="198" cy="416.7" r="1.4" fill="#6b7785"/>
+<text x="217" y="410" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">VCF Operations</text>
+<text x="217" y="426" font-size="12.1" fill="#6b7785" text-anchor="start">lance le déploiement de l'étape 4</text>
+<path d="M810,298 L810,412 L849,412" fill="none" stroke="#1d2733" stroke-width="1.2" marker-end="url(#arr)"/>
+<path d="M810,358 L849,358" fill="none" stroke="#1d2733" stroke-width="1.2" marker-end="url(#arr)"/>
+<text x="822" y="326" font-size="12" fill="#1d2733" text-anchor="start" font-style="italic">6  L'instance B passe maintenant par lui</text>
+<rect x="850" y="344" width="34" height="28" rx="3" fill="#ffffff" stroke="#1d2733" stroke-width="1.5"/>
+<line x1="855" y1="353.3" x2="874" y2="353.3" stroke="#1d2733" stroke-width="1.1"/><circle cx="878" cy="353.3" r="1.4" fill="#1d2733"/>
+<line x1="855" y1="362.7" x2="874" y2="362.7" stroke="#1d2733" stroke-width="1.1"/><circle cx="878" cy="362.7" r="1.4" fill="#1d2733"/>
+<text x="897" y="356" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">SDDC Manager</text>
+<text x="897" y="372" font-size="12.1" fill="#6b7785" text-anchor="start">SDDC lifecycle, bundles de base</text>
+<rect x="850" y="398" width="34" height="28" rx="3" fill="#ffffff" stroke="#1d2733" stroke-width="1.5"/>
+<line x1="855" y1="407.3" x2="874" y2="407.3" stroke="#1d2733" stroke-width="1.1"/><circle cx="878" cy="407.3" r="1.4" fill="#1d2733"/>
+<line x1="855" y1="416.7" x2="874" y2="416.7" stroke="#1d2733" stroke-width="1.1"/><circle cx="878" cy="416.7" r="1.4" fill="#1d2733"/>
+<text x="897" y="410" font-size="13.2" fill="#1d2733" text-anchor="start" font-weight="bold">vCenter</text>
+<text x="897" y="426" font-size="12.1" fill="#6b7785" text-anchor="start">images vLCM et contenu ESX</text>
+<path d="M187,426 L187,462 L772,462 L772,281 L791,281" fill="none" stroke="#5b3fa0" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#arrp)"/>
+<text x="230" y="482" font-size="12" fill="#5b3fa0" text-anchor="start" font-style="italic">4  Déployer le software depot B depuis VCF Operations</text>
+<text x="700" y="548" font-size="12.1" fill="#6b7785" text-anchor="middle">Les deux instances sont dans le même fleet VCF. Traits pleins : binaires. Trait pointillé : déploiement.</text>
+</svg>

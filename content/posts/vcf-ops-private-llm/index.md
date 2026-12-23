@@ -11,27 +11,27 @@ params:
   seoDescription: "Run the VCF Operations 9.1.1 AI Assistant on your own LLM: Ollama on a Mac mini behind Caddy for HTTPS, FQDN and bearer token, plus the three things that broke."
 ---
 
-VCF Operations 9.1.1 can send its AI Assistant to a **VCF Private AI** provider: any OpenAI-compatible endpoint you run yourself. Ollama speaks that API already. What it lacks is HTTPS, an FQDN and authentication, which VCF Ops insists on. A small Caddy in front of it adds all three. Here is the build on a Mac mini M4, tested the way VCF Ops calls it, and then wired into the AI Assistant for real, including the three things that broke on the way.
+VCF Operations 9.1.1 can send its AI Assistant to a **VCF Private AI** provider, which is any OpenAI-compatible endpoint you run yourself. Ollama speaks that API already, but it has no HTTPS, no FQDN and no authentication, and VCF Ops insists on all of them. A small Caddy in front of Ollama adds them. This post covers the build on a Mac mini M4, a test that calls it the way VCF Ops does, and the wiring into the AI Assistant, and the three failures on the way.
 
 *October 2026 · Holodeck VCF 9.1.1 lab · Ollama 0.40 · Caddy 2.11.7*
 
 ## What VCF Operations expects
 
-The provider form looks simple, but the client behind it is strict. It rejects a base URL with an IP address, it always sends `Authorization: Bearer …`, it lists models with `GET /v1/models`, and every chat request carries the assistant's 25 tool definitions. A model that answers in prose instead of returning a `tool_call` is useless to it.
+The provider form is short, but the client behind it is strict. It rejects a base URL with an IP address and always sends `Authorization: Bearer …`. It lists models with `GET /v1/models`, and every chat request carries the assistant's 25 tool definitions, so a model that answers in prose instead of returning a `tool_call` is useless to it.
 
-![Requirements map: HTTPS on an FQDN is met by Caddy with a self-signed certificate and an A record; the bearer token by a Caddy header matcher; the OpenAI API by Ollama's /v1 endpoint; the 25-tool prompts by a 16k context; and no cold starts by keep-alive forever.](/images/vcf-ops-llm/requirements.svg)
+![Requirements map: what VCF Operations expects and which part of the build meets each](/images/vcf-ops-llm/requirements.svg)
 
-*Five requirements, five small answers. Only the first two need anything beyond Ollama.*
+*Only the first two requirements need anything beyond Ollama.*
 
 ## The design
 
-![Architecture: VCF Operations at 10.1.1.30 resolves llm-mac through the lab DNS, goes out through the holorouter, which masquerades lab traffic, and reaches Caddy on port 443 on the Mac mini. Caddy checks TLS and the bearer token and forwards to Ollama on port 11434.](/images/vcf-ops-llm/architecture.svg)
+![Architecture: VCF Operations reaches Caddy on the Mac mini through the holorouter, then Ollama](/images/vcf-ops-llm/architecture.svg)
 
-*One name, one Caddy. Ollama stays on port 11434; only Caddy is meant to be used from outside.*
+*Ollama stays on port 11434, and only Caddy is meant to be used from outside.*
 
 ## Step 1 · Ollama: listen, stay loaded, 16k context
 
-Three settings matter: listen on all interfaces, never unload the model (`OLLAMA_KEEP_ALIVE=-1`), and a context of at least 16k tokens, because the tool definitions alone fill 3–4k and Ollama's default is 4k.
+Ollama has to listen on all interfaces, never unload the model (`OLLAMA_KEEP_ALIVE=-1`), and run with a context of at least 16k tokens, because the tool definitions alone fill 3 to 4k and Ollama's default is 4k.
 
 On the Mac, Ollama runs as **Ollama.app**. "Expose Ollama to the network" in its settings gives `0.0.0.0`, but the app has no keep-alive setting. It does pass the GUI session's environment to its server, so a small login agent sets `OLLAMA_KEEP_ALIVE=-1` and restarts Ollama once if it started first. The 16k context comes from a Modelfile variant, so the other models on the Mac keep their memory footprint.
 
@@ -56,29 +56,27 @@ PARAMETER num_ctx 16384
 ```
 
 - `launchctl setenv` sets the variable in the launchd domain of the GUI session, which is where Ollama.app takes its environment from.
-- `pgrep -n -f` returns the newest process whose full command line matches; `ps eww -p` prints that process with its environment, which is how the script sees whether the variable is already set.
-- In the Modelfile, `FROM` names the base model and `PARAMETER num_ctx` sets the context size in tokens. The `ollama create` command in its first line is entered in a terminal on the Mac mini; `-f` points at the Modelfile.
+- `pgrep -n -f` returns the newest process whose full command line matches. `ps eww -p` prints that process with its environment, which is how the script sees whether the variable is already set.
+- In the Modelfile, `FROM` names the base model and `PARAMETER num_ctx` sets the context size in tokens. The `ollama create` command in its first line is entered in a terminal on the Mac mini, and `-f` points at the Modelfile.
 
 ## Step 2 · Caddy: TLS and the bearer token
 
-Ollama has no authentication, so Caddy is the gate. A header matcher that answers **401** unless the bearer token matches exactly, and long timeouts because a small model can take a while before the first token. The token is a random 32-character string; Caddy also strips it before passing the request on.
+Ollama has no authentication, so Caddy does the check. A header matcher answers **401** unless the bearer token matches exactly, and the timeouts are long because a small model can take a while before the first token. The token is a random 32-character string, and Caddy strips it before passing the request on.
 
-![Path of one request: VCF Operations at 10.1.1.30 sends HTTPS through the holorouter, which masquerades it onto 10.0.4.0/22, to Caddy on port 443 at 10.0.4.45; Caddy checks TLS and the bearer token and forwards plain HTTP to Ollama on 127.0.0.1:11434.](/images/vcf-ops-llm/caddy-path.svg)
+![Path of one request from VCF Operations through the holorouter and Caddy to Ollama](/images/vcf-ops-llm/caddy-path.svg)
 
-*One request, four hops.*
+*The hops of one request.*
 
 | Hop | Address | Port | Role |
 |---|---|---|---|
-| VCF Operations | 10.1.1.30 · ops-a.site-a.vcf.lab | — | client; sends `Authorization: Bearer` on every call |
-| holorouter | 10.1.1.1 lab side; masquerades onto 10.0.4.0/22 | — | lab DNS for llm-mac; no routes needed |
+| VCF Operations | 10.1.1.30 · ops-a.site-a.vcf.lab | — | client, sends `Authorization: Bearer` on every call |
+| holorouter | 10.1.1.1 lab side, masquerades onto 10.0.4.0/22 | — | lab DNS for llm-mac, no routes needed |
 | Caddy | 10.0.4.45 · llm-mac.site-a.vcf.lab | 443/tcp | TLS, token check, reverse proxy, access log |
 | Ollama | 127.0.0.1 (listens on 0.0.0.0, used only by Caddy) | 11434/tcp | OpenAI-compatible API, model |
 
 ### Install Caddy
 
-Caddy is one binary from Homebrew. It runs as a **LaunchDaemon** rather than through `brew services`: a LaunchDaemon starts at boot, before anyone logs in, while `brew services` as a normal user makes a LaunchAgent that only runs while you are logged in. The daemon still runs as the normal user (`UserName` in the plist), because macOS lets any user bind ports below 1024 on all interfaces, so Caddy never needs root.
-
-**Entered in a terminal on the Mac mini:**
+Caddy is one binary from Homebrew. It runs as a **LaunchDaemon** rather than through `brew services`. A LaunchDaemon starts at boot, before anyone logs in, while `brew services` as a normal user makes a LaunchAgent that only runs while you are logged in. The daemon still runs as the normal user (`UserName` in the plist), because macOS lets any user bind ports below 1024 on all interfaces, so Caddy never needs root. The commands of this step are entered in a terminal on the Mac mini, with one exception noted under Get the logs.
 
 ```bash
 brew install caddy jq
@@ -107,9 +105,6 @@ caddy validate --config /opt/homebrew/etc/Caddyfile
   <key>StandardErrorPath</key><string>/opt/homebrew/var/log/caddy/caddy.log</string>
 </dict></plist>
 ```
-
-**Entered in a terminal on the Mac mini:**
-
 ```bash
 sudo chown root:wheel /Library/LaunchDaemons/com.sorin.caddy.plist
 sudo launchctl bootstrap system /Library/LaunchDaemons/com.sorin.caddy.plist
@@ -123,7 +118,7 @@ caddy validate --config /opt/homebrew/etc/Caddyfile && sudo launchctl kickstart 
 
 - `chown root:wheel`: launchd only loads a LaunchDaemon plist that belongs to root.
 - `launchctl bootstrap system <plist>` loads the daemon into the system domain, `launchctl print` shows its state, and `launchctl kickstart -k` stops the running service and starts it again.
-- `curl --resolve llm-mac.site-a.vcf.lab:443:127.0.0.1` sends the request for that name to the Mac itself, without DNS; `--cacert` trusts the self-signed certificate; `-o /dev/null -w '%{http_code}\n'` prints only the HTTP status.
+- `curl --resolve llm-mac.site-a.vcf.lab:443:127.0.0.1` sends the request for that name to the Mac itself, without DNS. `--cacert` trusts the self-signed certificate, and `-o /dev/null -w '%{http_code}\n'` prints only the HTTP status.
 
 ### The Caddyfile
 
@@ -175,20 +170,20 @@ https://llm-mac.site-a.vcf.lab:443 {
 }
 ```
 
-**What Caddy does here.** It is a reverse proxy: VCF Operations only ever talks to Caddy on 443, and Caddy talks to Ollama on 11434 over localhost. Reading the Caddyfile top to bottom:
+Caddy is a reverse proxy here. VCF Operations only ever talks to Caddy on 443, and Caddy talks to Ollama on 11434 over localhost. Reading the Caddyfile top to bottom:
 
-- **Terminates TLS.** The `tls` line loads the certificate and key for the FQDN. Ollama only speaks plain HTTP; Caddy decrypts the request and forwards it in the clear on the loopback interface.
+- **Terminates TLS.** The `tls` line loads the certificate and key for the FQDN. Ollama only speaks plain HTTP, so Caddy decrypts the request and forwards it in the clear on the loopback interface.
 - **Checks the token.** The `@unauthorized` matcher catches any request whose `Authorization` header is not exactly `Bearer <TOKEN>` and answers 401 with an OpenAI-style error body. That request never reaches Ollama. `header_up -Authorization` then removes the header before forwarding, so the token stops at Caddy.
-- **Forwards to Ollama.** `reverse_proxy 127.0.0.1:11434` passes everything that got through. `header_up Host` rewrites the Host header so Ollama does not refuse an unknown host, and `flush_interval -1` streams the answer token by token instead of buffering it. The 15-minute transport timeouts mean Caddy never hangs up on a slow model; the cut you will meet in Step 6 is VCF Operations' own.
-- **Logs every request.** The JSON access log records method, path, status, duration and bytes in. Every failure in this post (the `/v1/v1` 404, the 499 at 60 s, the 36k-token prompt) was found there, not in the VCF Operations UI.
+- **Forwards to Ollama.** `reverse_proxy 127.0.0.1:11434` passes everything that got through. `header_up Host` rewrites the Host header so Ollama does not refuse an unknown host, and `flush_interval -1` streams the answer token by token instead of buffering it. The 15-minute transport timeouts mean Caddy never hangs up on a slow model. The cut in Step 6 is VCF Operations' own.
+- **Logs every request.** The JSON access log records method, path, status, duration and bytes in. Every failure in this post (the `/v1/v1` 404, the 499 at 60 s, the 36k-token prompt) was found there.
 
 The global block is housekeeping: `admin off` closes Caddy's management API, `auto_https disable_redirects` keeps it off port 80, and `default_sni` picks the certificate for a client that connects without SNI.
 
 ### Get the logs
 
-Two files, both under your user, so no `sudo`. The access log is the one named in the Caddyfile's `log` block: one JSON line per request. Caddy's own messages (start-up, certificate loaded, config errors) go to `caddy.log`, the `StandardOutPath` in the LaunchDaemon plist.
+The two log files are under your user, so no `sudo` is needed. The access log is the one named in the Caddyfile's `log` block, with one JSON line per request. Caddy's own messages (start-up, certificate loaded, config errors) go to `caddy.log`, the `StandardOutPath` in the LaunchDaemon plist.
 
-**Entered in a terminal on the Mac mini, except the last line: the `scp` is entered on another machine, where `mac` stands for the SSH name of the Mac mini:**
+These are entered in a terminal on the Mac mini, except the `scp` in the last line, which is entered on another machine where `mac` stands for the SSH name of the Mac mini:
 
 ```bash
 tail -n 20 /opt/homebrew/var/log/caddy/access.log     # last 20 requests, raw JSON
@@ -206,7 +201,7 @@ One access-log line, trimmed to the fields that matter. `duration` is seconds, `
  "bytes_read":15711,"duration":55.512,"size":1830,"status":200}
 ```
 
-**Why not `tls internal`?** Caddy's internal CA issues leaf certificates that live 12 hours. VCF Operations asks you to accept the certificate once, so the certificate must not change afterwards. A 10-year self-signed certificate for the FQDN, made once with `openssl`, stays the same:
+`tls internal` is not used because Caddy's internal CA issues leaf certificates that live 12 hours. VCF Operations asks you to accept the certificate once, so the certificate must not change afterwards. A 10-year self-signed certificate for the FQDN, made once with `openssl`, stays the same:
 
 ```bash
 openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
@@ -218,7 +213,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
 
 - `-x509` writes a self-signed certificate instead of a signing request, and `-newkey rsa:2048` creates the 2048-bit RSA key with it.
 - `-nodes` leaves the key without a passphrase, so that Caddy can read it at start-up.
-- `-days 3650` is the ten years; `-subj` sets the subject without the interactive questions.
+- `-days 3650` is the ten years, and `-subj` sets the subject without the interactive questions.
 - The two `-addext` lines add the subject alternative names (the FQDN and the IP) and limit the certificate to server authentication.
 
 ## Step 3 · Names, not IPs
@@ -229,13 +224,13 @@ VCF Operations refuses IP-based URLs, so the Mac needs an A record in the DNS th
 llm-mac.site-a.vcf.lab      A   10.0.4.45
 ```
 
-No routes were needed: the holorouter masquerades lab traffic onto the home network, so the Mac sees requests coming from the router and answers it directly.
+No routes were needed. The holorouter masquerades lab traffic onto the home network, so the Mac sees requests coming from the router and answers it directly.
 
 ## Step 4 · Test it the way VCF Operations will
 
 A short script does what VCF Operations does: list the models with and without the token, then send a chat request with one tool and check that a `tool_call` comes back. The test machine sat on the same subnet and gateway as VCF Operations.
 
-**File `test-provider.sh`, with the bearer token in a file `.token` next to it:**
+The script is `test-provider.sh`, with the bearer token in a file `.token` next to it:
 
 ```bash
 #!/bin/bash
@@ -267,14 +262,14 @@ u=c.get('usage',{}); print('  tokens: prompt', u.get('prompt_tokens'), 'completi
 P
 ```
 
-**Entered on the jump host, and again in the vCenter appliance shell (the machine on the VCF Operations subnet), there with `--noproxy '*'` added at the end:**
+It was run on the jump host, and again in the vCenter appliance shell (the machine on the VCF Operations subnet), there with `--noproxy '*'` added at the end:
 
 ```bash
 ./test-provider.sh llm-mac.site-a.vcf.lab 10.0.4.45 qwen3:8b-16k
 ```
 
-- The three arguments are the FQDN, the IP address and the model; anything after them is passed to `curl` as is.
-- `--resolve "$F:443:$IP"` pins the name to the IP, so the test does not depend on the DNS record; `-k` skips the certificate verification; `-w '%{http_code}'` prints the HTTP status and `%{time_total}` the duration.
+- The three arguments are the FQDN, the IP address and the model. Anything after them is passed to `curl` as is.
+- `--resolve "$F:443:$IP"` pins the name to the IP, so the test does not depend on the DNS record. `-k` skips the certificate verification, `-w '%{http_code}'` prints the HTTP status and `%{time_total}` the duration.
 - In the request, `"tool_choice":"auto"` leaves the choice of calling the tool to the model, and `"stream":false` asks for the answer in one piece.
 
 **Provider test · Mac mini**
@@ -290,55 +285,55 @@ POST /v1/chat/completions    -> 200  16.867676s
   tokens: prompt 200 completion 318
 ```
 
-Then the realistic case: 25 tool definitions in one request, like the AI Assistant sends. The model chose the right tool with the right arguments:
+The realistic case is 25 tool definitions in one request, as the AI Assistant sends them. The model chose the right tool with the right arguments:
 
 | Model | Prompt | Time | Tool call |
 |---|---|---|---|
 | qwen3:8b-16k | 3,308 tokens | 45 s | `get_vm_rightsizing` memory, cluster-wld01-01a, last_7d |
 
-45 seconds is slow because qwen3:8b thinks before it answers (504 completion tokens for one tool call). For an assistant that runs a few tool calls per question, that is the number to watch.
+45 seconds is slow because qwen3:8b thinks before it answers (504 completion tokens for one tool call). For an assistant that runs a few tool calls per question, the time per call is what to watch.
 
 ## Step 5 · Connect the provider in VCF Operations
 
-In VCF Operations 9.1.1 the provider settings live in an extension of their own, and on a fresh appliance it is a chain of prerequisites:
+In VCF Operations 9.1.1 the provider settings live in an extension of their own, and a fresh appliance needs several prerequisites first:
 
-1. **Install the Advanced Configuration extension** (Extensions → Extensions Management → Install). It was only *Available* in the lab; the install itself takes seconds.
+1. **Install the Advanced Configuration extension** (Extensions → Extensions Management → Install). In the lab it was only *Available*, and the install itself takes seconds.
 2. **Install Log Management 9.1.1 or later** (VCF Operations for Logs). The "Configure your LLM" page will not enable its services without it. In the lab that was a Build → Lifecycle → VCF Management → Add Component job of 1 h 22 min, and it added a fourth worker to the VCF services runtime.
 3. **Enable Services**, then connect the provider under LLM Providers and pick the model under Models.
 
-![VCF Operations Extensions Management: Advanced Configuration Available with an Install button; Content Builder, Platform Observability and VMware Intelligent Assist installed](/images/vcf-ops-llm/o1-extensions.webp)
+![Extensions Management with Advanced Configuration shown as Available](/images/vcf-ops-llm/o1-extensions.webp)
 
-*Extensions → **Extensions Management**: Advanced Configuration starts out **Available**, not installed.*
+*Extensions → **Extensions Management**: Advanced Configuration starts out **Available**, still to be installed.*
 
-![VMware Intelligent Assist page: to use this feature you need 1. Activate Advanced Configuration, not activated; 2. Configure a Model in Advanced Configuration, not configured](/images/vcf-ops-llm/o2-intelligent-assist.webp)
+![VMware Intelligent Assist page listing its prerequisites, none of them met yet](/images/vcf-ops-llm/o2-intelligent-assist.webp)
 
 *Extensions → **VMware Intelligent Assist** lists what it needs: Advanced Configuration activated and a model configured there.*
 
-![Advanced Configuration, Configure your LLM: to use this feature you need 1. Install Log Management version 9.1.1 or later, not installed; 2. Enable Services, button disabled](/images/vcf-ops-llm/o3-configure-llm.webp)
+![Configure your LLM page asking for Log Management 9.1.1 or later](/images/vcf-ops-llm/o3-configure-llm.webp)
 
-*After installing Advanced Configuration: **Configure your LLM** asks for **Log Management 9.1.1+** before **Enable Services** becomes available.*
+*After Advanced Configuration is installed, **Configure your LLM** asks for **Log Management 9.1.1+** before **Enable Services** becomes available.*
 
 > **VCF Operations** · Extensions → Advanced Configuration → **LLM Providers** → Add Provider → Provider **VCF Private AI**. API Endpoint `https://llm-mac.site-a.vcf.lab` (**no `/v1`**), API Key = the bearer token → Connect → check the thumbprint and Accept.
 
-![Connect Provider dialog: Provider VCF Private AI, API Endpoint https://llm-mac.site-a.vcf.lab, API key masked, note that it requires PAIS 9.1.1 (Supervisor service 3.0) or later](/images/vcf-ops-llm/o4-connect-provider.webp)
+![Connect Provider dialog with VCF Private AI, the endpoint and a masked API key](/images/vcf-ops-llm/o4-connect-provider.webp)
 
 *The **VCF Private AI** form has two fields. The note talks about Private AI Services (PAIS), but any OpenAI-compatible endpoint behind HTTPS and a token passes.*
 
-**Leave `/v1` off the endpoint.** The first attempt used `https://llm-mac.site-a.vcf.lab/v1` and VCF Operations answered "The provider endpoint is unreachable or returned an unexpected error". The Caddy access log showed why: it appends `/v1/models` itself, so it asked for `/v1/v1/models` and got a 404.
+The endpoint has to be entered without `/v1`. The first attempt used `https://llm-mac.site-a.vcf.lab/v1` and VCF Operations answered "The provider endpoint is unreachable or returned an unexpected error". The Caddy access log showed the cause: VCF Operations appends `/v1/models` itself, so it asked for `/v1/v1/models` and got a 404.
 
-![Review and Accept Certificate: certificate is unknown, SHA-256 thumbprint 49f6fab9…, issued to and by CN=llm-mac.site-a.vcf.lab, expires October 23, 2036](/images/vcf-ops-llm/o5-certificate.webp)
+![Review and Accept Certificate dialog showing the SHA-256 thumbprint of the self-signed certificate](/images/vcf-ops-llm/o5-certificate.webp)
 
 *The self-signed certificate is shown once. Compare the thumbprint with `openssl x509 -in llm-mac.crt -noout -fingerprint -sha256` before you accept it.*
 
 ![LLM Providers list: VCF Private AI, Health Healthy](/images/vcf-ops-llm/o6-provider-healthy.webp)
 
-*Connected and **Healthy**. VCF Operations allows **one provider per type**: once VCF Private AI is used, it disappears from the drop-down. A second endpoint means editing this provider, not adding another.*
+*Connected and **Healthy**. VCF Operations allows **one provider per type**, so once VCF Private AI is used it disappears from the drop-down. To use a second endpoint, edit this provider.*
 
-The **Models** tab then lists everything the endpoint's `/v1/models` returns. The list is read when the provider is saved: after adding a model to Ollama, edit the provider (re-enter the key, Connect) to see it.
+The **Models** tab then lists everything the endpoint's `/v1/models` returns. The list is read when the provider is saved, so after adding a model to Ollama, edit the provider (re-enter the key, Connect) to see it.
 
-![Models tab: selected model qwen3:4b-instruct-16k, selected provider VCF Private AI; ten models listed from the Mac](/images/vcf-ops-llm/o7-model-selected.webp)
+![Models tab with qwen3:4b-instruct-16k selected and the models listed from the Mac](/images/vcf-ops-llm/o7-model-selected.webp)
 
-*The selected model is global: every VCF Operations agent that needs an LLM uses it.*
+*The selected model is global, and every VCF Operations agent that needs an LLM uses it.*
 
 ## Step 6 · Ask it something, and fix what breaks
 
@@ -346,9 +341,9 @@ The first choice was `qwen3:8b-16k`, the model that passed the 25-tool test. In 
 
 ![VMware Intelligent Assist: question List my vCenters, answer Error: LLM gateway returned status 504](/images/vcf-ops-llm/o8-error-504.webp)
 
-***LLM gateway returned status 504**. The 504 comes from VCF Operations' own gateway, not from Caddy (whose timeouts are 15 minutes).*
+***LLM gateway returned status 504**. The 504 comes from VCF Operations' own gateway. Caddy's timeouts are 15 minutes.*
 
-Caddy's access log told the whole story. One question is several model calls (pick a tool, read the result, maybe pick another, write the answer), each with a 13–19 KB prompt, and VCF Operations hangs up on any call after **exactly 60 seconds**:
+Caddy's access log showed why. One question is several model calls (pick a tool, read the result, maybe pick another, write the answer), each with a 13 to 19 KB prompt, and VCF Operations hangs up on any call after **exactly 60 seconds**:
 
 ```text
 POST /v1/chat/completions  200  dur=55.5s  in=15711   python-httpx
@@ -357,9 +352,7 @@ POST /v1/chat/completions  200  dur=48.2s  in=15729   python-httpx
 POST /v1/chat/completions  499  dur=60.0s  in=16484   python-httpx
 ```
 
-qwen3:8b on a 16 GB Mac needed 37–55 s per call, mostly prompt processing plus its thinking, and the later calls in a chain went over. The fix was a smaller model that does not think: `qwen3:4b-instruct` with the same 16k context.
-
-**Entered in a terminal on the Mac mini:**
+qwen3:8b on a 16 GB Mac needed 37 to 55 s per call, mostly prompt processing plus its thinking, and the later calls in a chain went over. The fix was a smaller model that does not think, `qwen3:4b-instruct` with the same 16k context. Both commands are entered in a terminal on the Mac mini:
 
 ```bash
 curl http://localhost:11434/api/pull   -d '{"model":"qwen3:4b-instruct"}'
@@ -373,11 +366,11 @@ curl http://localhost:11434/api/create -d '{"model":"qwen3:4b-instruct-16k","fro
 | qwen3:8b-16k (thinking) | 37–60 s, some cut at 60 s | **504** |
 | qwen3:4b-instruct-16k | 5–20 s (1.4 s on a repeated prefix) | **answers with live data** |
 
-![VMware Intelligent Assist answer: checked the first 20 hosts, 0 critical, 0 warning, 4 healthy; table of esx-01a to esx-04a in cluster-mgmt-01a, all connected; drill-down suggestions](/images/vcf-ops-llm/o9-assistant-answer.webp)
+![VMware Intelligent Assist answer listing the four management hosts, none critical](/images/vcf-ops-llm/o9-assistant-answer.webp)
 
 *"Show me hosts with critical issues", answered by a 4B model on the Mac mini with live data from the lab: four management hosts, all connected, none critical.*
 
-One more limit showed up on a broader question ("Summarize VCF Management Services issues on vsp-01a"): the tool result VCF Operations sent back was 117 KB, about **36k tokens**. Ollama refused it against the 16k context (`request (36235 tokens) exceeds the available context size`) and the assistant showed a 502. A bigger context would not save a small box here, because processing 36k tokens takes longer than the 60-second limit. Narrow questions about hosts, alerts and VMs work; sweeping summaries need a bigger GPU.
+One more limit showed up on a broader question ("Summarize VCF Management Services issues on vsp-01a"). The tool result VCF Operations sent back was 117 KB, about **36k tokens**. Ollama refused it against the 16k context (`request (36235 tokens) exceeds the available context size`) and the assistant showed a 502. A bigger context would not help a small box here, because processing 36k tokens takes longer than the 60-second limit. Narrow questions about hosts, alerts and VMs work, while sweeping summaries need a bigger GPU.
 
 ## What to watch for
 
@@ -385,26 +378,24 @@ One more limit showed up on a broader question ("Summarize VCF Management Servic
 |---|---|---|
 | prompt silently truncated | **The 4k default context.** 25 tools are 3–4k tokens before the question. | Use a 16k variant (or `OLLAMA_CONTEXT_LENGTH`) and pick that model in VCF Operations, not the plain one. |
 | certificate changed since you accepted it | **`tls internal` rotates every 12 h.** | Use one long-lived self-signed certificate for the FQDN instead. |
-| `OLLAMA_KEEP_ALIVE` not set on the server | **Ollama.app ignores your shell.** | Set it in the GUI launchd domain (`launchctl setenv` at login) and restart the app; from SSH that needs `sudo launchctl asuser <uid>`. |
-| `curl: 000` after 30 s | **Testing from a vCenter shell.** The appliance routes curl through a local proxy (`https_proxy=localhost:1082`). | Add `--noproxy '*'`; the path itself is fine. |
+| `OLLAMA_KEEP_ALIVE` not set on the server | **Ollama.app ignores your shell.** | Set it in the GUI launchd domain (`launchctl setenv` at login) and restart the app. From SSH that needs `sudo launchctl asuser <uid>`. |
+| `curl: 000` after 30 s | **Testing from a vCenter shell.** The appliance routes curl through a local proxy (`https_proxy=localhost:1082`). | Add `--noproxy '*'`. The path itself is fine. |
 | Install Log Management (version 9.1.1 or later required) | **The provider page has prerequisites.** LLM Providers live in the Advanced Configuration extension, and its services need VCF Operations for Logs. | Plan that deployment before the model work. |
-| LLM gateway returned status 504 | **VCF Operations waits 60 s per call.** | Each model call must finish in 60 seconds. Thinking models on small hardware miss it; a 4B instruct model answers in 5–20 s. |
-| The provider endpoint is unreachable or returned an unexpected error | **The endpoint is the base URL.** VCF Operations adds `/v1` itself. | Enter `https://host`, not `https://host/v1`; the access log shows `/v1/v1/models 404` otherwise. |
+| LLM gateway returned status 504 | **VCF Operations waits 60 s per call.** | Each model call must finish in 60 seconds. Thinking models on small hardware miss it, while a 4B instruct model answers in 5–20 s. |
+| The provider endpoint is unreachable or returned an unexpected error | **The endpoint is the base URL.** VCF Operations adds `/v1` itself. | Enter `https://host`, not `https://host/v1`. Otherwise the access log shows `/v1/v1/models 404`. |
 | no second VCF Private AI in the drop-down | **One VCF Private AI provider.** Each provider type can be added once. | To point VCF Operations at another endpoint, edit the existing provider. |
-| LLM gateway returned status 502 | **Big tool results overflow 16k.** Some tools return 100+ KB; Ollama refuses a prompt larger than the context. | Keep questions specific on small models. |
+| LLM gateway returned status 502 | **Big tool results overflow 16k.** Some tools return 100+ KB, and Ollama refuses a prompt larger than the context. | Keep questions specific on small models. |
 
 ## Takeaways
 
-- **The API is not the hard part.** Ollama already speaks OpenAI; TLS, a name and a token are what VCF Operations really asks for, and Caddy adds them in about 30 lines.
-- **Size the context for the tools, not for the question.** The 25 tool definitions come with every request.
-- **Small boxes work, if they are fast.** The 60-second limit per call matters more than model size: a 4B instruct model answers the assistant's questions where a thinking 8B model times out.
-- **Read the gateway log.** Every failure in this build (the `/v1/v1` 404, the 60-second cut, the 36k-token prompt) was obvious in Caddy's access log and Ollama's server log, and invisible in the VCF Operations UI.
+- Ollama already speaks the OpenAI API. What VCF Operations asks for on top is TLS, a name and a token, and Caddy adds them in about 30 lines.
+- The context has to be sized for the 25 tool definitions, which come with every request.
+- A small machine works as long as each call is fast. The 60-second limit per call matters more than model size, and a 4B instruct model answers the assistant's questions where a thinking 8B model times out.
+- Every failure in this build (the `/v1/v1` 404, the 60-second cut, the 36k-token prompt) was obvious in Caddy's access log and Ollama's server log, and invisible in the VCF Operations UI.
 
 ### How to read the gateway log
 
-The log lives where Step 2 put it. One `jq` line turns the stream into the one-line-per-call view used in Step 6:
-
-**Entered in a terminal on the Mac mini:**
+The log is where Step 2 put it. On the Mac mini, one `jq` line turns the stream into the one-line-per-call view used in Step 6:
 
 ```bash
 tail -f /opt/homebrew/var/log/caddy/access.log | jq -r '[
@@ -427,7 +418,7 @@ tail -f /opt/homebrew/var/log/caddy/access.log | jq -r '[
 200  dur=1.4s                    repeated prompt prefix, served from the KV cache
 ```
 
-Ollama's own log is the second half: `~/.ollama/logs/server.log`. It names the loaded model and its context, and prints the `exceeds the available context size` line behind a 502.
+The other log to read is Ollama's own, `~/.ollama/logs/server.log`. It names the loaded model and its context, and prints the `exceeds the available context size` line behind a 502.
 
 ---
 

@@ -2,7 +2,7 @@
 title: "VCF 9.1 offline depot migration: old ODA to new ODA over plain HTTP"
 date: 2026-09-22
 description: "Runbook to clone a VCF 9.1 offline depot appliance onto a new one with nothing but scp, and expose the new depot to the VCF Installer over HTTP without auth."
-summary: "A step-by-step runbook to clone an existing VCF 9.1 offline depot appliance (ODA) onto a new one using only scp, then expose it to the VCF Installer over plain HTTP, including the Photon root-password trap and the nginx ownership fix."
+summary: "A step-by-step runbook to clone an existing VCF 9.1 offline depot appliance (ODA) onto a new one using only scp, then expose it to the VCF Installer over plain HTTP, including the Photon root-password problem and the nginx ownership fix."
 tags: ["VCF 9.1", "Offline depot", "ODA", "VCF Installer", "nginx"]
 categories: ["Runbooks"]
 showToc: true
@@ -11,7 +11,7 @@ params:
   seoDescription: "Runbook: clone a VCF 9.1 offline depot appliance to a new one with scp alone, then serve it to the VCF Installer over plain HTTP without authentication."
 ---
 
-Step-by-step runbook to clone an existing VCF 9.1 offline depot appliance (ODA) onto a new one using only `scp`, and expose the new depot to the VCF Installer over plain HTTP.
+This runbook clones a VCF 9.1 offline depot appliance (ODA) onto a new one using only `scp`, then exposes the new depot to the VCF Installer over plain HTTP.
 
 ## Assumptions
 
@@ -25,13 +25,13 @@ Step-by-step runbook to clone an existing VCF 9.1 offline depot appliance (ODA) 
 | Web server | **nginx**, already present on the new ODA, running as user `nginx` (`/var/www` is `nginx`-owned on the appliance) |
 | Target protocol | HTTP, no basic auth (supported in VCF 9.1 via the Installer API) |
 
-Every command below runs as **root** unless stated otherwise. On each box, SSH in as `admin` and switch to root first:
+Every command below runs as root unless stated otherwise. On each box, SSH in as `admin` and switch to root:
 
 ```bash
 sudo su
 ```
 
-**How the copy works:** root on the **new** ODA runs `scp` and *pulls* from the old ODA, so it writes locally with full rights. The only thing needed is for `admin` to be able to *read* the old depot, which `chmod -R o+rX` grants (world read on files, traverse on directories) without touching owner or group. Step 4 sets the documented rights on the new ODA; the old ODA can be restored with the same commands.
+Root on the new ODA runs `scp` and pulls from the old ODA, so it writes locally with full rights. On the old side `admin` only has to read the depot, which `chmod -R o+rX` grants (world read on files, traverse on directories) without touching owner or group. Step 4 sets the documented rights on the new ODA, and the same commands restore the old one.
 
 ---
 
@@ -60,7 +60,7 @@ mkdir -p /var/www/build/PROD
 
 `COMP` holds all component binaries (ISOs, OVAs, vlcp, tar).
 
-**On old ODA:** let `admin` read the depot:
+On the old ODA, let `admin` read the depot:
 
 ```bash
 sudo su
@@ -76,17 +76,15 @@ scp -rp admin@old-oda:/var/www/build/PROD/COMP /var/www/build/PROD/
 ls /var/www/build/PROD/COMP         # expect VCENTER, NSX_T_MANAGER, SDDC_MANAGER_VCF, VROPS, ...
 ```
 
-`scp -rp`: `-r` copies directories recursively and `-p` keeps the modification times and modes of the source files.
+In `scp -rp`, `-r` copies directories recursively and `-p` keeps the modification times and modes of the source files.
 
 ---
 
 ## Step 2: Transfer the metadata (`PROD/metadata` + `PROD/vsan`)
 
-Required: the VCF Installer's first request is `/PROD/metadata/productVersionCatalog/v1/productVersionCatalog.json`; without it (and its `.sig`) the depot connection fails with *Path not found*.
+The VCF Installer's first request is `/PROD/metadata/productVersionCatalog/v1/productVersionCatalog.json`, and without that file and its `.sig` the depot connection fails with *Path not found*.
 
-**On old ODA:** nothing to do; `admin` can already read after Step 1.
-
-**On new ODA:** pull as root:
+Nothing to do on the old ODA, `admin` can already read after Step 1. On the new ODA, pull as root:
 
 ```bash
 scp -rp admin@old-oda:/var/www/build/PROD/metadata admin@old-oda:/var/www/build/PROD/vsan /var/www/build/PROD/
@@ -94,7 +92,7 @@ ls /var/www/build/PROD                                       # expect COMP, meta
 ls /var/www/build/PROD/metadata/productVersionCatalog/v1/   # expect .json AND .sig
 ```
 
-If Step 0 showed `umds-patch-store -> PROD/COMP/ESX_HOST/patch-store` on the old ODA, recreate it **on new ODA** (scp follows symlinks, so don't copy it as a directory):
+If Step 0 showed `umds-patch-store -> PROD/COMP/ESX_HOST/patch-store` on the old ODA, recreate it on the new ODA. scp follows symlinks, so don't copy it as a directory:
 
 ```bash
 ln -s PROD/COMP/ESX_HOST/patch-store /var/www/build/umds-patch-store
@@ -104,7 +102,7 @@ ln -s PROD/COMP/ESX_HOST/patch-store /var/www/build/umds-patch-store
 
 ## Step 3: Only if the old ODA has no metadata
 
-The metadata is produced by the VCF Download Tool (VCFDT), not downloaded from the support portal. On any internet-connected machine with VCFDT 9.1 extracted:
+The metadata is produced by the VCF Download Tool (VCFDT) and is not a download from the support portal. On any internet-connected machine with VCFDT 9.1 extracted:
 
 ```bash
 vcf-download-tool configuration generate --software-depot-id
@@ -114,7 +112,7 @@ vcf-download-tool metadata download --depot-download-activation-code-file=<code-
 scp -rp /tmp/depot/PROD/metadata /tmp/depot/PROD/vsan admin@new-oda:~/
 ```
 
-`--depot-store` is the local directory where the tool writes the depot tree (`PROD/...`); `<code-file>` is the file that holds the activation code.
+`--depot-store` is the local directory where the tool writes the depot tree (`PROD/...`), and `<code-file>` is the file that holds the activation code.
 
 **On new ODA:**
 
@@ -130,7 +128,7 @@ mv /home/admin/metadata /home/admin/vsan /var/www/build/PROD/
 
 ## Step 4: File rights (per Broadcom documentation)
 
-Target state from the Broadcom VCF 9.1 procedure *Set Up an Offline Depot* (last step, "Set ownership and permissions for the document root directory"). The doc assumes Apache (`/var/www/html`, user `apache`); this runbook substitutes the depot root `/var/www/build` and the nginx worker user `nginx` (from Step 0). Ownership and modes are the doc's.
+The target state is from the Broadcom VCF 9.1 procedure *Set Up an Offline Depot* (last step, "Set ownership and permissions for the document root directory"). The doc assumes Apache (`/var/www/html`, user `apache`). Here the depot root is `/var/www/build` and the owner is the nginx worker user `nginx` (from Step 0). Ownership and modes are the doc's.
 
 | Path | Owner | Mode | Effect |
 |---|---|---|---|
@@ -149,7 +147,7 @@ chmod 755 /var/www/
 chmod 755 /var/www/html/
 ```
 
-**On new ODA:** same commands with path and user substituted. Keep the order: the `find` sets `/var/www/build` itself to `0500`, so the final `chmod 755` must come last:
+On the new ODA, the same commands with path and user substituted. Keep the order: the `find` sets `/var/www/build` itself to `0500`, so the `chmod 755` comes last:
 
 ```bash
 rm -f /var/www/build/index.html     # from Broadcom's doc: a stray index.html would be served instead of the directory listing (used to verify PROD is at the root); usually a no-op here
@@ -159,7 +157,7 @@ find /var/www/build -type f -exec chmod 0400 {} \;
 chmod 755 /var/www/ /var/www/build/
 ```
 
-Verify **on new ODA**:
+Verify on the new ODA with `stat -c '%U %a %n'`, which prints the owner, octal mode and name of each path:
 
 ```bash
 stat -c '%U %a %n' /var/www /var/www/build /var/www/build/PROD /var/www/build/PROD/metadata/productVersionCatalog/v1/productVersionCatalog.json
@@ -169,9 +167,7 @@ stat -c '%U %a %n' /var/www /var/www/build /var/www/build/PROD /var/www/build/PR
 #   nginx 400 /var/www/build/PROD/metadata/productVersionCatalog/v1/productVersionCatalog.json
 ```
 
-`stat -c '%U %a %n'` prints the owner, the octal mode and the name of each path.
-
-**On old ODA:** restore the documented rights loosened in Step 1 (optional; serving was never affected):
+**On old ODA:** restore the documented rights loosened in Step 1 (optional, serving was never affected):
 
 ```bash
 find /var/www/build -type d -exec chmod 0500 {} \;
@@ -185,9 +181,9 @@ chmod 755 /var/www/ /var/www/build/
 
 ## Step 5: nginx on HTTP, no auth
 
-Goal: one `server` block listening on port 80, `root /var/www/build`, directory listing on (so `http://new-oda/` shows `PROD`, the check Broadcom KB 413848 asks for), and no `auth_basic` / `ssl_*` directives on that block.
+Goal: one `server` block listening on port 80 with `root /var/www/build` and directory listing on, so that `http://new-oda/` shows `PROD` (the check Broadcom KB 413848 asks for). The block has no `auth_basic` / `ssl_*` directives.
 
-**On new ODA:** see what is already configured:
+On the new ODA, see what is already configured:
 
 ```bash
 grep -n 'include\|listen\|server_name\|root \|index \|autoindex\|auth_basic\|ssl_certificate' /etc/nginx/nginx.conf
@@ -195,7 +191,7 @@ ls /etc/nginx/conf.d/ 2>/dev/null
 grep -rn 'listen\|root \|auth_basic' /etc/nginx/conf.d/ 2>/dev/null
 ```
 
-Then apply **one** of the following, depending on what the grep shows:
+Then apply one of these cases, depending on what the grep shows:
 
 **Case A: a `server { listen 80; ... }` block already exists** (the upstream nginx default, `root html;` + `index index.html`). Edit that block with `vi` so it reads:
 
@@ -209,7 +205,7 @@ server {
 }
 ```
 
-Remove any `index`, `auth_basic`, `auth_basic_user_file` lines from it; leave other `server` blocks (e.g. a `listen 443 ssl` one) untouched, since their `auth_basic` does not apply to port 80.
+Remove any `index`, `auth_basic`, `auth_basic_user_file` lines from it. Leave other `server` blocks (e.g. a `listen 443 ssl` one) untouched, since their `auth_basic` does not apply to port 80.
 
 **Case B: no port-80 block, and `nginx.conf` has `include /etc/nginx/conf.d/*.conf;` inside `http { }`.** Create a drop-in:
 
@@ -227,7 +223,7 @@ EOF
 
 **Case C: no port-80 block and no `conf.d` include.** Paste the same `server { … }` block inside the `http { … }` section of `/etc/nginx/nginx.conf` with `vi`.
 
-Then, still **on new ODA**, test, open the firewall, enable and verify:
+Still on the new ODA, test, open the firewall, enable and verify:
 
 ```bash
 nginx -t                                                                     # expect: syntax is ok / test is successful
@@ -242,9 +238,9 @@ curl -sI http://new-oda/PROD/metadata/productVersionCatalog/v1/productVersionCat
 
 `HTTP/1.1 200 OK` on the last curl means the depot is serving correctly.
 
-- `sed -i '/^COMMIT/i …'` inserts the rule in front of the `COMMIT` line of `/etc/systemd/scripts/ip4save`, the rules file that the Photon `iptables` service loads when it starts; the restart applies it.
+- `sed -i '/^COMMIT/i …'` inserts the rule in front of the `COMMIT` line of `/etc/systemd/scripts/ip4save`, the rules file the Photon `iptables` service loads at start. The restart applies it.
 - `systemctl enable --now` enables nginx at boot and starts it at once.
-- `curl -s` hides the progress output; `-I` asks for the response headers only.
+- `curl -s` hides the progress output and `-I` asks for the headers only.
 
 | Result | Cause |
 |---|---|
@@ -256,7 +252,7 @@ curl -sI http://new-oda/PROD/metadata/productVersionCatalog/v1/productVersionCat
 
 ## Step 6: Point the VCF Installer at the new ODA
 
-The VCF 9.1 Installer UI does not accept an `http://` depot; it must be set through the Installer API. The setting is carried over to the Fleet Depot Service automatically after deployment. From any box with `curl`:
+The VCF 9.1 Installer UI does not accept an `http://` depot, so it is set through the Installer API. After deployment the setting carries over to the Fleet Depot Service automatically. From any box with `curl`:
 
 ```bash
 INST=<vcf-installer-fqdn>
@@ -270,10 +266,10 @@ curl -sk -X PUT "https://$INST/v1/system/settings/depot" \
 ```
 
 - `<vcf-installer-fqdn>` and `<installer-admin-password>` are placeholders to replace.
-- `curl -k` skips the TLS certificate verification, `-X` sets the HTTP method, `-d` is the JSON body.
+- `curl -k` skips the TLS certificate verification, `-X` sets the HTTP method and `-d` is the JSON body.
 - The `grep -o … | cut` pair extracts the value of `accessToken` from the JSON answer, so that `$TOKEN` holds the bearer token for the second call.
 
-Refresh the Installer UI: the depot shows as connected and the binaries list populates from the copied catalog.
+After a refresh of the Installer UI the depot shows as connected and the binaries list populates from the copied catalog.
 
 ---
 

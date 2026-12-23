@@ -12,7 +12,7 @@ params:
 ---
 <details class="toc"><summary accesskey="c" title="(Alt + C)"><span class="title">Table of Contents</span></summary><div class="inner"><nav><ul><li><a href="#how-it-works" aria-label="How it works">How it works</a></li><li><a href="#install-it" aria-label="Install it">Install it</a><ul><li><a href="#download-the-service-definition" aria-label="Download the service definition">Download the service definition</a></li><li><a href="#register-it-with-vcenter" aria-label="Register it with vCenter">Register it with vCenter</a></li><li><a href="#install-it-on-the-supervisor" aria-label="Install it on the Supervisor">Install it on the Supervisor</a></li></ul></li><li><a href="#use-it" aria-label="Use it">Use it</a><ul><li><a href="#where-to-look-first" aria-label="Where to look first">Where to look first</a></li></ul></li><li><a href="#takeaways" aria-label="Takeaways">Takeaways</a></li></ul></nav></div></details>
 <div class="tepless sre">
-  <p class="lead">When a Supervisor misbehaves, the old way in is root over SSH with a decrypted password. The <strong>SRE Supervisor Role</strong> service gives your SSO administrators a read-only <code>kubectl</code> view of the whole Supervisor instead: pods, logs, VKS clusters, VMs and services, but no secrets and no changes. Installed on two Supervisors in the lab in a few minutes.</p>
+  <p class="lead">When a Supervisor misbehaves, the old way in is root over SSH with a decrypted password. The <strong>SRE Supervisor Role</strong> service gives your SSO administrators a read-only <code>kubectl</code> view of the whole Supervisor instead: pods, logs, VKS clusters, VMs and services, but no secrets and no changes. It was installed on two Supervisors in the lab in a few minutes.</p>
   <div class="stats">
     <div class="stat"><b>1 YAML</b><span>registered once per vCenter</span></div>
     <div class="stat"><b>~1 min</b><span>from Finish to Configured</span></div>
@@ -22,7 +22,7 @@ params:
   <h2 id="how-it-works">How it works</h2>
   <p>The service is a small Carvel package. It creates one ClusterRole that can only <em>get, list and watch</em>, and binds it to the SSO group you name at install time. Kubernetes sees SSO groups with an <code>sso:</code> prefix, so <code>Administrators@vcf.lab</code> becomes <code>sso:Administrators@vcf.lab</code>.</p>
   <figure>
-    <div class="diagram v2" role="img" aria-label="How it works: an SSO group is bound by a ClusterRoleBinding to the read-only ClusterRole vmware-system-debug, which can read pods, logs, VKS clusters, machines, VMs, service packages and CRDs, but not secrets, and cannot create, update or delete anything.">
+    <div class="diagram v2" role="img" aria-label="An SSO group bound to the read-only ClusterRole vmware-system-debug, with what it can read">
       <svg viewBox="0 0 1000 248" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <symbol id="hw-router" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6.5v11M6.5 12h11M9.5 9 12 6.5 14.5 9M9.5 15l2.5 2.5 2.5-2.5"/></symbol>
@@ -83,10 +83,10 @@ params:
         <text class="t11 l" x="92" y="225">runs in its own namespace svc-sre-supervisor-role-…, nothing is installed on the ESX hosts</text>
       </svg>
     </div>
-    <figcaption>One group, one binding, one read-only role. Everything else on the Supervisor is untouched.</figcaption>
+    <figcaption>The service binds one group to one read-only role and touches nothing else on the Supervisor.</figcaption>
   </figure>
   <figure>
-    <div class="diagram v2" role="img" aria-label="Before and after: before, an engineer opens a vCenter root shell, decrypts the control-plane root password and SSHes into a control-plane VM with full control. After, the engineer logs in with their own SSO identity through kubectl vsphere login and gets a read-only view through the debug ClusterRole.">
+    <div class="diagram v2" role="img" aria-label="Root over SSH to a control-plane VM compared with a read-only kubectl login through SSO">
       <svg viewBox="0 0 1000 270" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <symbol id="ba-router" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6.5v11M6.5 12h11M9.5 9 12 6.5 14.5 9M9.5 15l2.5 2.5 2.5-2.5"/></symbol>
@@ -144,7 +144,7 @@ params:
         <text class="t12 ok l" x="530" y="234">✓ secrets stay hidden, normal API audit</text>
       </svg>
     </div>
-    <figcaption>The reason it exists: the same visibility you used to get as root, without a shared root secret and without the ability to break anything.</figcaption>
+    <figcaption>The role gives the visibility that used to require root, with no shared root secret and no way to break anything.</figcaption>
   </figure>
 
   <h2 id="install-it">Install it</h2>
@@ -157,25 +157,25 @@ params:
 
   <div class="step"><div class="n">2</div><div>
     <h3 id="register-it-with-vcenter">Register it with vCenter</h3>
-    <div class="gui"><b>vCenter</b>Supervisor Management → <strong>Services</strong> → Add New Service → <strong>Upload</strong> the YAML → Finish. Do this on every vCenter that has a Supervisor; each workload domain has its own.</div>
+    <div class="gui"><b>vCenter</b>Supervisor Management → <strong>Services</strong> → Add New Service → <strong>Upload</strong> the YAML → Finish. Do this on every vCenter that has a Supervisor, because each workload domain has its own.</div>
   </div></div>
-  <figure class=dlg><img src="/images/sre/i1-register.webp" alt="New Service dialog, Register Service step with the Upload button" loading="lazy"><figcaption>The Register Service dialog. One upload; the service then appears as a card named <b>Supervisor Troubleshooting Access</b>.</figcaption></figure>
+  <figure class=dlg><img src="/images/sre/i1-register.webp" alt="New Service dialog, Register Service step with the Upload button" loading="lazy"><figcaption>The Register Service dialog. After the upload, the service appears as a card named <b>Supervisor Troubleshooting Access</b>.</figcaption></figure>
 
   <div class="step"><div class="n">3</div><div>
     <h3 id="install-it-on-the-supervisor">Install it on the Supervisor</h3>
     <div class="gui"><b>vCenter</b>On the new card: <strong>Actions → Manage Service</strong>. Pick version 1.0.1 and the Supervisor, Next, let it validate, Next, and in <strong>YAML Service Config</strong> set the group. Finish.</div>
   </div></div>
-  <figure><img src="/images/sre/i2-card-actions.webp" alt="Services tab, Supervisor Troubleshooting Access card with the Actions menu open: Manage Service, Add New Version, Manage Versions, Edit, Delete" loading="lazy"><figcaption>The card and its Actions menu. <b>Manage Service</b> is the install wizard.</figcaption></figure>
+  <figure><img src="/images/sre/i2-card-actions.webp" alt="Services tab, Supervisor Troubleshooting Access card with the Actions menu open" loading="lazy"><figcaption>The card and its Actions menu. <b>Manage Service</b> is the install wizard.</figcaption></figure>
   <div class="pair">
     <figure><img src="/images/sre/i3-configure.webp" alt="Manage Service, Configure: version 1.0.1 and Supervisor sup-wld02-tepless" loading="lazy"><figcaption><b>Configure:</b> version and Supervisor. Here it already shows Configured, because the screenshot dates from after the install.</figcaption></figure>
     <figure><img src="/images/sre/i4-validate.webp" alt="Manage Service, Validate: Compatibility Check Pass, Signature Verification Pass" loading="lazy"><figcaption><b>Validate:</b> compatibility and the package signature are checked.</figcaption></figure>
   </div>
-  <figure class=dlg><img src="/images/sre/i5-review.webp" alt="Manage Service, Review: YAML Service Config with group Administrators@vcf.lab and the service namespace" loading="lazy"><figcaption><b>Review:</b> the one setting that matters, <code>group: Administrators@vcf.lab</code>. Use a group from <em>that</em> vCenter's SSO domain: the lab's TEP-less domain has its own (<code>vcf.lab</code>), the overlay domain uses <code>vsphere.local</code>.</figcaption></figure>
+  <figure class=dlg><img src="/images/sre/i5-review.webp" alt="Manage Service, Review: YAML Service Config with group Administrators@vcf.lab and the service namespace" loading="lazy"><figcaption><b>Review:</b> the only setting to fill in, <code>group: Administrators@vcf.lab</code>. Use a group from <em>that</em> vCenter's SSO domain. In this lab the TEP-less domain has its own (<code>vcf.lab</code>) and the overlay domain uses <code>vsphere.local</code>.</figcaption></figure>
   <p class="note"><strong>Watch for:</strong> installing right after registering can fail with <code>signature verification result not found</code>. The Supervisor is still verifying the package. Wait a minute and run Manage Service again.</p>
 
   <h2 id="use-it">Use it</h2>
-  <p>Log in as a member of the group, exactly as you would for any Supervisor work. The service namespace now shows up as a context too.</p>
-  <p><strong>Entered on the jump host. Every kubectl block in this section runs there, in the context of the Supervisor <code>sup-wld02-tepless</code> (<code>10.1.1.188</code>):</strong></p>
+  <p>Log in as a member of the group, as for any other Supervisor work. The service namespace now shows up as a context too.</p>
+  <p><strong>Every kubectl block in this section runs on the jump host, in the context of the Supervisor <code>sup-wld02-tepless</code> (<code>10.1.1.188</code>):</strong></p>
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · log in and check the binding</span></div><pre><span class="p">$</span> kubectl vsphere login --server 10.1.1.188 --vsphere-username administrator@vcf.lab
 Logged in successfully.
 You have access to the following contexts:
@@ -189,7 +189,7 @@ supervisor:vmware-system-debug   ClusterRole/supervisor:vmware-system-debug   <s
 
   <h3 id="where-to-look-first">Where to look first</h3>
   <figure>
-    <div class="diagram v2" role="img" aria-label="Triage map: cluster stuck in provisioning, check machines and VMs then warning events; a Supervisor Service fails, check package installs then pods in the service namespace; VM or image problems, read the VM operator logs then the kubeimage pods; general health, list pods that are not running and package installs.">
+    <div class="diagram v2" role="img" aria-label="Triage map: four symptoms, each with a first kubectl command and a follow-up">
       <svg viewBox="0 0 1000 290" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <symbol id="tr-router" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6.5v11M6.5 12h11M9.5 9 12 6.5 14.5 9M9.5 15l2.5 2.5 2.5-2.5"/></symbol>
@@ -246,7 +246,7 @@ supervisor:vmware-system-debug   ClusterRole/supervisor:vmware-system-debug   <s
         <path class="c" d="M622 248 C 636 248, 644 248, 658 248" marker-end="url(#tr-ah)"/>
       </svg>
     </div>
-    <figcaption>A starting map for the common questions. Every command here works with the read-only role.</figcaption>
+    <figcaption>Where to start for the common questions. Every command here works with the read-only role.</figcaption>
   </figure>
 
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · health sweep</span></div><pre><span class="p">$</span> kubectl get pods -A | grep -v -e Running -e Completed
@@ -277,7 +277,7 @@ NAMESPACE           REASON                      OBJECT                          
 vmware-system-ako   ConfigMapDataInsufficient   pod/vmware-system-ako-ako-controller-manager-…     ConfigMap data insufficient</pre></div>
   <p><code>deploy/…</code> reads the logs of a pod of that Deployment, <code>-c manager</code> picks the container and <code>--tail=2</code> keeps the last two lines. <code>--field-selector type=Warning</code> keeps only Warning events and <code>--sort-by=.lastTimestamp</code> puts the most recent last.</p>
 
-  <p>And the guardrails, tested on purpose (the delete was a server-side dry run):</p>
+  <p>The limits were tested as well (the delete was a server-side dry run):</p>
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · what it will not do</span></div><pre><span class="p">$</span> kubectl -n kube-system get secrets
 <span class="n">Error from server (Forbidden): secrets is forbidden: User "sso:Administrator@vcf.lab" cannot list resource "secrets" …</span>
 <span class="p">$</span> kubectl -n vmware-system-vmop delete pod vmware-system-vmop-web-console-validator-… --dry-run=server
@@ -287,7 +287,7 @@ vmware-system-ako   ConfigMapDataInsufficient   pod/vmware-system-ako-ako-contro
   <ul>
     <li><strong>Install it before you need it.</strong> It costs one namespace and two RBAC objects, and the next incident starts with <code>kubectl</code> instead of a root password hunt.</li>
     <li><strong>One group per Supervisor, from that vCenter's SSO domain.</strong> Separate workload domains with their own SSO need their own group name.</li>
-    <li><strong>It is a view, not a fix.</strong> When something has to change, that is still a job for vCenter, VCF Automation or a support case.</li>
+    <li><strong>The role cannot fix anything.</strong> When something has to change, that is still a job for vCenter, VCF Automation or a support case.</li>
   </ul>
   <p class="closing">Lab: VCF 9.1.1 Holodeck, Supervisors <code>supervisor-wld01-a</code> (group Administrators@vsphere.local) and <code>sup-wld02-tepless</code> (Administrators@vcf.lab). Source: <a href="https://github.com/vsphere-tmm/Supervisor-Services">vsphere-tmm/Supervisor-Services</a>.</p>
 </div>

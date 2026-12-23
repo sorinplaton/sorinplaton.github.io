@@ -21,7 +21,7 @@ params:
 
 [Part 1](/posts/nsx-federation-management-pack-design/) ended with a design and no code. The pack now runs in VCF Operations 9.1.1, and writing the adapter took less time than installing it.
 
-The post follows the [latest release](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/releases/latest) of the pack. Its source is on GitHub: [sorinplaton/vcf-ops-nsx-federation-mp](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp). Three files in the repository hold the full reference:
+The post follows the [latest release](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/releases/latest) of the pack. Its source is on GitHub: [sorinplaton/vcf-ops-nsx-federation-mp](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp). The full reference is in three files of the repository:
 
 | File | Content |
 | --- | --- |
@@ -31,19 +31,17 @@ The post follows the [latest release](https://github.com/sorinplaton/vcf-ops-nsx
 
 ### What the 1.14.x releases added
 
-The 1.14.x releases changed how the pack reads NSX and how it installs, and kept the object keys and metric names, so an upgrade from 1.13.x keeps every object and its history. The inter-site (RTEP) data now comes from the NSX Policy API and the replication state from the flow details of the Global Manager, both in the public API reference, with the earlier calls kept as fallbacks. The install no longer drives a headless browser: the administrator uploads the pack in the UI, and the scripts switch the unsigned-pack setting on and off through the CaSA API of VCF Operations. The adapter now stops each collection cycle at a time limit, so a slow manager gives a partial cycle and an alert instead of an overrun. The build stops on any HIGH or CRITICAL vulnerability that has a fix, and releases are signed keyless. The pack also carries an icon, a licence text and a minimum VCF Operations version of 9.1.1. Every change is in the [CHANGELOG](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/CHANGELOG.md).
+The 1.14.x releases changed how the pack reads NSX and how it installs. The object keys and metric names stayed the same, so an upgrade from 1.13.x keeps every object and its history. The inter-site (RTEP) data now comes from the NSX Policy API and the replication state from the flow details of the Global Manager, both in the public API reference, with the earlier calls kept as fallbacks. The install no longer drives a headless browser. The administrator uploads the pack in the UI, and the scripts switch the unsigned-pack setting on and off through the CaSA API of VCF Operations. The adapter now stops each collection cycle at a time limit, so a slow manager gives a partial cycle and an alert instead of an overrun. The build stops on any HIGH or CRITICAL vulnerability that has a fix, and releases are signed keyless. The pack also carries an icon, a licence text and a minimum VCF Operations version of 9.1.1. Every change is in the [CHANGELOG](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/CHANGELOG.md).
 
 ## The lab
 
-The lab is the federation described in [part 1](/posts/nsx-federation-management-pack-design/): two locations, `site-a-wld01` and `site-a-wld03`, and VCF Operations 9.1.1 with one cloud proxy, `opscollector-01a`. For this part it also has a standby Global Manager: `nsx-gm-01a` (`gm-site-a`) is active and `nsx-gm-01b` (`gm-site-b`) is its standby. The build runs on a Linux jump host with Docker, which also runs the image registry on port 5000.
+The lab is the federation described in [part 1](/posts/nsx-federation-management-pack-design/): two locations, `site-a-wld01` and `site-a-wld03`, and VCF Operations 9.1.1 with one cloud proxy, `opscollector-01a`. For this part a standby Global Manager was added, so `nsx-gm-01a` (`gm-site-a`) is active and `nsx-gm-01b` (`gm-site-b`) is its standby. The build runs on a Linux jump host with Docker, which also runs the image registry on port 5000.
 
-![The part 2 lab: the active Global Manager nsx-gm-01a and the standby nsx-gm-01b, the locations site-a-wld01 and site-a-wld03 with their Local Managers and two-node edge clusters linked by RTEP, VCF Operations with the cloud proxy opscollector-01a, and the jump host that builds the pack and serves its image through the lab router](/images/nsx-federation-mp/lab-topology.svg?v=7)
+![Lab topology: two Global Managers, two locations, VCF Operations, cloud proxy and jump host](/images/nsx-federation-mp/lab-topology.svg?v=7)
 
-The NSX Federation adapter in the drawing is the collector of the pack: a container that runs on the cloud proxy, reads the Global Managers and the Local Managers through the NSX API, and sends the result to VCF Operations.
+The NSX Federation adapter in the drawing is the collector of the pack. It is a container that runs on the cloud proxy, reads the Global Managers and the Local Managers through the NSX API, and sends the result to VCF Operations.
 
-The standby was deployed from the same 9.1.1 appliance as the active Global Manager, in the Small size, on the cluster of `site-a-wld03`, with an address and a DNS record in the management network.
-
-It was registered on the active Global Manager through the API, as `gm-site-b` in STANDBY mode, with its address, admin credentials and certificate thumbprint (`PUT /global-manager/api/v1/global-infra/global-managers/gm-site-b`). The first full sync completed within minutes.
+The standby was deployed from the same 9.1.1 appliance as the active Global Manager, in the Small size, on the cluster of `site-a-wld03`, with an address and a DNS record in the management network. It was registered on the active Global Manager through the API, as `gm-site-b` in STANDBY mode, with its address, admin credentials and certificate thumbprint (`PUT /global-manager/api/v1/global-infra/global-managers/gm-site-b`). The first full sync completed within minutes.
 
 ## What the pack monitors
 
@@ -89,9 +87,7 @@ The federation object also carries figures for the whole federation. On 22 Novem
 
 ### Alerts
 
-The 87 alert definitions cover every object type, from a federation with no active Global Manager to a flapping Tier-0 BGP session. A symptom is a condition on one metric, one property or one event, here on a property:
-
-*Found in: the alert file of the pack, in `content/alertdefs`.*
+The 87 alert definitions cover every object type, from a federation with no active Global Manager to a flapping Tier-0 BGP session. A symptom is a condition on one metric, one property or one event. This one, from the alert file of the pack in `content/alertdefs`, is on a property:
 
 ```xml
 <SymptomDefinition adapterKind="NSXFederation" id="SymptomDefinition-NSXFederation-gm_backup_off"
@@ -115,27 +111,27 @@ Five dashboards sit in a folder named "NSX Federation": Federation Overview, Loc
 
 Federation Overview with gm-site-a selected. The open alerts are the backup and the paused upgrade:
 
-![The Federation Overview dashboard: two open alert definitions (backup, paused upgrade), the list with gm-site-a and gm-site-b, and the scoreboard of gm-site-a with Standby in sync 1, nodes offline 0 and certificate expiry](/images/nsx-federation-mp/ops-dashboard-standby.webp)
+![Federation Overview dashboard with gm-site-a selected and two open alerts](/images/nsx-federation-mp/ops-dashboard-standby.webp)
 
 With the federation selected, the scoreboard ends with the federation rollups. The screenshot dates from 19 November, so its certificate and alarm figures differ from the 22 November table above:
 
-![The Federation Overview dashboard with the federation selected: the scoreboard shows API errors, call budget, locations healthy 100, RTEP BGP down 0, RTEP drops per minute 0, certificate expiry 330.9 days and critical alarms 0](/images/nsx-federation-mp/ops-dashboard-rollups.webp)
+![Federation Overview dashboard with the federation selected, showing the rollup figures](/images/nsx-federation-mp/ops-dashboard-rollups.webp)
 
 Inter-site Connectivity shows the rates of one RTEP tunnel:
 
-![The Inter-site Connectivity dashboard: sync channels and edge nodes, RTEP tunnels, Tier-0 BGP neighbors and the rates of the selected RTEP tunnel](/images/nsx-federation-mp/ops-dashboard-connectivity.webp)
+![Inter-site Connectivity dashboard with the rates of one RTEP tunnel](/images/nsx-federation-mp/ops-dashboard-connectivity.webp)
 
 Location Matrix, with site-a-wld03 selected. Both locations are healthy and the federation has a standby ready to take over:
 
-![The Location Matrix dashboard: the two locations with Healthy 1 and GM connection 1, the federation figures (2 locations, 2 healthy, 100%, RTEP BGP down 0, ready to take over 1), and the key values and properties of site-a-wld03](/images/nsx-federation-mp/ops-dashboard-matrix.webp)
+![Location Matrix dashboard with site-a-wld03 selected and both locations healthy](/images/nsx-federation-mp/ops-dashboard-matrix.webp)
 
 Switchover Readiness, with the standby gm-site-b selected. It is ready to take over, in sync, on the same version as the active Global Manager:
 
-![The Switchover Readiness dashboard: gm-site-a active and gm-site-b standby, the federation with ready to take over 1, and the key values and properties of gm-site-b with the readiness "ready"](/images/nsx-federation-mp/ops-dashboard-switchover.webp)
+![Switchover Readiness dashboard with the standby gm-site-b reading ready](/images/nsx-federation-mp/ops-dashboard-switchover.webp)
 
 Stretched Objects, with the segment fed-stretched selected:
 
-![The Stretched Objects dashboard: the stretched gateways, segments and policies, the realization per location, and the key values and properties of segment fed-stretched](/images/nsx-federation-mp/ops-dashboard-stretched.webp)
+![Stretched Objects dashboard with the segment fed-stretched selected](/images/nsx-federation-mp/ops-dashboard-stretched.webp)
 
 ### Views and reports
 
@@ -143,9 +139,9 @@ Nine list views cover locations, sync channels, RTEP tunnels, Tier-0 BGP neighbo
 
 ## Install the pack
 
-The install runs in six steps, from a jump host that builds the adapter and serves its image.
+The install runs from a jump host that builds the adapter and serves its image.
 
-![Build and deployment of the pack: the GitHub repository is cloned on the jump host, the tooling container builds the image and the .pak, the image goes to the HTTPS registry on the jump host, the .pak is installed in VCF Operations with the unsigned PAK switch on, the account deploys the adapter on the cloud proxy, which pulls the image by digest through the lab router, reads the Global Managers and Local Managers over their REST API, and sends the data to the analytics node](/images/nsx-federation-mp/build-topology.svg?v=11)
+![Build and deployment of the pack, from the GitHub repository to the cloud proxy](/images/nsx-federation-mp/build-topology.svg?v=11)
 
 The pack has two parts. The `.pak` file holds the content of the pack (object model, alerts, dashboards) and the address of the adapter image. The adapter itself is a container image, which the cloud proxy pulls with Docker when the account starts. The registry that the pack names must therefore be reachable from the cloud proxy, over HTTPS, with a certificate the cloud proxy trusts. If the pull fails, the pack still installs, but the account never collects.
 
@@ -153,14 +149,14 @@ The [install guide](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blo
 
 - [Download the released pack](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#option-a-download-the-released-pack). This is the fastest path, for a site whose cloud proxy can reach `ghcr.io`. The image is public there, and there is nothing to build.
 - [Download the released pack and mirror the image to an internal registry](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#variant-mirror-the-image-to-an-internal-registry). This path is for a site whose cloud proxy has no internet access, or whose images must be scanned and served from an internal registry. There is still nothing to build.
-- Build the pack from source. This path is for someone who changes the pack, wants to build it from source, or runs a lab with its own registry on the build host. It is the lab's path, and the one this post follows.
+- Build the pack from source. This path is for someone who changes the pack, wants to build it from source, or runs a lab with its own registry on the build host. It is the path used in the lab and the one this post follows.
 - [Build the pack with an existing Harbor](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#variant-an-existing-harbor-registry). The build is the same, and the image is pushed to Harbor in place of the small registry of step 1.
 
-With the released pack, the cloud proxy reaches the internet for one reason: the pack names `ghcr.io`, so the cloud proxy downloads the adapter image from there, on TCP 443 to `ghcr.io` and `pkg-containers.githubusercontent.com`. The download happens the first time the account starts, and again after a redeploy or an upgrade of the cloud proxy. Collection stays on the local network, and no monitoring data leaves the site. With the mirror path above, the image is copied once to an internal registry, and the cloud proxy reaches only that registry. The [install guide](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#why-the-cloud-proxy-reaches-the-internet) gives the details.
+With the released pack, the cloud proxy reaches the internet only because the pack names `ghcr.io`. It downloads the adapter image from there, on TCP 443 to `ghcr.io` and `pkg-containers.githubusercontent.com`. The download happens the first time the account starts, and again after a redeploy or an upgrade of the cloud proxy. Collection stays on the local network, and no monitoring data leaves the site. With the mirror path above, the image is copied once to an internal registry, and the cloud proxy reaches only that registry. The [install guide](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#why-the-cloud-proxy-reaches-the-internet) gives the details.
 
 All four paths install the same pack, and they share the steps from step 4 on. The released pack and its image are signed with cosign, and the guide shows how to [verify both signatures](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#verify-the-signatures-recommended) before the install.
 
-The lab uses the build from source. For the released pack, the guide reports that the download and the signature checks were run against a published release, and that the pull of the image from `ghcr.io` by the cloud proxy is not yet tested in the lab. The mirror to an internal registry was tested against a local `registry:2` and not against Harbor. The Harbor variant was not tested.
+The build from source is the one used here. For the released pack, the guide reports that the download and the signature checks were run against a published release, and that the pull of the image from `ghcr.io` by the cloud proxy is not yet tested in the lab. The mirror to an internal registry was tested against a local `registry:2` and not against Harbor. The Harbor variant was not tested.
 
 ### Jump host prerequisites
 
@@ -176,11 +172,7 @@ The jump host builds the pack, runs the tests and serves the image. Before the b
 - **TCP 443 to every NSX manager**, the Global Managers and the Local Managers, for the local test run (`tools/localrun.py`).
 - **The registry port open to the cloud proxy**, 5000 in the lab. Here the cloud proxy reaches it through the lab router.
 
-On a fresh Ubuntu, the tools install as follows. Docker comes from the Docker repository, so that `docker build` uses BuildKit.
-
-The block installs the base packages, adds the signing key and the package source of Docker, then installs Docker from it. The last command pulls a test image from Docker Hub and runs it. It prints "Hello from Docker!", which shows that Docker works and reaches the internet.
-
-*Run on: the jump host.*
+Every command in the prerequisites and in steps 1 and 2 runs on the jump host. On a fresh Ubuntu, the tools install as follows. Docker comes from the Docker repository, so that `docker build` uses BuildKit. The block installs the base packages, adds the signing key and the package source of Docker, then installs Docker from it. The last command pulls a test image from Docker Hub and runs it, and "Hello from Docker!" in its output shows that Docker works and reaches the internet.
 
 ```bash
 sudo apt-get update
@@ -199,8 +191,6 @@ sudo docker run --rm hello-world
 `curl -fsSL` stops on an HTTP error (`-f`), hides the progress meter but still prints errors (`-sS`) and follows redirects (`-L`). `install -m 0755 -d` creates the folder with these permissions. `docker run --rm` deletes the container once it exits.
 
 The addresses, names and passwords that the commands need are kept in one settings file, `~/fedmp.env`. The commands in the steps that follow therefore contain no address and no password. The repository has an example to copy and fill in:
-
-*Run on: the jump host.*
 
 ```bash
 cd ~
@@ -243,8 +233,6 @@ Two more tools are only needed for some steps:
 
 `govc` installs from its GitHub releases. The last line prints the version:
 
-*Run on: the jump host.*
-
 ```bash
 curl -fsSL "https://github.com/vmware/govmomi/releases/latest/download/govc_$(uname -s)_$(uname -m).tar.gz" \
   | sudo tar -C /usr/local/bin -xzf - govc
@@ -255,9 +243,7 @@ govc version
 
 ### Build the adapter
 
-The pack uses the VCF Operations Integration SDK 1.3.1, introduced in [part 1](/posts/nsx-federation-management-pack-design/). Its tools need a Python version the jump host does not carry, so they run from a small tooling image:
-
-*Found in: `tooling/Dockerfile` in the repository, built on the jump host.*
+The pack uses the VCF Operations Integration SDK 1.3.1, introduced in [part 1](/posts/nsx-federation-management-pack-design/). Its tools need a Python version the jump host does not carry, so they run from a small tooling image, built on the jump host from `tooling/Dockerfile` in the repository:
 
 ```dockerfile
 FROM python:3.11-slim
@@ -277,13 +263,13 @@ The adapter code is in two Python files:
 
 `mp-build`, one of the SDK tools, builds the adapter image, pushes it to the registry and writes the `.pak`. The build commands are step 2 of the install, because they push the image to the registry of step 1.
 
-The six steps below are in the order that works. Each failure the lab hit is described under the step that prevents it.
+The steps below are in the order that works. Each failure met during the lab install is described under the step that prevents it.
 
 ### Step 1: serve the registry over HTTPS
 
 The adapter image is not inside the `.pak`, so the cloud proxy needs a registry to pull it from, and it only pulls over HTTPS. This step starts a small registry on the jump host, with a certificate made for it.
 
-In production the image goes to the registry already in place (Harbor, for example), as the [Harbor variant](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#variant-an-existing-harbor-registry) of the guide describes. When its certificate comes from an authority the cloud proxy already trusts, step 3 is not needed. The lab has no such registry, so it runs a `registry:2` container on the jump host with a self-signed certificate.
+In production the image goes to the registry already in place (Harbor, for example), as the [Harbor variant](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#variant-an-existing-harbor-registry) of the guide describes. When its certificate comes from an authority the cloud proxy already trusts, step 3 is not needed. There is no such registry in this lab, so a `registry:2` container runs on the jump host with a self-signed certificate.
 
 The `openssl` command creates the key and a certificate valid for 825 days that names the address in `IP`. The `docker run` command starts the registry with that certificate on port 5000, keeps the images in the Docker volume `registry-data`, and restarts the container after a reboot:
 
@@ -312,8 +298,6 @@ The build pushes the image to `localhost:5000`. The certificate therefore also n
 
 The check calls the registry on the address the cloud proxy will use and accepts only the certificate just created. An answer therefore proves both the listener and the certificate:
 
-*Run on: the jump host.*
-
 ```bash
 set -a; source ~/fedmp.env; set +a
 curl --cacert ~/fedmp-registry/certs/registry.crt https://$IP:5000/v2/_catalog
@@ -323,9 +307,7 @@ A new registry answers `{"repositories":[]}`. It stays empty until the build pus
 
 The address in the certificate is the one the cloud proxy uses to reach the registry. The same address names the certificate folder in step 3, and `tools/repack.py` writes it into the pack. A registry moved to another host therefore needs a new certificate, a new folder on the cloud proxy and a rewritten pack.
 
-The first registry in the lab served plain HTTP. With it, the adapter instance went from `STARTING` to `FAILED` with an empty status message, and the registry log showed no request at all.
-
-A packet capture on the registry port showed why: the cloud proxy opened a connection and sent a TLS hello. It does not fall back to HTTP, so the registry was recreated with the certificate above.
+The first registry in the lab served plain HTTP. With it, the adapter instance went from `STARTING` to `FAILED` with an empty status message, and the registry log showed no request at all. In a packet capture on the registry port, the cloud proxy opened a connection and sent a TLS hello. It doesn't fall back to HTTP, so the registry was recreated with the certificate above.
 
 ### Step 2: build the pack and push the image
 
@@ -359,8 +341,6 @@ The image is pushed to `localhost:5000`. Docker accepts the self-signed certific
 
 When the registry address is given as `host:port`, without a domain, `mp-build` writes Docker Hub into the pack. The cloud proxy would then look for the image on Docker Hub, and the account would fail. A short script, `tools/repack.py`, opens the pack and rewrites two lines, `REGISTRY` and `REPOSITORY`, in the `.conf` file inside `adapter.zip`. Nothing else changes. It writes the address the cloud proxy uses, `$IP:5000`:
 
-*Run on: the jump host.*
-
 ```bash
 set -a; source ~/fedmp.env; set +a
 cd ~/vcf-ops-nsx-federation-mp
@@ -370,8 +350,6 @@ python3 tools/repack.py pack/build/NSXFederation_$VERSION.pak $IP:5000 nsxfedera
 The three arguments are the `.pak` file, the registry address and the repository name.
 
 The next two lines extract the adapter configuration from the pack and print the address the cloud proxy will pull from:
-
-*Run on: the jump host.*
 
 ```bash
 set -a; source ~/fedmp.env; set +a
@@ -393,8 +371,6 @@ DIGEST=sha256:dd80...b4cb
 ```
 
 The last check asks the registry for the image. The answer names the repository `nsxfederation` and its tags:
-
-*Run on: the jump host.*
 
 ```bash
 set -a; source ~/fedmp.env; set +a
@@ -419,7 +395,7 @@ The cloud proxy runs Docker, and Docker trusts a private registry when its certi
 /etc/docker/certs.d/10.x.x.x:5000/ca.crt
 ```
 
-SSH is disabled on the cloud proxy and stayed so. The file was written through vCenter guest operations, with `govc` and the appliance root account. The lab used `govc guest.run`. The two commands below do the same: `guest.mkdir` creates the folder in the VM, and `guest.upload` puts the certificate there as `ca.crt`. They run on the jump host, which has the settings file and the certificate. `govc` is installed there as shown in the prerequisites.
+SSH is disabled on the cloud proxy and stayed so. The file was written through vCenter guest operations, with `govc` and the appliance root account. The lab install did this with `govc guest.run`. The two commands below do the same. `guest.mkdir` creates the folder in the VM, and `guest.upload` puts the certificate there as `ca.crt`. The jump host has the settings file and the certificate, so they run there. `govc` is installed there as shown in the prerequisites.
 
 *Run on: the jump host, with `govc` and access to the vCenter that runs the cloud proxy VM.*
 
@@ -434,7 +410,7 @@ govc guest.upload -vm "$PROXY_VM" -l "root:$PROXY_ROOT_PW" -f ~/fedmp-registry/c
 
 The proof that the cloud proxy trusts the registry comes in step 5, when the account reaches "Collecting".
 
-An upgrade or a redeploy of the cloud proxy may remove this file. The step then has to be repeated.
+An upgrade or a redeploy of the cloud proxy may remove this file, and the step then has to be repeated.
 
 ### Step 4: install the unsigned pack
 
@@ -453,9 +429,9 @@ VCF Operations 9 blocks unsigned packs by default. The "Ignore the PAK file sign
 
 The switch that lifts it, "Allow unsigned PAK installation", sits in the admin console (`https://<vcf-operations>/admin`) under Administrator Settings, Security Settings. Broadcom documents it in KB 415279. Before it is turned on, the page looks like this:
 
-![The admin console of VCF Operations, Administrator Settings, Security Settings: "Allow unsigned PAK installation" is deactivated, with the button that activates it](/images/nsx-federation-mp/ops-admin-unsigned-pak.webp)
+![Security Settings in the admin console, with unsigned PAK installation deactivated](/images/nsx-federation-mp/ops-admin-unsigned-pak.webp)
 
-The switch applies to the whole VCF Operations instance: while it is on, any unsigned pack can be installed. It therefore stays on only for the install:
+The switch applies to the whole VCF Operations instance, and while it is on any unsigned pack can be installed. It therefore stays on only for the install:
 
 1. In the admin console, click "Activate unsigned PAK installation".
 2. In VCF Operations, open Administration, Integrations, Repository and choose to add a pack.
@@ -463,7 +439,7 @@ The switch applies to the whole VCF Operations instance: while it is on, any uns
 4. Upload, accept the warning about the unsigned file, and let the install finish.
 5. Back in the admin console, deactivate unsigned PAK installation again. The console refuses while the install is still running.
 
-The repository also holds a scripted version of these steps: `install/upi.sh enableUPI` turns the switch on, and `install/install_unsigned.sh` uploads the pack, waits for the install to finish and turns the switch off. [docs/INSTALL.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#scripted) describes it.
+The repository also holds a scripted version of these steps. `install/upi.sh enableUPI` turns the switch on, and `install/install_unsigned.sh` uploads the pack, waits for the install to finish and turns the switch off. [docs/INSTALL.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md#scripted) describes it.
 
 *Run on: the jump host, with Google Chrome, Node.js and the Python `requests` module installed.*
 
@@ -508,13 +484,13 @@ The pack only reads from NSX, so a read-only account is enough. In the lab, the 
 
 With the registry trusted, the cloud proxy pulls the image when the instance starts, and the instance goes to `STARTED`, then `DATA_RECEIVING`. The Accounts tab shows the instance as "Collecting":
 
-![Administration, Integrations, Accounts: the account "NSX Federation - nsx-gm-01a" with the status Collecting, on the cloud proxy opscollector-01a](/images/nsx-federation-mp/ops-account-collecting.webp)
+![The NSX Federation account with the status Collecting on the cloud proxy opscollector-01a](/images/nsx-federation-mp/ops-account-collecting.webp)
 
-This state proves that steps 1 and 3 worked: the cloud proxy pulled the image, started the adapter and reads NSX. An account that stays `FAILED` with an empty message means that the cloud proxy could not pull the image. The registry of step 1 and the certificate of step 3 are then the places to check, along with the registry log, for a `tls: bad certificate` line.
+This state shows that steps 1 and 3 worked, since the cloud proxy pulled the image, started the adapter and reads NSX. An account that stays `FAILED` with an empty message means that the cloud proxy could not pull the image. The registry of step 1 and the certificate of step 3 are then the places to check, along with the registry log, for a `tls: bad certificate` line.
 
 ### Step 6: wait three collection cycles
 
-The data does not arrive at once. With a five-minute interval:
+The data doesn't arrive at once. With a five-minute interval:
 
 | Cycle | What VCF Operations stores |
 | --- | --- |
@@ -557,10 +533,10 @@ The first argument is the `.pak` file whose content the script compares with VCF
 
 The pack raises the alerts and VCF Operations sends them. That takes two settings, both under Administration, Configurations, in the Alerts group:
 
-- an outbound instance that knows the mail server;
-- a notification rule that picks the alerts.
+- An outbound instance that knows the mail server.
+- A notification rule that picks the alerts.
 
-The lab has no mail server, so the email screenshots show the forms before saving. The rule was tested with a webhook instead.
+There is no mail server in the lab, so the email screenshots show the forms before saving. The rule was tested with a webhook instead.
 
 ### The outbound instance
 
@@ -571,13 +547,13 @@ The lab has no mail server, so the email screenshots show the forms before savin
 
 The form, as opened in the lab:
 
-![Create New Outbound Instance with the Standard Email Plugin: SMTP host and port, secure connection, sender address and name, credential and receiver address](/images/nsx-federation-mp/ops-email-plugin.webp)
+![Create New Outbound Instance form with the Standard Email Plugin](/images/nsx-federation-mp/ops-email-plugin.webp)
 
-The same list offers a Webhook, Slack, ServiceNow and SNMP trap plugin. The notification rule below works with any of them.
+The same list offers Webhook, Slack, ServiceNow and SNMP trap plugins. The notification rule below works with any of them.
 
 ### The notification rule
 
-1. Open Administration, Configurations, Notifications and click Add. The wizard has five steps, items 2 to 6 below.
+1. Open Administration, Configurations, Notifications and click Add. The steps of the wizard are items 2 to 6 below.
 2. **Notification:** a name, for example "NSX Federation alerts by email".
 3. **Define Criteria:** under Object Scope choose "Object Type" and select the object types of the NSX Federation adapter. Under Alert Scope, Category can stay on all alerts or be narrowed to "Alert Definition" to pick single definitions. Criticality limits the rule, for example to Immediate and Critical. "Notify On" selects which status changes of an alert send a message.
 4. **Set Outbound Method:** the email plugin and the outbound instance created above.
@@ -586,7 +562,7 @@ The same list offers a Webhook, Slack, ServiceNow and SNMP trap plugin. The noti
 
 The Define Criteria step looks like this:
 
-![The Define Criteria step of a notification rule: object scope, alert scope with category, criticality and control state, and the status changes to notify on](/images/nsx-federation-mp/ops-notification-rule.webp)
+![The Define Criteria step of a notification rule](/images/nsx-federation-mp/ops-notification-rule.webp)
 
 A rule limited to Immediate and Critical sends only those two levels by email. The Information and Warning alerts stay in the UI. A second rule without the criticality limit, sent to a team mailbox, covers them.
 
@@ -632,9 +608,7 @@ A location that loses its connection to the Global Manager takes many objects wi
 
 While the active Global Manager reports a location as not connected, the adapter writes the name of that location to a property, "Locations in outage", on the objects that depend on it. Twenty-two alert definitions, and the alarm alerts other than those between Global Managers, require that this property reads "none". They stay quiet during the outage, and "Location lost its connection to the active Global Manager" is the alert to act on.
 
-In the alert XML this is a second symptom with `negateCondition="true"`:
-
-*Found in: the alert file of the pack, in `content/alertdefs`.*
+In the alert file of the pack, in `content/alertdefs`, this is a second symptom with `negateCondition="true"`:
 
 ```xml
 <SymptomSet applyOn="self" operator="and">
@@ -651,7 +625,7 @@ The standby carries its sync state: sync healthy (1 when in sync), entries left 
 
 Each standby also says whether it can take over as the active Global Manager now. It reads ready (1), or not ready (0) with the reasons in a property: not in sync, an unstable cluster, nodes offline, a different version, an expired certificate or an upgrade in progress. When a value could not be read, the metric is also 0 and the property says what is unknown. In the lab, gm-site-b reads ready.
 
-Take a planned switchover: the question is whether the other site can take over tonight. By hand, that means logging in to the four NSX managers of this lab and comparing screens. The pack answers it in every collection cycle with two values on the federation object: "A standby Global Manager is ready to take over" and "RTEP tunnels with inter-site BGP down". The chain behind them:
+Before a planned switchover, someone has to know whether the other site can take over. By hand, that means logging in to the four NSX managers of this lab and comparing screens. The pack answers in every collection cycle with two values on the federation object, "A standby Global Manager is ready to take over" and "RTEP tunnels with inter-site BGP down". They come from this chain of calls:
 
 | Step | Host called | What is read | What it gives |
 | --- | --- | --- | --- |
@@ -665,11 +639,11 @@ Step 1 calls two hosts, step 3 calls hosts whose addresses come from step 2, and
 
 ### Versions and upgrades
 
-NSX Federation is upgraded in a fixed order: the standby Global Manager, the active one, then the Local Managers. Three conditions break that order or block operations, and each has an alert:
+NSX Federation is upgraded in a fixed order: the standby Global Manager, the active one, then the Local Managers. The following conditions break that order or block operations, and each has an alert:
 
-- the Global Managers run different versions, in which case NSX refuses a switchover;
-- a location runs a newer release than the Global Manager;
-- an upgrade is in progress, paused or failed on a manager.
+- The Global Managers run different versions, in which case NSX refuses a switchover.
+- A location runs a newer release than the Global Manager.
+- An upgrade is in progress, paused or failed on a manager.
 
 The release alert compares the first three numbers of the NSX version. The managers of the lab run 9.1.1 at two patch levels, which raises no alert.
 
@@ -689,11 +663,11 @@ Each manager's clock is compared with the active Global Manager in every cycle, 
 
 Each Local Manager reports how much of each NSX configuration limit it uses, as on its Capacity page, rated with the thresholds NSX applies. Global objects count at every location of their span, so the locations show the federation as well. A limit at 100% or more counts as critical, whatever rating NSX gives it.
 
-A search on each Local Manager lists the global objects that were changed locally. Each override counts on the location and is a change of the timeline. The lab has none.
+A search on each Local Manager lists the global objects that were changed locally. Each override counts on the location and is a change of the timeline. There are none in the lab.
 
 ### Password expiry, firewall rule review and availability
 
-Once an hour, each manager is asked for its local users, which the `audit` account may read. The pack computes how many days remain before the password of its collection account expires. Once it expires, NSX refuses the login and the collection of that manager stops, so the alert comes first: a warning below 30 days, critical below 7. In the lab, the `audit` password expires in 35 days on site-a-wld01 and in 85 to 87 days on the other three managers.
+Once an hour, each manager is asked for its local users, which the `audit` account may read. The pack computes how many days remain before the password of its collection account expires. Once it expires, NSX refuses the login and the collection of that manager stops, so the alert comes first, as a warning below 30 days and as critical below 7. In the lab, the `audit` password expires in 35 days on site-a-wld01 and in 85 to 87 days on the other three managers.
 
 Each global security policy is checked for three kinds of rules:
 
@@ -709,7 +683,7 @@ Each cycle also sends an availability value, 100 or 0, for the federation, each 
 
 ### Large federations
 
-Realization is the only part of the collection that costs one call per object. With up to 200 stretched objects, each one is read in every cycle. Above that, the adapter reads an object again when it is new, changed, not fully realized, or on its turn in a sweep that covers every object in six cycles.
+Realization is the only part of the collection that costs one call per object. With up to 200 stretched objects, each one is read in every cycle. Above that, the adapter reads an object again when it is new, changed or not fully realized, or on its turn in a sweep that covers every object in six cycles.
 
 On the mock NSX, a federation with 610 stretched objects costs 610 realization calls in the first cycle and about 100 in each of the next. Sizing figures for larger federations are in [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md).
 
@@ -745,7 +719,7 @@ The pack only reads from NSX, so no test sends traffic through it. The tests rep
 
 ### Test suite and local run
 
-The test suite needs no lab. Its tests cover the collection, the alert content and the scripts; the list is in the Tests section of [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md).
+The test suite needs no lab. Its tests cover the collection, the alert content and the scripts, and the list is in the Tests section of [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md).
 
 On the mock, a large federation (1,000 more segments, 200 more Tier-1 gateways and 100 more policies of 50 rules each) takes 1,440 calls on the active Global Manager in the first cycle after a start, within the budget of 2,000 per manager, and 233 in the following cycles.
 
@@ -759,9 +733,7 @@ docker run --rm -u $(id -u):$(id -g) -v $PWD:/work -w /work fedmp-tooling \
 
 `-u $(id -u):$(id -g)` runs the container as the current user, and `-v $PWD:/work -w /work` mounts the clone as its working folder. `-q` shortens the `pytest` output, and `-p no:cacheprovider` turns off the `pytest` cache, so the run writes no cache folder into the clone.
 
-The local run needs network access to the managers and a read-only NSX account. It prints the objects, metrics and properties of one cycle. `LM_USER` and `LM_PASSWORD` set a separate account for the Local Managers.
-
-*Run on: the jump host, from the root of a clone of the repository.*
+The local run needs network access to the managers and a read-only NSX account. It prints the objects, metrics and properties of one cycle. `LM_USER` and `LM_PASSWORD` set a separate account for the Local Managers. It starts from the same folder:
 
 ```bash
 docker run --rm --network host -v $PWD:/work -e GM_HOSTS=<gm1>,<gm2> \
@@ -780,9 +752,7 @@ Results on the lab:
 
 ### Fault injection
 
-`tools/test_gaps.py` wraps the local run and makes chosen calls answer HTTP 500 inside the adapter process; NSX itself sees no error. By default the location status, backup overview, alarm and cluster status calls fail on every manager. The variable `FAIL` replaces that list with other path fragments, separated by commas.
-
-*Run on: the jump host, from the root of a clone of the repository.*
+`tools/test_gaps.py` wraps the local run and makes chosen calls answer HTTP 500 inside the adapter process, so NSX itself sees no error. By default the location status, backup overview, alarm and cluster status calls fail on every manager. The variable `FAIL` replaces that list with other path fragments, separated by commas. It also runs on the jump host, from the root of the clone:
 
 ```bash
 docker run --rm --network host -v $PWD:/work -e GM_HOSTS=<gm1>,<gm2> \
@@ -813,13 +783,13 @@ The second check tested the alerts. With the account stopped, the suite API wrot
 
 During the test, the Inter-site Connectivity dashboard showed the values written to the selected tunnel. The scoreboard colors follow the alert thresholds:
 
-![The RTEP tunnels list of the Inter-site Connectivity dashboard with one tunnel selected, and its key values during the alert test: Rx drops per minute at 20 in orange, Rx dropped at 6% in red, Tx blocked per minute at 30 and BGP drops per hour at 12 in orange, the other values with a threshold in green](/images/nsx-federation-mp/ops-dashboard-loss.webp)
+![Key values of one RTEP tunnel during the alert test, with breaching values colored](/images/nsx-federation-mp/ops-dashboard-loss.webp)
 
 The alert lists each symptom with the observed value and its threshold:
 
-![Detail of the alert "RTEP tunnel is dropping packets" during the test: description, recommendation, and the symptoms with their values, 6% of received packets dropped against thresholds of 1% (Warning) and 5% (Immediate), and 20 drops per minute against a threshold of 10](/images/nsx-federation-mp/ops-alert-tunnel-drops.webp)
+![Detail of the alert "RTEP tunnel is dropping packets" during the test](/images/nsx-federation-mp/ops-alert-tunnel-drops.webp)
 
-In normal operation the lab shows 1 ms to the Global Manager, empty sync queues and no drops.
+In normal operation the lab values are 1 ms to the Global Manager, empty sync queues and no drops.
 
 ### Change timeline
 
@@ -833,7 +803,7 @@ The lab had no open federation alarm. To test the definitions, two events were p
 
 The alarm alert carries the symptom, the text of the event and the recommendation:
 
-![Detail of the alert "NSX alarm: RTEP BGP neighbor down" on site-a-wld01: description, recommendation, and the symptom "Local Manager raised NSX alarm rtep_bgp_down" with the text of the test event](/images/nsx-federation-mp/ops-alarm-alert.webp?v=2)
+![Detail of the alert "NSX alarm: RTEP BGP neighbor down" on site-a-wld01](/images/nsx-federation-mp/ops-alarm-alert.webp?v=2)
 
 Posting the same events again with a cancel time cleared both alerts in the next cycle.
 
@@ -846,7 +816,7 @@ In the lab, one collection cycle covered 76 objects in 25 to 45 seconds. The Loc
 - Lab: VCF 9.1.1, NSX 9.1.1 (Local Managers and Global Managers), VCF Operations 9.1.1. Build, install and tests from 17 to 22 November 2026.
 - Source of the pack: [github.com/sorinplaton/vcf-ops-nsx-federation-mp](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp), [latest release](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/releases/latest)
 - Install guide with a checklist: [docs/INSTALL.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/INSTALL.md)
-- Objects, metrics and alerts: [docs/FEATURES.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.md); account settings and sizing: [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md)
+- Objects, metrics and alerts: [docs/FEATURES.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/FEATURES.md). Account settings and sizing: [docs/OPERATIONS.md](https://github.com/sorinplaton/vcf-ops-nsx-federation-mp/blob/main/docs/OPERATIONS.md)
 - [VCF Operations Integration SDK](https://vmware.github.io/vmware-vcf-operations-integration-sdk/introduction)
 - Broadcom KB [415279](https://knowledge.broadcom.com/external/article/415279/error-no-signature-found-on-pak-file-wh.html): "No signature found on PAK file" while installing a management pack
 - [Docker: verify repository client with certificates](https://docs.docker.com/engine/security/certificates/)

@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require("playwright")); }
-catch { ({ chromium } = require("/opt/npm-tools/node_modules/playwright")); }
+catch { ({ chromium } = require(process.env.PLAYWRIGHT_DIR)); }
 
 const root = path.resolve(process.argv[2] || "public");
 const only = process.argv.slice(3);

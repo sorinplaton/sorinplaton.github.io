@@ -12,8 +12,8 @@ params:
 ---
 <details class="toc"><summary accesskey="c" title="(Alt + C)"><span class="title">Table des matières</span></summary><div class="inner"><nav><ul><li><a href="#why-it-matters" aria-label="Pourquoi c'est important">Pourquoi c'est important</a></li><li><a href="#what-was-built" aria-label="Ce qui a été construit">Ce qui a été construit</a></li><li><a href="#build-it-step-by-step-gui" aria-label="La construction, étape par étape (GUI)">La construction, étape par étape (GUI)</a><ul><li><a href="#one-wizard-workload-domain-tep-less-networking-and-supervisor" aria-label="Un seul assistant : workload domain, réseau TEP-less et Supervisor">Un seul assistant : workload domain, réseau TEP-less et Supervisor</a></li><li><a href="#kubernetes-releases-for-the-supervisor" aria-label="Des versions Kubernetes pour le Supervisor">Des versions Kubernetes pour le Supervisor</a></li><li><a href="#a-second-vlan-for-vcf-automation" aria-label="Un deuxième VLAN pour VCF Automation">Un deuxième VLAN pour VCF Automation</a></li><li><a href="#vcf-automation-region-ip-block-connection-organization" aria-label="VCF Automation : région, bloc IP, connexion, organisation">VCF Automation : région, bloc IP, connexion, organisation</a></li><li><a href="#the-organization-s-namespace-and-a-public-subnet" aria-label="Le namespace de l'organisation et un subnet public">Le namespace de l'organisation et un subnet public</a></li><li><a href="#create-the-vks-cluster" aria-label="Créer le cluster VKS">Créer le cluster VKS</a></li><li><a href="#the-same-cluster-from-git" aria-label="Le même cluster depuis Git">Le même cluster depuis Git</a></li></ul></li><li><a href="#what-the-network-does-to-the-same-app" aria-label="Ce que le réseau change pour la même app">Ce que le réseau change pour la même app</a></li><li><a href="#what-to-watch-for" aria-label="Points de vigilance">Points de vigilance</a></li><li><a href="#the-concept-in-one-picture" aria-label="Le concept en une image">Le concept en une image</a></li><li><a href="#verdict" aria-label="Verdict">Verdict</a></li></ul></nav></div></details>
 <div class="tepless">
-<p class="lead">VCF 9.1.1 peut faire tourner le réseau VPC sans tunnel endpoints NSX. Ce billet construit un tout nouveau workload domain TEP-less dans le labo Holodeck, y met du VKS en libre-service via VCF Automation, et fait tourner la même app, issue du même commit Git, sur un domaine overlay voisin. Toute la contribution de l'équipe réseau : <strong>un VLAN et un /24</strong>.</p>
-<div class="start"><b>Point de départ : un nouveau workload domain</b><p>Rien d'existant n'a été converti. À côté du domaine overlay <code>wld01</code>, un nouveau VI workload domain, <strong>tepless-wkld</strong>, part de zéro : son propre vCenter (<code>vc-wld02-a</code>, domaine SSO distinct), son propre NSX Manager (<code>nsx-wld02-a</code>), trois hôtes ESX neufs (<code>esx-08a</code>–<code>10a</code>) avec vSAN, le réseau VPC VLAN-backed et un Supervisor, le tout en une seule exécution de l'assistant de workload domain. Le domaine overlay a continué de tourner à côté sans être touché, ce qui rend possible la comparaison côte à côte plus loin dans ce billet.</p></div>
+<p class="lead">Avec VCF 9.1.1, le réseau VPC fonctionne sans tunnel endpoints NSX, et l'équipe réseau n'a à fournir qu'<strong>un VLAN et un /24</strong>. Ce billet construit un nouveau workload domain TEP-less dans le lab Holodeck et y installe du VKS en libre-service via VCF Automation. La même app, issue du même commit Git, tourne ensuite sur ce domaine et sur un domaine overlay voisin.</p>
+<div class="start"><b>Point de départ : un nouveau workload domain</b><p>Rien d'existant n'a été converti. À côté du domaine overlay <code>wld01</code>, un nouveau VI workload domain, <strong>tepless-wkld</strong>, part de zéro : son propre vCenter (<code>vc-wld02-a</code>, domaine SSO distinct), son propre NSX Manager (<code>nsx-wld02-a</code>), trois hôtes ESX neufs (<code>esx-08a</code> à <code>10a</code>) avec vSAN, le réseau VPC VLAN-backed et un Supervisor, le tout en une seule exécution de l'assistant de workload domain. Le domaine overlay n'a pas été touché et a continué de tourner à côté, ce qui permet la comparaison plus loin dans ce billet.</p></div>
 
   <div class="stats">
     <div class="stat"><b>0</b><span>interface tunnel endpoint (TEP) sur les hôtes ESX</span></div>
@@ -21,17 +21,17 @@ params:
   </div>
 
   <h2 id="why-it-matters">Pourquoi c'est important</h2>
-  <p>Les VPC overlay exigent des tunnel endpoints sur chaque hôte : un VLAN TEP, un MTU d'au moins 1700 sur le réseau physique et du routage pour l'overlay. C'est souvent là qu'un projet VCF se retrouve à attendre l'équipe réseau. Un VPC VLAN-backed supprime ces trois exigences, et on obtient quand même un VPC avec une transit gateway, des load balancers, le firewall distribué et le libre-service via VCF Automation.</p>
+  <p>Les VPC overlay exigent des tunnel endpoints sur chaque hôte : un VLAN TEP, un MTU d'au moins 1700 sur le réseau physique et du routage pour l'overlay. C'est souvent là qu'un projet VCF se retrouve à attendre l'équipe réseau. Un VPC VLAN-backed supprime ces trois exigences et garde la transit gateway, les load balancers, le firewall distribué et le libre-service via VCF Automation.</p>
   <ul>
-    <li><strong>Un réseau physique plus simple.</strong> Pas de VLAN TEP, pas de trames jumbo, pas de routage overlay : un VLAN normal avec une gateway.</li>
-    <li><strong>Les nodes sont des citoyens à part entière sur ce VLAN.</strong> Les nodes VKS reçoivent des adresses routables, répondent directement et sortent du cluster avec leur propre IP ; les firewalls et les logs voient donc quel node a communiqué.</li>
-    <li><strong>Rien ne change pour les équipes applicatives.</strong> Même VKS, même libre-service VCF Automation, même flux de travail Argo CD et Git.</li>
+    <li><strong>Un réseau physique plus simple.</strong> Un VLAN normal avec une gateway suffit, sans VLAN TEP, sans trames jumbo et sans routage overlay.</li>
+    <li><strong>Les nodes sont routables sur ce VLAN.</strong> Les firewalls et les logs voient quel node a communiqué, parce que les nodes VKS reçoivent des adresses routables, répondent directement et sortent du cluster avec leur propre IP.</li>
+    <li><strong>Rien ne change pour les équipes applicatives.</strong> VKS, le libre-service VCF Automation et le flux de travail Argo CD et Git restent les mêmes.</li>
   </ul>
 
   <h2 id="what-was-built">Ce qui a été construit</h2>
-  <p>Le labo fait tourner deux workload domains côte à côte derrière un seul routeur. <strong>wld01</strong> est un domaine overlay classique avec TEP (région <code>east-1</code>), <strong>wld02</strong> est le domaine TEP-less (région <code>tepless</code>). VCF Automation dessert les deux, et une seule instance Argo CD dans la région overlay déploie vers des clusters des deux côtés.</p>
+  <p>Deux workload domains cohabitent dans le lab derrière un seul routeur : <strong>wld01</strong>, un domaine overlay classique avec TEP (région <code>east-1</code>), et <strong>wld02</strong>, le domaine TEP-less (région <code>tepless</code>). VCF Automation dessert les deux, et une seule instance Argo CD, placée dans la région overlay, déploie vers des clusters des deux côtés.</p>
   <figure>
-    <div class="diagram v2" role="img" aria-label="Vue d'ensemble du réseau du labo : holorouter avec les gateways des VLAN 200, 202 et 203 ; domaine overlay wld01 avec Argo CD et deux clusters VKS derrière le VLAN 200 ; domaine TEP-less wld02 avec le VLAN Day-0 202, le VLAN Day-1 203 et le cluster demo-git ; Argo CD joint demo-git sur TCP 6443">
+    <div class="diagram v2" role="img" aria-label="Réseau du lab : holorouter, domaine overlay wld01 et domaine TEP-less wld02 avec leurs VLAN">
       <svg viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <symbol id="ov-router" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6.5v11M6.5 12h11M9.5 9 12 6.5 14.5 9M9.5 15l2.5 2.5 2.5-2.5"/></symbol>
@@ -126,12 +126,12 @@ params:
       </svg>
     </div>
     <div class="legend"><span><i class="lo"></i>overlay, subnets privés</span><span><i class="lp"></i>overlay, subnet public</span><span><i class="lv"></i>TEP-less, VLAN-backed</span></div>
-    <figcaption>Vue d'ensemble du réseau du labo. Hors des VPC, tout se résume à des VLAN routés ordinaires sur un seul routeur. Argo CD joint les clusters overlay à l'intérieur de sa propre région, et le cluster TEP-less de l'autre côté du routeur, sur son adresse VLAN.</figcaption>
+    <figcaption>Vue d'ensemble du réseau du lab. Hors des VPC, il n'y a que des VLAN routés ordinaires sur un seul routeur. Argo CD joint les clusters overlay à l'intérieur de sa propre région et le cluster TEP-less sur son adresse VLAN, de l'autre côté du routeur.</figcaption>
   </figure>
 
-  <p>Dans le domaine TEP-less, deux réseaux séparent les responsabilités : SDDC Manager crée le VLAN <strong>Day-0</strong> pour le Supervisor lui-même, et VCF Automation reçoit son propre VLAN <strong>Day-1</strong> pour les workloads des organisations. Le routeur n'a besoin que d'une gateway sur chacun.</p>
+  <p>Le domaine TEP-less utilise deux réseaux, et le routeur n'a besoin que d'une gateway sur chacun. SDDC Manager crée le VLAN <strong>Day-0</strong> pour le Supervisor lui-même, tandis que VCF Automation reçoit son propre VLAN <strong>Day-1</strong> pour les workloads des organisations.</p>
   <figure>
-    <div class="diagram v2" role="img" aria-label="Détail TEP-less : deux VLAN partent du routeur vers le switch distribué des hôtes, les hôtes n'ont aucune interface TEP, la transit gateway distribuée relie le VLAN 202 pour le Supervisor et le VLAN 203 pour le VPC du tenant, dont le subnet public contient les nodes VKS et l'adresse du load balancer">
+    <div class="diagram v2" role="img" aria-label="Domaine TEP-less : VLAN Day-0 202 et VLAN Day-1 203, du routeur aux VPC">
       <svg viewBox="0 0 1000 524" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <symbol id="tl-router" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6.5v11M6.5 12h11M9.5 9 12 6.5 14.5 9M9.5 15l2.5 2.5 2.5-2.5"/></symbol>
@@ -251,36 +251,36 @@ params:
 
   <div class="step"><div class="n">1</div><div>
     <h3 id="one-wizard-workload-domain-tep-less-networking-and-supervisor">Un seul assistant : workload domain, réseau TEP-less et Supervisor</h3>
-    <p>Dans VCF 9.1.1, la partie TEP-less n'est pas un projet à part. C'est une page de l'assistant normal de workload domain, et ce même assistant peut aussi déployer le Supervisor.</p>
+    <p>Dans VCF 9.1.1, la partie TEP-less est une page de l'assistant normal de workload domain, qui peut aussi déployer le Supervisor.</p>
     <div class="gui"><b>Workload Domains</b>+ Workload Domain → <strong>VI – Workload Domain</strong>. Onze étapes : informations générales, vCenter, cluster, image, NSX Manager, stockage, hôtes, switch distribué, vSphere Supervisor, revue, validation.</div>
   </div></div>
   <div class="pair">
-    <figure><img src="/images/tepless/w01-wizard-vcenter-sso.webp" alt="Assistant Workload Domain, étape vCenter : FQDN vc-wld02-a et nouveau domaine SSO vcf.lab" loading="lazy"><figcaption><b>vCenter :</b> vc-wld02-a avec son propre domaine SSO, isolé (<code>vcf.lab</code>). À retenir au moment de vous connecter plus tard : ce n'est pas vsphere.local.</figcaption></figure>
-    <figure><img src="/images/tepless/w03-wizard-supervisor.webp" alt="Assistant Workload Domain, étape vSphere Supervisor : sup-wld02-tepless, CIDR de services, plage d'IP du control plane, projet NSX par défaut et profil de connectivité VPC" loading="lazy"><figcaption><b>vSphere Supervisor :</b> nom, CIDR de services, cinq IP de control plane sur le réseau de gestion, le projet NSX par défaut et le profil de connectivité VPC. Pas d'assistant Supervisor séparé par la suite.</figcaption></figure>
+    <figure><img src="/images/tepless/w01-wizard-vcenter-sso.webp" alt="Assistant Workload Domain, étape vCenter : FQDN vc-wld02-a et nouveau domaine SSO vcf.lab" loading="lazy"><figcaption><b>vCenter :</b> vc-wld02-a avec son propre domaine SSO, isolé (<code>vcf.lab</code>). Les connexions se font ensuite avec ce domaine et non avec vsphere.local.</figcaption></figure>
+    <figure><img src="/images/tepless/w03-wizard-supervisor.webp" alt="Assistant Workload Domain, étape vSphere Supervisor pour sup-wld02-tepless" loading="lazy"><figcaption><b>vSphere Supervisor :</b> nom, CIDR de services, cinq IP de control plane sur le réseau de gestion, le projet NSX par défaut et le profil de connectivité VPC. Aucun assistant Supervisor séparé n'est nécessaire ensuite.</figcaption></figure>
   </div>
-  <figure class="narrow"><img src="/images/tepless/w02-wizard-distributed-connectivity.webp" alt="Assistant Workload Domain, étape NSX Manager, Distributed Connectivity : VLAN ID 202, gateway CIDR 10.202.202.1/24, nodes du cluster Virtual Network Appliance vna-wld02-01a et 02a" loading="lazy"><figcaption><b>La page TEP-less.</b> Étape NSX Manager → <b>Distributed Connectivity</b> : un VLAN ID et un gateway CIDR pour la transit gateway (202, 10.202.202.1/24), plus le cluster Virtual Network Appliance (deux VNA sur le réseau de gestion) qui héberge les load balancers et les autres services. C'est l'ensemble des données réseau à fournir.</figcaption></figure>
+  <figure class="narrow"><img src="/images/tepless/w02-wizard-distributed-connectivity.webp" alt="Assistant Workload Domain, Distributed Connectivity : VLAN ID 202, gateway CIDR 10.202.202.1/24 et cluster VNA" loading="lazy"><figcaption><b>La page TEP-less.</b> Étape NSX Manager → <b>Distributed Connectivity</b> : un VLAN ID et un gateway CIDR pour la transit gateway (202, 10.202.202.1/24), plus le cluster Virtual Network Appliance (deux VNA sur le réseau de gestion) qui héberge les load balancers et les autres services. L'assistant ne demande aucune autre donnée réseau.</figcaption></figure>
   <figure class="narrow"><img src="/images/tepless/w04-wizard-validation.webp" alt="Validation de l'assistant Workload Domain : les cinq vérifications à Succeeded" loading="lazy"><figcaption>La validation passe, Finish, et le domaine, son NSX, la transit gateway et le Supervisor sont construits en une seule exécution.</figcaption></figure>
   <p>Le résultat est visible sur chaque hôte : les adaptateurs VMkernel s'arrêtent à la gestion, à vMotion, à vSAN et au Supervisor.</p>
   <div class="pair">
     <figure><span class="tag vlan">TEP-less · esx-08a</span><img src="/images/tepless/t01-esx08a-vmk-tepless.webp" alt="Adaptateurs VMkernel d'esx-08a : vmk0 gestion, vmk1 vMotion, vmk2 vSAN, vmk50 hyperbus, aucune interface nsx-overlay" loading="lazy"></figure>
     <figure><span class="tag ovl">Overlay · esx-05a</span><img src="/images/tepless/t02-esx05a-vmk-overlay.webp" alt="Adaptateurs VMkernel d'esx-05a, dont vmk10 et vmk11 sur la pile TCP/IP nsx-overlay" loading="lazy"></figure>
   </div>
-  <p><strong>Toute la fonctionnalité en une comparaison :</strong> l'hôte overlay porte <code>vmk10</code> et <code>vmk11</code> sur la pile <code>nsx-overlay</code> (les TEP). L'hôte TEP-less n'en a aucun.</p>
+  <p><strong>La différence sur les hôtes :</strong> l'hôte overlay porte <code>vmk10</code> et <code>vmk11</code> sur la pile <code>nsx-overlay</code> (les TEP), alors que l'hôte TEP-less n'en a aucun.</p>
   <div class="pair">
-    <figure><img src="/images/tepless/w05-tgw-topology.webp" alt="Topologie de la transit gateway NSX : Default Transit Gateway sur le VLAN 202 10.202.202.1/24 avec deux VPC système du Supervisor, chacun avec un subnet public issu de 10.202.202.0/24" loading="lazy"><figcaption>Juste après la construction : la transit gateway par défaut est sur le <b>VLAN 202</b>, et les deux VPC système du Supervisor reçoivent déjà des <b>subnets publics</b> découpés dans 10.202.202.0/24.</figcaption></figure>
+    <figure><img src="/images/tepless/w05-tgw-topology.webp" alt="Topologie NSX : transit gateway par défaut sur le VLAN 202 et deux VPC système" loading="lazy"><figcaption>Juste après la construction : la transit gateway par défaut est sur le <b>VLAN 202</b>, et les deux VPC système du Supervisor reçoivent déjà des <b>subnets publics</b> découpés dans 10.202.202.0/24.</figcaption></figure>
     <figure><img src="/images/tepless/w06-vnac-cluster.webp" alt="NSX Virtual Network Appliance Clusters : tepless-wkld-vna-cluster avec 2 nodes actifs" loading="lazy"><figcaption>NSX → System → Virtual Network Appliance Clusters : <b>tepless-wkld-vna-cluster</b>, les deux VNA actives.</figcaption></figure>
   </div>
 
   <div class="step"><div class="n">2</div><div>
     <h3 id="kubernetes-releases-for-the-supervisor">Des versions Kubernetes pour le Supervisor</h3>
-    <p>Le Supervisor est venu avec le domaine. Il lui faut encore une source de versions VKS, et il vaut la peine de donner à vos administrateurs une <a href="/fr/posts/supervisor-sre-role/">vue kubectl en lecture seule du Supervisor</a> avant que quoi que ce soit tourne mal.</p>
+    <p>Le Supervisor a été déployé avec le domaine, mais il lui faut encore une source de versions VKS. C'est aussi le bon moment pour donner aux administrateurs une <a href="/fr/posts/supervisor-sre-role/">vue kubectl en lecture seule du Supervisor</a>, avant le premier incident.</p>
     <div class="gui"><b>vCenter</b>Content Libraries → Create → <strong>Subscribed</strong>, <code>https://wp-content.broadcom.com/v2/latest/lib.json</code>, download <strong>when needed</strong> (au besoin). Ensuite Supervisor → Configure → General → <strong>Kubernetes Service</strong> → ajouter la bibliothèque.</div>
   </div></div>
   <figure><img src="/images/tepless/t04-supervisor-kubernetes-service.webp" alt="Supervisor sup-wld02-tepless, Configure, General, section Kubernetes Service listant la bibliothèque abonnée VKS" loading="lazy"><figcaption><b>Facile à manquer :</b> créer la bibliothèque ne suffit pas. Tant qu'elle n'est pas rattachée ici, VCF Automation signale <em>« missing … Kubernetes releases »</em>.</figcaption></figure>
 
   <div class="step"><div class="n">3</div><div>
     <h3 id="a-second-vlan-for-vcf-automation">Un deuxième VLAN pour VCF Automation</h3>
-    <p>SDDC Manager a donné toute la plage du VLAN 202 à son bloc Day-0. VCF Automation crée son propre bloc IP dans NSX, qui ne peut pas chevaucher le bloc Day-0 ; donnez donc à la région un VLAN Day-1 : une gateway sur le routeur pour le VLAN 203, 10.203.203.1/24, sur le même trunk.</p>
+    <p>SDDC Manager a donné toute la plage du VLAN 202 à son bloc Day-0. VCF Automation crée son propre bloc IP dans NSX, et ce bloc ne peut pas chevaucher le bloc Day-0. La région a donc besoin d'un VLAN Day-1 : une gateway sur le routeur pour le VLAN 203, 10.203.203.1/24, sur le même trunk.</p>
   </div></div>
   <p><strong>Script <code>/usr/local/bin/holo-vlan203.sh</code> sur le holorouter, lancé à chaque démarrage par l'unité systemd <code>holo-vlan203.service</code> :</strong></p>
 <pre>ip link show eth1.203 &gt;/dev/null 2&gt;&amp;1 || ip link add link eth1 name eth1.203 type vlan id 203
@@ -288,8 +288,8 @@ ip link set eth1.203 mtu 8000 up
 ip addr show dev eth1.203 | grep -q "10.203.203.1/24" || ip addr add 10.203.203.1/24 dev eth1.203
 iptables -t nat -C PREROUTING -i eth1.203 -d 10.1.1.1/32 -p udp --dport 53 -j DNAT --to-destination 10.203.203.1:53 2&gt;/dev/null || \
   iptables -t nat -I PREROUTING -i eth1.203 -d 10.1.1.1/32 -p udp --dport 53 -j DNAT --to-destination 10.203.203.1:53</pre>
-  <p><code>ip link add link eth1 name eth1.203 type vlan id 203</code> crée la sous-interface du VLAN 203 sur l'interface trunk <code>eth1</code>. La deuxième ligne règle sa MTU à 8000 et l'active, et la troisième ajoute l'adresse de la gateway. La règle <code>iptables</code> agit dans la table NAT (<code>-t nat</code>) : sur les paquets qui arrivent par <code>eth1.203</code> (<code>-i</code>) pour l'adresse DNS <code>10.1.1.1</code> en UDP port 53, elle réécrit la destination (<code>-j DNAT --to-destination</code>) vers l'adresse de la gateway du VLAN. <code>-C</code> vérifie si la règle existe et <code>-I</code> l'insère. Chaque test placé devant <code>||</code> saute une étape déjà faite : le script peut être relancé sans erreur.</p>
-  <figure><img src="/images/tepless/t05-nsx-external-connections.webp" alt="NSX External Connections : d-tepless-203 Distributed VLAN 203 et Day0 Distributed Vlan Connection VLAN 202, toutes deux à Success" loading="lazy"><figcaption>NSX, Networking → VPC Connectivity → External Connections : la connexion <b>Day-0</b> sur le VLAN 202 et celle que VCF Automation a créée sur le <b>VLAN 203</b>, toutes deux en distributed VLAN, toutes deux en bonne santé.</figcaption></figure>
+  <p><code>ip link add link eth1 name eth1.203 type vlan id 203</code> crée la sous-interface du VLAN 203 sur l'interface trunk <code>eth1</code>. La deuxième ligne règle sa MTU à 8000 et l'active, et la troisième ajoute l'adresse de la gateway. La règle <code>iptables</code> agit dans la table NAT (<code>-t nat</code>) : sur les paquets qui arrivent par <code>eth1.203</code> (<code>-i</code>) pour l'adresse DNS <code>10.1.1.1</code> en UDP port 53, elle réécrit la destination (<code>-j DNAT --to-destination</code>) vers l'adresse de la gateway du VLAN. <code>-C</code> vérifie si la règle existe et <code>-I</code> l'insère. Chaque test placé devant <code>||</code> saute une étape déjà faite, ce qui permet de relancer le script sans erreur.</p>
+  <figure><img src="/images/tepless/t05-nsx-external-connections.webp" alt="External Connections NSX : d-tepless-203 (VLAN 203) et Day-0 (VLAN 202), toutes deux à Success" loading="lazy"><figcaption>NSX, Networking → VPC Connectivity → External Connections : la connexion <b>Day-0</b> sur le VLAN 202 et celle que VCF Automation a créée sur le <b>VLAN 203</b>, toutes deux en distributed VLAN et en bonne santé.</figcaption></figure>
 
   <div class="step"><div class="n">4</div><div>
     <h3 id="vcf-automation-region-ip-block-connection-organization">VCF Automation : région, bloc IP, connexion, organisation</h3>
@@ -306,17 +306,17 @@ iptables -t nat -C PREROUTING -i eth1.203 -d 10.1.1.1/32 -p udp --dport 53 -j DN
   <div class="step"><div class="n">5</div><div>
     <h3 id="the-organization-s-namespace-and-a-public-subnet">Le namespace de l'organisation et un subnet public</h3>
     <div class="gui"><b>Org portal</b>Build &amp; Deploy → créer un namespace dans la région <code>tepless</code> (classe small). Ensuite Services → (namespace) → Network → SubnetSets → <strong>New SubnetSet</strong> : access mode <strong>Public</strong>, 32 adresses.</div>
-    <p>Les détails du VPC du namespace racontent à eux seuls l'histoire TEP-less : aucun bloc IP privé, aucune IP SNAT par défaut, une adresse de load balancer sur le VLAN.</p>
+    <p>Les détails du VPC du namespace montrent ce que TEP-less veut dire ici : aucun bloc IP privé, aucune IP SNAT par défaut et une adresse de load balancer sur le VLAN.</p>
   </div></div>
   <div class="pair">
-    <figure><img src="/images/tepless/t11-vcfa-tenant-network.webp" alt="Network Service VPC Details : Private IP Blocks aucun, Default SNAT IP aucune, Load Balancer IP 10.203.203.3" loading="lazy"><figcaption>Détails du VPC : <b>aucun bloc privé, pas de SNAT</b>, IP de load balancer 10.203.203.3.</figcaption></figure>
+    <figure><img src="/images/tepless/t11-vcfa-tenant-network.webp" alt="VPC Details : aucun bloc IP privé, aucune IP SNAT par défaut, load balancer 10.203.203.3" loading="lazy"><figcaption>Détails du VPC : <b>aucun bloc privé, pas de SNAT</b>, IP de load balancer 10.203.203.3.</figcaption></figure>
     <figure><img src="/images/tepless/t12-vcfa-tenant-subnetsets.webp" alt="SubnetSets : public, access mode Public, Success" loading="lazy"><figcaption>Le SubnetSet <b>public</b> qu'utiliseront les nodes VKS.</figcaption></figure>
   </div>
 
   <div class="step"><div class="n">6</div><div>
     <h3 id="create-the-vks-cluster">Créer le cluster VKS</h3>
     <div class="gui"><b>Org portal</b>Services → Kubernetes → Create → <strong>Custom Configuration</strong>. Release v1.36.2 (ou celle proposée), image OS <strong>Ubuntu</strong>, control plane 1 × best-effort-small, node pool 2 × best-effort-medium. Sous Network, cocher <strong>« Use custom primary network »</strong> et choisir le SubnetSet <code>public</code>.</div>
-    <p>Ce dernier réglage est la seule règle propre au TEP-less. Avec Default Configuration, la demande est refusée, car VKS se rabat sur un réseau privé qu'un VPC VLAN-backed n'a pas.</p>
+    <p>Ce dernier réglage est obligatoire en TEP-less : avec Default Configuration, la demande est refusée, car VKS se rabat sur un réseau privé qu'un VPC VLAN-backed n'a pas.</p>
   </div></div>
   <div class="pair">
     <figure><img src="/images/tepless/t10-vcfa-tenant-kubernetes-clusters.webp" alt="Liste Kubernetes Clusters : demo-git et tepless-demo Provisioned" loading="lazy"><figcaption>Deux clusters dans le namespace : <b>tepless-demo</b> créé par l'assistant et <b>demo-git</b> créé depuis Git (étape 7).</figcaption></figure>
@@ -325,7 +325,7 @@ iptables -t nat -C PREROUTING -i eth1.203 -d 10.1.1.1/32 -p udp --dport 53 -j DN
 
   <div class="step"><div class="n">7</div><div>
     <h3 id="the-same-cluster-from-git">Le même cluster depuis Git</h3>
-    <p>L'assistant écrit un objet Cluster API. Le garder dans Git rend la construction reproductible ; la partie TEP-less tient en une variable :</p>
+    <p>L'assistant écrit un objet Cluster API. Le garder dans Git rend la construction reproductible, et la partie TEP-less tient en une variable :</p>
   </div></div>
   <p><strong>Extrait de <code>clusters/demo-git/cluster.yaml</code> dans le repo Git :</strong></p>
 <pre>  variables:
@@ -337,8 +337,8 @@ iptables -t nat -C PREROUTING -i eth1.203 -d 10.1.1.1/32 -p udp --dport 53 -j DN
             apiVersion: crd.nsx.vmware.com/v1alpha1
             kind: SubnetSet
             name: public</pre>
-  <p>Appliqué avec <code>kubectl apply -f</code> directement depuis le repo, dans un contexte kubectl sur le namespace Supervisor <code>tepless-demo-4tvk7</code>, <code>demo-git</code> a démarré avec deux nodes en marche, download unique de l'image Ubuntu v1.36.2 compris. Argo CD, qui tourne sur le Supervisor de la région overlay comme décrit dans <a href="/fr/posts/gitops-argocd-vcf-91/">GitOps sur VCF 9.1 avec le Supervisor Service Argo CD</a>, déploie ensuite la même app de test sur les deux réseaux depuis un seul chemin Git.</p>
-  <p><strong>Saisi sur le jumphost, avec kubectl dans le contexte du Supervisor overlay :</strong></p>
+  <p>Le fichier est appliqué avec <code>kubectl apply -f</code> directement depuis le repo, dans un contexte kubectl sur le namespace Supervisor <code>tepless-demo-4tvk7</code>. <code>demo-git</code> a démarré avec deux nodes en marche, download unique de l'image Ubuntu v1.36.2 compris. Argo CD, qui tourne sur le Supervisor de la région overlay comme décrit dans <a href="/fr/posts/gitops-argocd-vcf-91/">GitOps sur VCF 9.1 avec le Supervisor Service Argo CD</a>, déploie ensuite la même app de test sur les deux réseaux depuis un seul chemin Git.</p>
+  <p><strong>Sur le jumphost, avec kubectl dans le contexte du Supervisor overlay :</strong></p>
 <pre>$ kubectl -n argocd-demo-xxms8 get applications
 NAME               SERVER                       SYNC     HEALTH
 netprobe-tepless   https://10.203.203.5:6443    Synced   Healthy   <span style="color:var(--vlan)"># TEP-less cluster demo-git</span>
@@ -346,19 +346,19 @@ podinfo-tepless    https://10.203.203.5:6443    Synced   Healthy
 netprobe-overlay   https://10.200.200.7:6443    Synced   Healthy   <span style="color:var(--overlay)"># overlay cluster</span>
 podinfo-vks        https://10.200.200.7:6443    Synced   Healthy</pre>
   <p><code>-n argocd-demo-xxms8</code> est le namespace Supervisor qui contient l'instance Argo CD et ses objets <code>Application</code>.</p>
-  <p>Une instance Argo CD, deux réseaux : le cluster TEP-less n'est qu'une destination de plus, jointe sur son adresse VLAN.</p>
+  <p>Pour cette instance Argo CD, le cluster TEP-less est une destination de plus, jointe sur son adresse VLAN.</p>
 
   <h2 id="what-the-network-does-to-the-same-app">Ce que le réseau change pour la même app</h2>
-  <p>Une petite app d'inspection (<em>netprobe</em> : une page web, iperf3 et un pod boîte à outils) tourne depuis un seul chemin Git sur les deux clusters. Mesures prises depuis un client sur le routeur du labo, sur trois clusters :</p>
+  <p>Une petite app d'inspection (<em>netprobe</em> : une page web, iperf3 et un pod boîte à outils) tourne depuis un seul chemin Git sur les deux clusters. Les mesures sont prises depuis un client placé sur le routeur du lab, sur trois clusters :</p>
 
   <figure>
-    <div class="diagram v2" role="img" aria-label="Montage de test netprobe : un client sur le routeur du labo teste chacun des trois clusters via son load balancer et directement sur un node. TEP-less et overlay public : les deux chemins fonctionnent et les pods sortent avec l'adresse du node. Overlay privé : le node est injoignable et les pods sortent par une seule adresse SNAT partagée.">
+    <div class="diagram v2" role="img" aria-label="Test netprobe : un client joint trois clusters par load balancer et par node">
       <svg viewBox="0 0 1000 332" xmlns="http://www.w3.org/2000/svg">
         <defs><marker id="np-ah" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path class="ah" d="M0,0 L9,4.5 L0,9 z"/></marker></defs>
         <rect class="v" x="10" y="10" width="310" height="312" rx="12"/>
         <text class="h vt" x="165" y="36">TEP-less</text>
         <rect class="card" x="95" y="50" width="140" height="42" rx="8"/>
-        <text x="165" y="68">client</text><text class="m" x="165" y="84">routeur labo</text>
+        <text x="165" y="68">client</text><text class="m" x="165" y="84">routeur lab</text>
         <rect class="sub" x="22" y="148" width="286" height="102" rx="8"/>
         <text class="m" x="165" y="242">VLAN 203 · 10.203.203.0/24</text>
         <path class="ln" d="M135 92 L92 164" marker-end="url(#np-ah)"/>
@@ -374,7 +374,7 @@ podinfo-vks        https://10.200.200.7:6443    Synced   Healthy</pre>
         <rect class="o" x="345" y="10" width="310" height="312" rx="12"/>
         <text class="h ot" x="500" y="36">Overlay · subnet privé</text>
         <rect class="card" x="430" y="50" width="140" height="42" rx="8"/>
-        <text x="500" y="68">client</text><text class="m" x="500" y="84">routeur labo</text>
+        <text x="500" y="68">client</text><text class="m" x="500" y="84">routeur lab</text>
         <rect class="sub" x="357" y="148" width="286" height="102" rx="8"/>
         <text class="m" x="500" y="242">externe 10.200.200.0/24</text>
         <path class="ln" d="M470 92 L427 164" marker-end="url(#np-ah)"/>
@@ -391,7 +391,7 @@ podinfo-vks        https://10.200.200.7:6443    Synced   Healthy</pre>
         <rect class="pb" x="680" y="10" width="310" height="312" rx="12"/>
         <text class="h pt" x="835" y="36">Overlay · subnet public</text>
         <rect class="card" x="765" y="50" width="140" height="42" rx="8"/>
-        <text x="835" y="68">client</text><text class="m" x="835" y="84">routeur labo</text>
+        <text x="835" y="68">client</text><text class="m" x="835" y="84">routeur lab</text>
         <rect class="sub" x="692" y="148" width="286" height="102" rx="8"/>
         <text class="m" x="835" y="242">externe 10.200.200.0/24</text>
         <path class="ln" d="M805 92 L762 164" marker-end="url(#np-ah)"/>
@@ -410,10 +410,10 @@ podinfo-vks        https://10.200.200.7:6443    Synced   Healthy</pre>
   </figure>
   <figure>
     <div class="np" role="group" aria-label="Snapshot du dashboard netprobe">
-      <div class="np-head"><b>netprobe <span>· même app, trois réseaux</span></b><small>snapshot · client = routeur du labo</small></div>
+      <div class="np-head"><b>netprobe <span>· même app, trois réseaux</span></b><small>snapshot · client = routeur du lab</small></div>
       <div class="np-grid"><section class="np-col t"><div><h4>TEP-less · VPC VLAN-backed</h4><div class="cid">cluster demo-git</div></div><div class="np-path"><div class="top">Load balancer<span class="pill ok">joignable · 9 ms</span></div><div class="url">http://10.203.203.8:8080</div><dl><dt>Réponse de</dt><dd>demo-git-np-1-…-x6wpr</dd><dt>IP du node</dt><dd>10.203.203.37</dd><dt>Pod</dt><dd>100.96.1.19</dd><dt>Vous voit sous</dt><dd>10.203.203.3<i>adresse du load balancer du VPC</i></dd></dl></div><div class="np-path"><div class="top">Accès direct au node<span class="pill ok">joignable · 3 ms</span></div><div class="url">http://10.203.203.37:30090</div><dl><dt>Réponse de</dt><dd>demo-git-np-1-…-x6wpr</dd><dt>IP du node</dt><dd>10.203.203.37</dd><dt>Pod</dt><dd>100.96.1.19</dd><dt>Vous voit sous</dt><dd>10.203.203.1<i>votre adresse réelle</i></dd></dl></div><div class="np-eg"><span>Sort du cluster sous</span><b>10.203.203.37</b><span>l'adresse VLAN propre du node, sans NAT</span></div></section><section class="np-col o"><div><h4>Overlay · subnet privé</h4><div class="cid">cluster demo-vks-cluster</div></div><div class="np-path"><div class="top">Load balancer<span class="pill ok">joignable · 8 ms</span></div><div class="url">http://10.200.200.9:8080</div><dl><dt>Réponse de</dt><dd>demo-vks-cluster-…-xsrsz</dd><dt>IP du node</dt><dd>10.17.17.4</dd><dt>Pod</dt><dd>100.96.1.6</dd><dt>Vous voit sous</dt><dd>100.64.32.3<i>adresse du load balancer du VPC</i></dd></dl></div><div class="np-path"><div class="top">Accès direct au node<span class="pill bad">injoignable</span></div><div class="url">http://10.17.17.6:30090</div><dl><dt>Résultat</dt><dd>aucune réponse en 4 s : 10.17.17.0/24 est un réseau privé interne au VPC</dd></dl></div><div class="np-eg"><span>Sort du cluster sous</span><b>10.200.200.4</b><span>une seule adresse SNAT partagée pour tout le VPC</span></div></section><section class="np-col p"><div><h4>Overlay · subnet public</h4><div class="cid">cluster overlay-public</div></div><div class="np-path"><div class="top">Load balancer<span class="pill ok">joignable · 8 ms</span></div><div class="url">http://10.200.200.13:8080</div><dl><dt>Réponse de</dt><dd>overlay-public-np-1-…-rj5vc</dd><dt>IP du node</dt><dd>10.200.200.19</dd><dt>Pod</dt><dd>100.96.1.8</dd><dt>Vous voit sous</dt><dd>100.64.32.3<i>adresse du load balancer du VPC</i></dd></dl></div><div class="np-path"><div class="top">Accès direct au node<span class="pill ok">joignable · 4 ms</span></div><div class="url">http://10.200.200.19:30090</div><dl><dt>Réponse de</dt><dd>overlay-public-np-1-…-rj5vc</dd><dt>IP du node</dt><dd>10.200.200.19</dd><dt>Pod</dt><dd>100.96.1.9</dd><dt>Vous voit sous</dt><dd>10.200.200.1<i>votre adresse réelle</i></dd></dl></div><div class="np-eg"><span>Sort du cluster sous</span><b>10.200.200.19</b><span>l'adresse propre du node dans le subnet public</span></div></section></div>
     </div>
-    <figcaption><b>Le dashboard netprobe, figé.</b> Toutes les valeurs sont réelles, capturées depuis le routeur du labo ; les latences sont la médiane de neuf requêtes. La page en direct (servie par chaque cluster sur le port 8080) se rafraîchit toutes les 5 secondes et affiche les trois mêmes colonnes.</figcaption>
+    <figcaption><b>Le dashboard netprobe, figé.</b> Toutes les valeurs ont été capturées depuis le routeur du lab, et les latences sont la médiane de neuf requêtes. La page en direct (servie par chaque cluster sur le port 8080) se rafraîchit toutes les 5 secondes et affiche les trois mêmes colonnes.</figcaption>
   </figure>
 
   <div class="tablewrap"><table>
@@ -421,23 +421,23 @@ podinfo-vks        https://10.200.200.7:6443    Synced   Healthy</pre>
     <tbody>
       <tr><td>Joindre un node directement (NodePort)</td><td class="vlan"><span class="yes">Répond</span> sur 10.203.203.37, et l'app voit la vraie adresse du client</td><td class="ovl"><span class="no">Injoignable</span> : les nodes sont sur le réseau privé 10.17.17.0/24</td><td class="ovl"><span class="yes">Répond</span> sur 10.200.200.19, vraie adresse du client</td></tr>
       <tr><td>Adresse source quand un pod appelle vers l'extérieur</td><td class="vlan"><strong>10.203.203.37</strong>, l'adresse VLAN propre du node</td><td class="ovl"><strong>10.200.200.4</strong>, une seule adresse NAT partagée pour le VPC</td><td class="ovl"><strong>10.200.200.19</strong>, l'adresse propre du node</td></tr>
-      <tr><td>Via le load balancer</td><td class="vlan">Fonctionne ; l'app voit l'adresse du LB</td><td class="ovl">Fonctionne ; l'app voit l'adresse du LB</td><td class="ovl">Fonctionne ; l'app voit l'adresse du LB</td></tr>
+      <tr><td>Via le load balancer</td><td class="vlan">Fonctionne, et l'app voit l'adresse du LB</td><td class="ovl">Fonctionne, et l'app voit l'adresse du LB</td><td class="ovl">Fonctionne, et l'app voit l'adresse du LB</td></tr>
       <tr><td>MTU du chemin des pods</td><td class="vlan">1450</td><td class="ovl">1450</td><td class="ovl">1450</td></tr>
       <tr><td>Exigences du réseau physique</td><td class="vlan"><strong>Un VLAN + /24, MTU 1500</strong></td><td class="ovl">VLAN TEP, MTU ≥ 1700, routage overlay</td><td class="ovl">VLAN TEP, MTU ≥ 1700, routage overlay</td></tr>
     </tbody>
   </table></div>
-  <p><strong>Pour être juste envers l'overlay :</strong> le même fichier Git a aussi construit un troisième cluster, <code>overlay-public</code>, sur le domaine overlay, avec ses nodes sur un subnet VPC <em>public</em>. Vu de l'extérieur, il se comporte comme le TEP-less : les nodes répondent directement et sortent avec leur propre adresse. Les nodes routables ne sont donc pas propres au TEP-less. Ce qui lui est propre, c'est qu'on les obtient sans TEP, sans trames jumbo ni routage overlay, et que le mode public est le seul possible : personne n'a à penser à le choisir.</p>
-  <p>Deux lignes sont identiques, et c'est voulu. Le load balancer NSX joue le rôle de proxy dans les deux modèles, et le MTU de 1450 des pods vient du CNI Kubernetes (Antrea) à l'intérieur du cluster. Le gain de MTU du TEP-less est réel, mais il se situe sur les hôtes et le réseau physique, là où les captures d'écran de l'étape 1 le montrent.</p>
+  <p><strong>L'overlay sait le faire aussi :</strong> le même fichier Git a aussi construit un troisième cluster, <code>overlay-public</code>, sur le domaine overlay, avec ses nodes sur un subnet VPC <em>public</em>. Vu de l'extérieur, il se comporte comme le TEP-less : les nodes répondent directement et sortent avec leur propre adresse. Les nodes routables existent donc aussi en overlay. Le TEP-less les fournit sans TEP, sans trames jumbo ni routage overlay, et le mode public y est le seul possible, si bien que personne n'a à penser à le choisir.</p>
+  <p>Les lignes du load balancer et du MTU sont identiques dans les trois colonnes, ce qui est normal : le load balancer NSX joue le rôle de proxy dans les deux modèles, et le MTU de 1450 des pods vient du CNI Kubernetes (Antrea) à l'intérieur du cluster. Le gain de MTU du TEP-less se situe sur les hôtes et le réseau physique, comme le montrent les captures d'écran de l'étape 1.</p>
 
   <h2 id="what-to-watch-for">Points de vigilance</h2>
-  <p>Chaque point ci-dessous s'est produit pendant cette construction. Aucun n'est difficile à corriger une fois qu'on connaît le message.</p>
+  <p>Tous les points ci-dessous se sont produits pendant cette construction, et aucun n'est difficile à corriger une fois le message connu.</p>
   <div class="watch">
     <div class="w"><h4>VCF Automation ne peut pas créer son bloc IP</h4><div class="err">IP Space Block tepless is not found</div><p>Le bloc Day-0 occupe déjà tout le /24 du VLAN. Donnez à VCF Automation son propre VLAN et sa propre plage.</p></div>
     <div class="w"><h4>La région refuse le Supervisor</h4><div class="err">zones … do not have a network stack configured</div><p>VCF Automation n'a pas encore vu le nouveau domaine. Faites un Refresh du vCenter dans le provider portal, puis réessayez.</p></div>
     <div class="w"><h4>Aucune version Kubernetes à choisir</h4><div class="err">namespace is missing … Kubernetes releases</div><p>Rattachez la bibliothèque abonnée sous Supervisor → Configure → General → Kubernetes Service.</p></div>
     <div class="w"><h4>Default Configuration est refusée</h4><div class="err">cannot be deployed with default network(private) in a VPC namespace without SNAT</div><p>Utilisez Custom Configuration avec un SubnetSet <strong>Public</strong> comme réseau principal (VKS 3.7).</p></div>
     <div class="w"><h4>Aucune image de node compatible</h4><div class="err">Missing compatible KR/OSImage … / Multiple OSImages resolved</div><p>Juste après l'abonnement, les versions récentes peuvent n'offrir que des images Ubuntu le temps que le catalogue se synchronise (environ une heure). En YAML, fixez à la fois <code>os-name</code> et <code>os-version</code>.</p></div>
-    <div class="w"><h4>Les downloads échouent sur une bibliothèque plus ancienne</h4><div class="err">SSL Certificate mismatch … certificate_unknown</div><p>Une bibliothèque abonnée il y a quelques semaines peut encore faire confiance à l'ancien certificat de Broadcom. Modifiez la bibliothèque et acceptez le certificat actuel. Le problème a touché le côté overlay de ce labo, pas le côté TEP-less.</p></div>
+    <div class="w"><h4>Les downloads échouent sur une bibliothèque plus ancienne</h4><div class="err">SSL Certificate mismatch … certificate_unknown</div><p>Une bibliothèque abonnée il y a quelques semaines peut encore faire confiance à l'ancien certificat de Broadcom. Modifiez la bibliothèque et acceptez le certificat actuel. Dans ce lab, le problème n'a touché que le côté overlay.</p></div>
     <div class="w"><h4>Les namespaces créés par l'API en demandent plus</h4><div class="err">Zone should be specified … / Storage Class should be specified</div><p>Si la classe de namespace ne les définit pas, indiquez la zone (avec limites et réservations de CPU et de mémoire) et une storage class avec une limite.</p></div>
     <div class="w"><h4>Argo CD sur un autre Supervisor</h4><div class="err">automatic registration only covers its own Supervisor</div><p>Enregistrez le cluster TEP-less avec un cluster secret Argo CD standard, et autorisez TCP 6443 vers la plage Day-1 dans la politique de firewall d'Argo CD.</p></div>
   </div>
@@ -474,14 +474,14 @@ stringData:
         - protocol: TCP
           port: 6443</pre>
   <p><code>10.200.200.0/24</code> contient les adresses d'API des clusters overlay et <code>10.203.203.0/24</code> est la plage Day-1.</p>
-  <p class="note"><strong>Astuce de labo :</strong> vérifiez les noms auprès du DNS du labo lui-même. Le résolveur du jumphost avait un enregistrement périmé pour le NSX Manager TEP-less, ce qui a failli envoyer cette construction dans la mauvaise direction.</p>
+  <p class="note"><strong>Astuce de lab :</strong> vérifiez les noms auprès du DNS du lab lui-même. Le résolveur du jumphost avait un enregistrement périmé pour le NSX Manager TEP-less, ce qui a failli envoyer cette construction dans la mauvaise direction.</p>
 
 
 
   <h2 id="the-concept-in-one-picture">Le concept en une image</h2>
-  <p>Les deux modèles offrent des VPC, une transit gateway, des load balancers et le firewall distribué. La différence, c'est l'allure d'un paquet sur le réseau physique, et donc ce que ce réseau doit prendre en charge.</p>
+  <p>Les deux modèles offrent des VPC, une transit gateway, des load balancers et le firewall distribué. La différence tient à la forme d'un paquet sur le réseau physique, et donc à ce que ce réseau doit prendre en charge.</p>
   <figure>
-    <div class="diagram v2" role="img" aria-label="Comparaison conceptuelle. VPC overlay : les hôtes encapsulent le trafic des nodes en Geneve entre interfaces TEP, le réseau physique transporte un VLAN TEP avec un MTU d'au moins 1600, et le trafic nord-sud sort par SNAT. VPC TEP-less : les hôtes se contentent d'étiqueter le trafic des nodes avec le VLAN 203, le réseau physique transporte un VLAN simple en MTU 1500, et les adresses des nodes sont routées telles quelles.">
+    <div class="diagram v2" role="img" aria-label="VPC overlay en Geneve entre TEP comparé à un VPC TEP-less sur un VLAN simple">
       <svg viewBox="0 0 1000 520" xmlns="http://www.w3.org/2000/svg">
         <rect class="o" x="10" y="10" width="480" height="500" rx="14"/>
         <text class="h l ot" x="30" y="40">VPC overlay · avec TEP</text>
@@ -551,11 +551,11 @@ stringData:
         <text class="s l vt" x="530" y="288">trames VLAN simples, node à node</text>
       </svg>
     </div>
-    <figcaption><b>À gauche :</b> chaque trame entre hôtes est encapsulée en Geneve entre interfaces TEP, ce qui coûte environ 100 octets par paquet (d'où un MTU ≥ 1600, 1700 recommandé) et exige un VLAN TEP et un pool d'IP. <b>À droite :</b> l'hôte se contente d'étiqueter la trame avec le VLAN du VPC ; le réseau physique ne voit que du trafic VLAN ordinaire, si bien qu'un réseau standard à 1500 octets, une gateway et un /24 suffisent. L'isolation entre VPC et entre tenants vient toujours de la transit gateway distribuée et du firewall distribué, dans le noyau de chaque hôte.</figcaption>
+    <figcaption><b>À gauche :</b> chaque trame entre hôtes est encapsulée en Geneve entre interfaces TEP, ce qui coûte environ 100 octets par paquet (d'où un MTU ≥ 1600, 1700 recommandé) et exige un VLAN TEP et un pool d'IP. <b>À droite :</b> l'hôte se contente d'étiqueter la trame avec le VLAN du VPC. Le réseau physique ne voit que du trafic VLAN ordinaire, si bien qu'un réseau standard à 1500 octets, une gateway et un /24 suffisent. L'isolation entre VPC et entre tenants vient toujours de la transit gateway distribuée et du firewall distribué, dans le noyau de chaque hôte.</figcaption>
   </figure>
 
   <h2 id="verdict">Verdict</h2>
-  <p>Le TEP-less est le moyen le plus simple que ce labo ait trouvé jusqu'ici pour amener des VPC et du Kubernetes en libre-service sur un réseau que vous ne contrôlez pas : un VLAN, un /24, aucun changement de MTU. La contrepartie : chaque adresse de workload est publique sur ce VLAN, par conception. Planifiez la plage Day-1 et les règles de firewall en conséquence, et VKS, VCF Automation et Argo CD fonctionnent comme sur un overlay.</p>
+  <p>Le TEP-less est le moyen le plus simple que ce lab ait trouvé jusqu'ici pour amener des VPC et du Kubernetes en libre-service sur un réseau que vous ne contrôlez pas. Il suffit d'un VLAN et d'un /24, sans changement de MTU. En contrepartie, chaque adresse de workload est publique sur ce VLAN, par conception. Avec une plage Day-1 et des règles de firewall planifiées en conséquence, VKS, VCF Automation et Argo CD fonctionnent comme sur un overlay.</p>
 <p class="closing">Sources et code : <a href="https://williamlam.com/2026/09/vcf-9-1-1-simplified-vsphere-kubernetes-service-vks-using-vlan-backed-vpcs-without-nsx-tunnel-endpoints-teps.html">William Lam sur les VPC VLAN-backed sans TEP</a> ·
     <a href="https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/organization-management/adding-and-managing-virtual-private-clouds/create-a-transit-gateway-in-vcf-automation.html">Broadcom : les transit gateways dans VCF Automation</a> ·
     <a href="https://knowledge.broadcom.com/external/article/443024/how-to-configure-a-custom-subnet-prefix.html">Broadcom KB 443024</a> ·

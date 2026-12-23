@@ -12,7 +12,7 @@ params:
 ---
 <details class="toc"><summary accesskey="c" title="(Alt + C)"><span class="title">Table des matières</span></summary><div class="inner"><nav><ul><li><a href="#how-it-works" aria-label="Fonctionnement">Fonctionnement</a></li><li><a href="#install-it" aria-label="Installation">Installation</a><ul><li><a href="#download-the-service-definition" aria-label="Faire le download de la définition du service">Faire le download de la définition du service</a></li><li><a href="#register-it-with-vcenter" aria-label="L'enregistrer dans vCenter">L'enregistrer dans vCenter</a></li><li><a href="#install-it-on-the-supervisor" aria-label="L'installer sur le Supervisor">L'installer sur le Supervisor</a></li></ul></li><li><a href="#use-it" aria-label="Utilisation">Utilisation</a><ul><li><a href="#where-to-look-first" aria-label="Par où commencer">Par où commencer</a></li></ul></li><li><a href="#takeaways" aria-label="À retenir">À retenir</a></li></ul></nav></div></details>
 <div class="tepless sre">
-  <p class="lead">Quand un Supervisor se comporte mal, la méthode classique pour y accéder, c'est root en SSH avec un mot de passe déchiffré. Le service <strong>SRE Supervisor Role</strong> donne plutôt à vos administrateurs SSO une vue <code>kubectl</code> en lecture seule de tout le Supervisor : pods, logs, clusters VKS, VM et services, mais aucun secret et aucune modification. Installé sur deux Supervisors du lab en quelques minutes.</p>
+  <p class="lead">Pour dépanner un Supervisor, la méthode classique consiste à s'y connecter en root par SSH avec un mot de passe déchiffré. Le service <strong>SRE Supervisor Role</strong>, installé en quelques minutes sur deux Supervisors du lab, donne plutôt aux administrateurs SSO une vue <code>kubectl</code> en lecture seule de tout le Supervisor : pods, logs, clusters VKS, VM et services, mais aucun secret et aucune modification.</p>
   <div class="stats">
     <div class="stat"><b>1 YAML</b><span>enregistré une fois par vCenter</span></div>
     <div class="stat"><b>~1 min</b><span>de Finish à Configured</span></div>
@@ -20,9 +20,9 @@ params:
   </div>
 
   <h2 id="how-it-works">Fonctionnement</h2>
-  <p>Le service est un petit package Carvel. Il crée une ClusterRole qui ne peut que faire <em>get, list et watch</em>, et la lie au groupe SSO que vous indiquez à l'installation. Kubernetes voit les groupes SSO avec un préfixe <code>sso:</code>, donc <code>Administrators@vcf.lab</code> devient <code>sso:Administrators@vcf.lab</code>.</p>
+  <p>Le service est un petit package Carvel qui crée une ClusterRole limitée à <em>get, list et watch</em> et la lie au groupe SSO indiqué à l'installation. Kubernetes voit les groupes SSO avec un préfixe <code>sso:</code>, donc <code>Administrators@vcf.lab</code> devient <code>sso:Administrators@vcf.lab</code>.</p>
   <figure>
-    <div class="diagram v2" role="img" aria-label="Fonctionnement : un groupe SSO est lié par une ClusterRoleBinding à la ClusterRole en lecture seule vmware-system-debug, qui peut lire les pods, les logs, les clusters VKS, les machines, les VM, les packages de services et les CRD, mais pas les secrets, et qui ne peut rien créer, modifier ni supprimer.">
+    <div class="diagram v2" role="img" aria-label="Groupe SSO lié à la ClusterRole en lecture seule vmware-system-debug, avec ce qu'elle peut lire">
       <svg viewBox="0 0 1000 248" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <symbol id="hw-router" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6.5v11M6.5 12h11M9.5 9 12 6.5 14.5 9M9.5 15l2.5 2.5 2.5-2.5"/></symbol>
@@ -83,10 +83,10 @@ params:
         <text class="t11 l" x="92" y="225">tourne dans son propre namespace svc-sre-supervisor-role-…, rien n'est installé sur les hôtes ESX</text>
       </svg>
     </div>
-    <figcaption>Un groupe, un binding, un rôle en lecture seule. Tout le reste du Supervisor demeure intact.</figcaption>
+    <figcaption>Le service lie un groupe à un rôle en lecture seule et ne touche à rien d'autre sur le Supervisor.</figcaption>
   </figure>
   <figure>
-    <div class="diagram v2" role="img" aria-label="Avant et après : avant, un ingénieur ouvre un shell root sur vCenter, déchiffre le mot de passe root du control plane et se connecte en SSH à une VM du control plane avec un contrôle total. Après, l'ingénieur se connecte avec sa propre identité SSO via kubectl vsphere login et obtient une vue en lecture seule grâce à la ClusterRole debug.">
+    <div class="diagram v2" role="img" aria-label="Accès root en SSH comparé au login kubectl en lecture seule par SSO">
       <svg viewBox="0 0 1000 270" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <symbol id="ba-router" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6.5v11M6.5 12h11M9.5 9 12 6.5 14.5 9M9.5 15l2.5 2.5 2.5-2.5"/></symbol>
@@ -144,7 +144,7 @@ params:
         <text class="t12 ok l" x="530" y="234">✓ secrets masqués, audit API normal</text>
       </svg>
     </div>
-    <figcaption>Sa raison d'être : la même visibilité qu'avant en root, sans secret root partagé et sans pouvoir rien casser.</figcaption>
+    <figcaption>Le rôle donne la même visibilité qu'un accès root, sans secret root partagé et sans pouvoir rien casser.</figcaption>
   </figure>
 
   <h2 id="install-it">Installation</h2>
@@ -157,25 +157,25 @@ params:
 
   <div class="step"><div class="n">2</div><div>
     <h3 id="register-it-with-vcenter">L'enregistrer dans vCenter</h3>
-    <div class="gui"><b>vCenter</b>Supervisor Management → <strong>Services</strong> → Add New Service → <strong>Upload</strong> du YAML → Finish. À faire sur chaque vCenter qui a un Supervisor ; chaque workload domain a le sien.</div>
+    <div class="gui"><b>vCenter</b>Supervisor Management → <strong>Services</strong> → Add New Service → <strong>Upload</strong> du YAML → Finish. À refaire sur chaque vCenter qui a un Supervisor, car chaque workload domain a le sien.</div>
   </div></div>
-  <figure class=dlg><img src="/images/sre/i1-register.webp" alt="Boîte de dialogue New Service, étape Register Service avec le bouton Upload" loading="lazy"><figcaption>La boîte de dialogue Register Service. Un seul upload ; le service apparaît ensuite sous forme de carte nommée <b>Supervisor Troubleshooting Access</b>.</figcaption></figure>
+  <figure class=dlg><img src="/images/sre/i1-register.webp" alt="Boîte de dialogue New Service, étape Register Service avec le bouton Upload" loading="lazy"><figcaption>La boîte de dialogue Register Service. Une fois l'upload terminé, le service apparaît sous forme de carte nommée <b>Supervisor Troubleshooting Access</b>.</figcaption></figure>
 
   <div class="step"><div class="n">3</div><div>
     <h3 id="install-it-on-the-supervisor">L'installer sur le Supervisor</h3>
     <div class="gui"><b>vCenter</b>Sur la nouvelle carte : <strong>Actions → Manage Service</strong>. Choisissez la version 1.0.1 et le Supervisor, Next, laissez la validation se faire, Next, puis indiquez le groupe dans <strong>YAML Service Config</strong>. Finish.</div>
   </div></div>
-  <figure><img src="/images/sre/i2-card-actions.webp" alt="Onglet Services, carte Supervisor Troubleshooting Access avec le menu Actions ouvert : Manage Service, Add New Version, Manage Versions, Edit, Delete" loading="lazy"><figcaption>La carte et son menu Actions. <b>Manage Service</b> est l'assistant d'installation.</figcaption></figure>
+  <figure><img src="/images/sre/i2-card-actions.webp" alt="Onglet Services, carte Supervisor Troubleshooting Access avec le menu Actions ouvert" loading="lazy"><figcaption>La carte et son menu Actions. <b>Manage Service</b> est l'assistant d'installation.</figcaption></figure>
   <div class="pair">
     <figure><img src="/images/sre/i3-configure.webp" alt="Manage Service, Configure : version 1.0.1 et Supervisor sup-wld02-tepless" loading="lazy"><figcaption><b>Configure :</b> version et Supervisor. Ici, l'état indique déjà Configured, parce que la capture date d'après l'installation.</figcaption></figure>
     <figure><img src="/images/sre/i4-validate.webp" alt="Manage Service, Validate : Compatibility Check Pass, Signature Verification Pass" loading="lazy"><figcaption><b>Validate :</b> la compatibilité et la signature du package sont vérifiées.</figcaption></figure>
   </div>
-  <figure class=dlg><img src="/images/sre/i5-review.webp" alt="Manage Service, Review : YAML Service Config avec le groupe Administrators@vcf.lab et le namespace du service" loading="lazy"><figcaption><b>Review :</b> le seul paramètre qui compte, <code>group: Administrators@vcf.lab</code>. Utilisez un groupe du domaine SSO de <em>ce</em> vCenter : le domaine TEP-less du lab a le sien (<code>vcf.lab</code>), le domaine overlay utilise <code>vsphere.local</code>.</figcaption></figure>
-  <p class="note"><strong>À surveiller :</strong> une installation lancée juste après l'enregistrement peut échouer avec <code>signature verification result not found</code>. Le Supervisor est encore en train de vérifier le package. Attendez une minute et relancez Manage Service.</p>
+  <figure class=dlg><img src="/images/sre/i5-review.webp" alt="Manage Service, Review : YAML Service Config avec le groupe et le namespace du service" loading="lazy"><figcaption><b>Review :</b> le seul paramètre à renseigner, <code>group: Administrators@vcf.lab</code>. Le groupe doit venir du domaine SSO de <em>ce</em> vCenter. Dans ce lab, le domaine TEP-less a le sien (<code>vcf.lab</code>) alors que le domaine overlay utilise <code>vsphere.local</code>.</figcaption></figure>
+  <p class="note"><strong>À surveiller :</strong> une installation lancée juste après l'enregistrement peut échouer avec <code>signature verification result not found</code>, parce que le Supervisor n'a pas fini de vérifier le package. Attendez une minute et relancez Manage Service.</p>
 
   <h2 id="use-it">Utilisation</h2>
-  <p>Connectez-vous en tant que membre du groupe, exactement comme pour n'importe quel travail sur le Supervisor. Le namespace du service apparaît maintenant aussi comme contexte.</p>
-  <p><strong>Saisi sur le jumphost. Tous les blocs kubectl de cette section y sont lancés, dans le contexte du Supervisor <code>sup-wld02-tepless</code> (<code>10.1.1.188</code>) :</strong></p>
+  <p>La connexion se fait avec un compte membre du groupe, comme pour tout autre travail sur le Supervisor, et le namespace du service apparaît maintenant dans la liste des contextes.</p>
+  <p><strong>Tous les blocs kubectl de cette section sont lancés depuis le jumphost, dans le contexte du Supervisor <code>sup-wld02-tepless</code> (<code>10.1.1.188</code>) :</strong></p>
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · connexion et vérification du binding</span></div><pre><span class="p">$</span> kubectl vsphere login --server 10.1.1.188 --vsphere-username administrator@vcf.lab
 Logged in successfully.
 You have access to the following contexts:
@@ -189,7 +189,7 @@ supervisor:vmware-system-debug   ClusterRole/supervisor:vmware-system-debug   <s
 
   <h3 id="where-to-look-first">Par où commencer</h3>
   <figure>
-    <div class="diagram v2" role="img" aria-label="Carte de triage : cluster bloqué en provisioning, vérifier les machines et les VM, puis les événements de type Warning ; un Supervisor Service échoue, vérifier les package installs, puis les pods du namespace du service ; problèmes de VM ou d'image, lire les logs du VM operator, puis les pods kubeimage ; santé générale, lister les pods qui ne sont pas en Running et les package installs.">
+    <div class="diagram v2" role="img" aria-label="Carte de triage : quatre symptômes, chacun avec une première commande kubectl et une suivante">
       <svg viewBox="0 0 1000 290" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <symbol id="tr-router" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6.5v11M6.5 12h11M9.5 9 12 6.5 14.5 9M9.5 15l2.5 2.5 2.5-2.5"/></symbol>
@@ -246,7 +246,7 @@ supervisor:vmware-system-debug   ClusterRole/supervisor:vmware-system-debug   <s
         <path class="c" d="M622 248 C 636 248, 644 248, 658 248" marker-end="url(#tr-ah)"/>
       </svg>
     </div>
-    <figcaption>Un point de départ pour les questions courantes. Toutes les commandes présentées ici fonctionnent avec le rôle en lecture seule.</figcaption>
+    <figcaption>Par où commencer pour les questions courantes. Toutes ces commandes fonctionnent avec le rôle en lecture seule.</figcaption>
   </figure>
 
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · bilan de santé</span></div><pre><span class="p">$</span> kubectl get pods -A | grep -v -e Running -e Completed
@@ -257,7 +257,7 @@ kube-system     supervisor-authz-service-controller   9.1.1-25712839      <span 
 svc-tkg-gbmdf   tanzu-cluster-api                     1.13.2+vmware.1     <span class="y">Reconcile succeeded</span>
 svc-tkg-gbmdf   tkg-controller                        3.15.0              <span class="y">Reconcile succeeded</span>
 …</pre></div>
-  <p><code>-A</code> liste les objets de tous les namespaces. <code>grep -v -e Running -e Completed</code> masque chaque ligne qui contient l'un des deux mots : seuls les pods dans un autre état restent.</p>
+  <p><code>-A</code> liste les objets de tous les namespaces. <code>grep -v -e Running -e Completed</code> masque chaque ligne qui contient l'un des deux mots, et il ne reste que les pods dans un autre état.</p>
 
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · clusters VKS et leurs VM</span></div><pre><span class="p">$</span> kubectl get machines -A
 NAMESPACE            NAME                              CLUSTER        PHASE     VERSION
@@ -277,7 +277,7 @@ NAMESPACE           REASON                      OBJECT                          
 vmware-system-ako   ConfigMapDataInsufficient   pod/vmware-system-ako-ako-controller-manager-…     ConfigMap data insufficient</pre></div>
   <p><code>deploy/…</code> lit les logs d'un pod de ce Deployment, <code>-c manager</code> choisit le conteneur et <code>--tail=2</code> garde les deux dernières lignes. <code>--field-selector type=Warning</code> ne garde que les événements Warning et <code>--sort-by=.lastTimestamp</code> place les plus récents en dernier.</p>
 
-  <p>Et les garde-fous, testés volontairement (le delete était un dry run côté serveur) :</p>
+  <p>Les limites du rôle ont aussi été testées (le delete était un dry run côté serveur) :</p>
   <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>kubectl · ce qu'il refuse de faire</span></div><pre><span class="p">$</span> kubectl -n kube-system get secrets
 <span class="n">Error from server (Forbidden): secrets is forbidden: User "sso:Administrator@vcf.lab" cannot list resource "secrets" …</span>
 <span class="p">$</span> kubectl -n vmware-system-vmop delete pod vmware-system-vmop-web-console-validator-… --dry-run=server
@@ -285,9 +285,9 @@ vmware-system-ako   ConfigMapDataInsufficient   pod/vmware-system-ako-ako-contro
 
   <h2 id="takeaways">À retenir</h2>
   <ul>
-    <li><strong>Installez-le avant d'en avoir besoin.</strong> Cela ne coûte qu'un namespace et deux objets RBAC, et le prochain incident commence par <code>kubectl</code> plutôt que par la chasse au mot de passe root.</li>
+    <li><strong>Installez-le avant d'en avoir besoin.</strong> Le prochain incident commence par <code>kubectl</code> plutôt que par la recherche du mot de passe root, et le service ne coûte qu'un namespace et deux objets RBAC.</li>
     <li><strong>Un groupe par Supervisor, issu du domaine SSO de ce vCenter.</strong> Des workload domains distincts, avec leur propre SSO, ont besoin de leur propre nom de groupe.</li>
-    <li><strong>C'est une vue, pas un correctif.</strong> Quand quelque chose doit changer, cela passe toujours par vCenter, VCF Automation ou un dossier de support.</li>
+    <li><strong>Le rôle ne corrige rien.</strong> Une modification passe toujours par vCenter, VCF Automation ou un dossier de support.</li>
   </ul>
   <p class="closing">Lab : VCF 9.1.1 Holodeck, Supervisors <code>supervisor-wld01-a</code> (groupe Administrators@vsphere.local) et <code>sup-wld02-tepless</code> (Administrators@vcf.lab). Source : <a href="https://github.com/vsphere-tmm/Supervisor-Services">vsphere-tmm/Supervisor-Services</a>.</p>
 </div>

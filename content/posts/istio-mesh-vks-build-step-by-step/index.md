@@ -12,13 +12,13 @@ params:
   seoDescription: "Runbook: two VKS clusters in VCF 9.1 joined as one Istio mesh with Broadcom's add-on. Manifests, shared root CA, gateways, remote secrets, Prometheus."
 ---
 
-Nine steps build the mesh used in [What Istio actually does, shown on two VKS clusters](/posts/what-istio-does-two-vks-clusters/), which explains what each component does and shows the traffic, security and metrics tests run on it.
+This runbook builds, in nine steps, the mesh used in [What Istio actually does, shown on two VKS clusters](/posts/what-istio-does-two-vks-clusters/). That post explains what each component does and shows the traffic, security and metrics tests run on it.
 
 ## What gets built
 
 <figure class="themefig">
-<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-05-lab-topology.svg" alt="The lab mesh. Two VKS clusters, mesh-a on network-a and mesh-b on network-b. Each holds an istiod with its own intermediate CA, a helloworld pod with a sidecar and an east-west gateway on a load balancer VIP, 10.200.200.33 and 10.200.200.34. A lab root CA signs both intermediate CAs, each istiod reads the other cluster's API on port 6443, and application traffic crosses between the gateways in mutual TLS on port 15443. There is no route between the pod networks." loading="lazy">
-<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-05-lab-topology.dark.svg" alt="The lab mesh. Two VKS clusters, mesh-a on network-a and mesh-b on network-b. Each holds an istiod with its own intermediate CA, a helloworld pod with a sidecar and an east-west gateway on a load balancer VIP, 10.200.200.33 and 10.200.200.34. A lab root CA signs both intermediate CAs, each istiod reads the other cluster's API on port 6443, and application traffic crosses between the gateways in mutual TLS on port 15443. There is no route between the pod networks." loading="lazy">
+<img class="fig-light" src="/images/what-istio-does-two-vks-clusters/fig-05-lab-topology.svg" alt="Lab mesh: two VKS clusters, each with istiod, a sidecar pod and an east-west gateway" loading="lazy">
+<img class="fig-dark" src="/images/what-istio-does-two-vks-clusters/fig-05-lab-topology.dark.svg" alt="Lab mesh: two VKS clusters, each with istiod, a sidecar pod and an east-west gateway" loading="lazy">
 </figure>
 
 | Item | Value |
@@ -40,8 +40,8 @@ Broadcom supports Istio across clusters in sidecar mode only, on different netwo
 Both clusters sit in one NSX VPC, `vpc-podinfo-demo-9r65t`, which belongs to the Supervisor namespace.
 
 <figure class="themefig">
-<img class="fig-light" src="/images/istio-mesh-vks-build-step-by-step/fig-12-network-topology.svg" alt="Network topology. A cloud for the lab network, which routes the External IP block 10.200.200.0/24, connects through the distributed VLAN connection d-vlan-1 to the Default Transit Gateway, transit subnet 100.64.0.0/21. Below it, the VPC gateway of vpc-podinfo-demo-9r65t does SNAT from 10.17.17.0/24 to 10.200.200.4. Beside it, on the Services Subnet 100.64.32.0/24, the NSX load balancer, size SMALL, one-arm at 100.64.32.3, holds the addresses 10.200.200.15 and .32 to .36. Under the VPC gateway, two switches: subnet mesh-a 10.17.17.64/27 with gateway .65, and subnet mesh-b 10.17.17.32/27 with gateway .33. Each connects a control plane node and a worker node. Each worker carries an Antrea Geneve overlay for pods in 100.96.0.0/11. At the bottom, the NSX Geneve overlay between the ESXi hosts esx-05a, esx-06a and esx-07a carries every VPC subnet." loading="lazy">
-<img class="fig-dark" src="/images/istio-mesh-vks-build-step-by-step/fig-12-network-topology.dark.svg" alt="Network topology. A cloud for the lab network, which routes the External IP block 10.200.200.0/24, connects through the distributed VLAN connection d-vlan-1 to the Default Transit Gateway, transit subnet 100.64.0.0/21. Below it, the VPC gateway of vpc-podinfo-demo-9r65t does SNAT from 10.17.17.0/24 to 10.200.200.4. Beside it, on the Services Subnet 100.64.32.0/24, the NSX load balancer, size SMALL, one-arm at 100.64.32.3, holds the addresses 10.200.200.15 and .32 to .36. Under the VPC gateway, two switches: subnet mesh-a 10.17.17.64/27 with gateway .65, and subnet mesh-b 10.17.17.32/27 with gateway .33. Each connects a control plane node and a worker node. Each worker carries an Antrea Geneve overlay for pods in 100.96.0.0/11. At the bottom, the NSX Geneve overlay between the ESXi hosts esx-05a, esx-06a and esx-07a carries every VPC subnet." loading="lazy">
+<img class="fig-light" src="/images/istio-mesh-vks-build-step-by-step/fig-12-network-topology.svg" alt="Network topology of the VPC: transit gateway, NSX load balancer and one subnet per cluster" loading="lazy">
+<img class="fig-dark" src="/images/istio-mesh-vks-build-step-by-step/fig-12-network-topology.dark.svg" alt="Network topology of the VPC: transit gateway, NSX load balancer and one subnet per cluster" loading="lazy">
 </figure>
 
 | Component | Address or range | Job |
@@ -60,7 +60,7 @@ Two overlays are stacked. Antrea runs Geneve between the nodes of one cluster an
 - A Supervisor with a namespace that can hold two small clusters. Each cluster here uses one `best-effort-small` control plane node and one `best-effort-medium` worker.
 - `kubectl` access to the Supervisor and to both clusters.
 - Load balancer addresses that are routable between the two clusters. In a VPC they come from the External IP block.
-- `openssl` on the workstation. `istioctl` is not needed: steps 5 and 6 create the east-west gateway and the remote secrets by hand.
+- `openssl` on the workstation. `istioctl` is not needed, because steps 5 and 6 create the east-west gateway and the remote secrets by hand.
 
 Commands that start with `kubectl --context sup` run against the Supervisor. The others run against the cluster named in the context.
 
@@ -131,13 +131,13 @@ kubectl --context sup -n podinfo-demo-dx643 get cluster
 
 Both clusters were available 29 minutes after the apply.
 
-![Terminal capture of the two clusters during provisioning on the Supervisor: mesh-a and mesh-b in namespace podinfo-demo-dx643, with their control plane and worker machines.](/images/istio-mesh-vks-build-step-by-step/shot-clusters-provisioning.png)
+![Terminal capture: mesh-a and mesh-b provisioning on the Supervisor in namespace podinfo-demo-dx643](/images/istio-mesh-vks-build-step-by-step/shot-clusters-provisioning.png)
 
 The vSphere Client shows both clusters under the Supervisor namespace once their resource pools exist.
 
-![vSphere Client, Hosts and Clusters view. Under the namespace podinfo-demo-dx643, mesh-a and mesh-b appear next to two older clusters. The Summary of mesh-a is tagged Consumer Managed and counts 2 of 2 virtual machines powered on.](/images/istio-mesh-vks-build-step-by-step/shot-vsphere-client-clusters.png)
+![vSphere Client: mesh-a and mesh-b under the namespace podinfo-demo-dx643](/images/istio-mesh-vks-build-step-by-step/shot-vsphere-client-clusters.png)
 
-> **On the network.** Each cluster gets its own /27 subnet in the VPC, and its Kubernetes API is published on the NSX load balancer: 10.200.200.32 port 6443 forwards to the control plane node of `mesh-a`, 10.17.17.66, and 10.200.200.15 to the one of `mesh-b`, 10.17.17.34.
+> **On the network.** Each cluster gets its own /27 subnet in the VPC, and its Kubernetes API is published on the NSX load balancer. Address 10.200.200.32 port 6443 forwards to the control plane node of `mesh-a`, 10.17.17.66, and 10.200.200.15 to the one of `mesh-b`, 10.17.17.34.
 
 ## Step 2: make a shared root CA
 
@@ -169,7 +169,7 @@ cp root-cert.pem mesh-a/
 
 Each cluster folder then holds the four files Istio expects: `ca-cert.pem`, `ca-key.pem`, `root-cert.pem` and `cert-chain.pem`. The root key stays on the workstation.
 
-![Terminal capture. openssl verify confirms that the intermediate certificates of mesh-a and mesh-b are both signed by the root. Each intermediate has the issuer Istio Mesh Root CA, CA set to TRUE and a path length of 0.](/images/istio-mesh-vks-build-step-by-step/shot-shared-root-ca.png)
+![Terminal capture: openssl verify confirms both intermediate certificates are signed by the root](/images/istio-mesh-vks-build-step-by-step/shot-shared-root-ca.png)
 
 ## Step 3: prepare istio-system in each cluster
 
@@ -186,11 +186,11 @@ kubectl --context mesh-a -n istio-system create secret generic cacerts \
 
 The same three commands run on `mesh-b` with `network-b` and the `mesh-b` folder.
 
-![Terminal capture on mesh-a: the istio-system namespace carries the labels pod-security.kubernetes.io/enforce=privileged and topology.istio.io/network=network-a, and the secret cacerts holds four data items.](/images/istio-mesh-vks-build-step-by-step/shot-istio-system-prep.png)
+![Terminal capture on mesh-a: istio-system labels and the cacerts secret](/images/istio-mesh-vks-build-step-by-step/shot-istio-system-prep.png)
 
 ## Step 4: install the Istio add-on
 
-The add-on is installed from the Supervisor with two kinds of object. An `AddonConfig` holds the values for one cluster. An `AddonInstall` says which add-on release goes to which clusters.
+The add-on is installed from the Supervisor. An `AddonConfig` holds the values for one cluster, and an `AddonInstall` says which add-on release goes to which clusters.
 
 ```yaml
 apiVersion: addons.kubernetes.vmware.com/v1alpha1
@@ -226,7 +226,7 @@ spec:
 
 The `AddonConfig` for `mesh-b` changes the object name, `clusterName` (twice) and `network`. The mesh ID and the trust domain are the same in both.
 
-The two release names differ on purpose: the `AddonConfigDefinition` is written with three hyphens (`1.30.0---vmware.1-vks.1`) and the add-on release with one (`1.30.0-vmware.1-vks.1`). `kubectl --context sup -n vmware-system-vks-public get addonconfigdefinition,addonrelease` lists both.
+The two release names differ on purpose. The `AddonConfigDefinition` is written with three hyphens (`1.30.0---vmware.1-vks.1`) and the add-on release with one (`1.30.0-vmware.1-vks.1`). `kubectl --context sup -n vmware-system-vks-public get addonconfigdefinition,addonrelease` lists both.
 
 | Value | What it sets |
 |---|---|
@@ -264,13 +264,13 @@ kubectl --context sup apply -f mesh-a-istio-config.yaml -f mesh-b-istio-config.y
 kubectl --context mesh-a -n vmware-system-tkg get pkgi mesh-a-istio
 ```
 
-![Terminal capture on mesh-a after the install. The package install mesh-a-istio shows version 1.30.0+vmware.1-vks.1 and Reconcile succeeded. Four pods run in istio-system: two istio-cni-node, one istio-support and one istiod. The istiod log says it uses the root certificate from etc/cacerts and shows the intermediate CA of mesh-a issued by the Istio Mesh Root CA. The mesh ID is mesh1 and the trust domain is cluster.local.](/images/istio-mesh-vks-build-step-by-step/shot-istio-addon-installed.png)
+![Terminal capture on mesh-a: the Istio add-on reconciled and istiod using the cacerts root](/images/istio-mesh-vks-build-step-by-step/shot-istio-addon-installed.png)
 
 The `istiod` log must contain "Use root cert from etc/cacerts". It confirms that the `cacerts` secret existed when `istiod` started.
 
 ## Step 5: add an east-west gateway in each cluster
 
-The add-on installs `istiod` and the CNI plugin, and no gateway. The east-west gateway is made of an Envoy deployment that uses Istio's `gateway` injection template, a `LoadBalancer` Service, and a `Gateway` object that passes mutual TLS through on port 15443.
+The add-on installs `istiod` and the CNI plugin, but no gateway. The east-west gateway is made of an Envoy deployment that uses Istio's `gateway` injection template, a `LoadBalancer` Service, and a `Gateway` object that passes mutual TLS through on port 15443.
 
 ```yaml
 apiVersion: v1
@@ -348,15 +348,15 @@ For `mesh-b`, `network-a` becomes `network-b` in four places. Apply the manifest
 - `AUTO_PASSTHROUGH` forwards the encrypted stream without ending TLS, so the two sidecars still authenticate each other.
 - The label `topology.istio.io/network` tells `istiod` which network this gateway serves.
 
-![Terminal capture. In mesh-a the Service istio-eastwestgateway is of type LoadBalancer with the external address 10.200.200.33 and ports 15021, 15443, 15012 and 15017. In mesh-b the same Service has the external address 10.200.200.34. The Gateway cross-network-gateway exists in both clusters.](/images/istio-mesh-vks-build-step-by-step/shot-eastwest-gateway.png)
+![Terminal capture: the east-west gateway Services with addresses 10.200.200.33 and 10.200.200.34](/images/istio-mesh-vks-build-step-by-step/shot-eastwest-gateway.png)
 
 ### On the network: how the load balancer is made
 
 Nothing is configured in NSX by hand. The `LoadBalancer` Service starts a chain of three controllers.
 
 <figure class="themefig">
-<img class="fig-light" src="/images/istio-mesh-vks-build-step-by-step/fig-13-load-balancer.svg" alt="Two-part diagram. Creation, once per Service: a Service of type LoadBalancer in the cluster is seen by the cloud provider, which creates a VirtualMachineService on the Supervisor with the node and node port as endpoints; NSX takes an address from the External IP block and creates one virtual server and one pool per port; the address comes back as the external IP of the Service. Every connection: the calling sidecar in mesh-a, the VPC gateway, the virtual server 10.200.200.34 port 15443 in L4 TCP with round robin, then with SNAT auto map the worker node of mesh-b 10.17.17.35 port 31628, which sees the source 100.64.32.3, then the east-west gateway pod 100.96.1.7 port 15443." loading="lazy">
-<img class="fig-dark" src="/images/istio-mesh-vks-build-step-by-step/fig-13-load-balancer.dark.svg" alt="Two-part diagram. Creation, once per Service: a Service of type LoadBalancer in the cluster is seen by the cloud provider, which creates a VirtualMachineService on the Supervisor with the node and node port as endpoints; NSX takes an address from the External IP block and creates one virtual server and one pool per port; the address comes back as the external IP of the Service. Every connection: the calling sidecar in mesh-a, the VPC gateway, the virtual server 10.200.200.34 port 15443 in L4 TCP with round robin, then with SNAT auto map the worker node of mesh-b 10.17.17.35 port 31628, which sees the source 100.64.32.3, then the east-west gateway pod 100.96.1.7 port 15443." loading="lazy">
+<img class="fig-light" src="/images/istio-mesh-vks-build-step-by-step/fig-13-load-balancer.svg" alt="How NSX creates the load balancer for a Service, and the path of one connection" loading="lazy">
+<img class="fig-dark" src="/images/istio-mesh-vks-build-step-by-step/fig-13-load-balancer.dark.svg" alt="How NSX creates the load balancer for a Service, and the path of one connection" loading="lazy">
 </figure>
 
 1. In the cluster, the cloud provider (`guest-cluster-cloud-provider`, namespace `vmware-system-cloud-provider`) sees the Service and creates a `VirtualMachineService` in the Supervisor namespace, named after the cluster: `mesh-b-9fcc008200932b2d1aa55`.
@@ -372,7 +372,7 @@ The address then appears as the external IP of the Service in the cluster. This 
 | `mesh-b-9fcc…_15017_TCP` | 10.200.200.34 : 15017 | 10.17.17.35 : 30686 |
 | `mesh-b-9fcc…_15021_TCP` | 10.200.200.34 : 15021 | 10.17.17.35 : 32189 |
 
-Each pool uses round robin and SNAT auto map: the load balancer replaces the source address of a connection with its own, 100.64.32.3, so the node answers through it. It works at layer 4, so the mutual TLS session of the mesh passes through it unchanged.
+Each pool uses round robin and SNAT auto map. The load balancer replaces the source address of a connection with its own, 100.64.32.3, so the node answers through it. It works at layer 4, so the mutual TLS session of the mesh passes through it unchanged.
 
 The Supervisor side of the chain can be checked with:
 
@@ -430,7 +430,7 @@ CA=$(kubectl --context mesh-b -n istio-system get secret istio-reader-service-ac
   -o jsonpath='{.data.ca\.crt}')
 ```
 
-![Terminal capture on mesh-a. A secret named istio-remote-secret-mesh-b carries the label istio/multiCluster=true. The istiod log reports one remote cluster and "Created mesh watcher for remote cluster mesh-b".](/images/istio-mesh-vks-build-step-by-step/shot-remote-cluster-discovered.png)
+![Terminal capture on mesh-a: the remote secret and istiod discovering mesh-b](/images/istio-mesh-vks-build-step-by-step/shot-remote-cluster-discovered.png)
 
 > **On the network.** Discovery needs one address per cluster, the API address published in step 1, and no route to the other cluster's pods.
 
@@ -513,7 +513,7 @@ kubectl --context mesh-a -n sample exec deploy/curl -c istio-proxy -- \
 
 The second command lists the endpoints the sidecar holds: the local pod, and the gateway address of the other cluster in place of the remote pod.
 
-![Terminal capture. Ten calls from the curl pod in mesh-a return a mix of "Hello version: v1" and "Hello version: v2". The Envoy endpoint list for helloworld shows two healthy targets: the local pod 100.96.1.8:5000 and the east-west gateway of mesh-b, 10.200.200.34:15443.](/images/istio-mesh-vks-build-step-by-step/shot-cross-cluster-traffic.png)
+![Terminal capture: ten calls from mesh-a answered by v1 and v2](/images/istio-mesh-vks-build-step-by-step/shot-cross-cluster-traffic.png)
 
 ### On the network: one call across the clusters
 
@@ -595,13 +595,13 @@ VCF Operations picks up both clusters without any action. Through its Supervisor
 | Cluster summary: node, namespace, pod, deployment and container counts, CPU and memory capacity, nodes down, kubelets down | A Telegraf agent that VCF Operations deploys in the cluster, in `tanzu-system-telegraf` | Metrics exist and read zero |
 | Request rate, error codes, latency, mutual TLS, caller identity | Not collected | Only in Prometheus |
 
-The cluster summary reads zero for both mesh clusters: the Telegraf agent sends its metrics to a Supervisor address, `supervisor-management-proxy` on port 10093, and every send times out from inside these clusters. Other VKS clusters on the same Supervisor report real counts. The cause is not found yet.
+The cluster summary reads zero for both mesh clusters. The Telegraf agent sends its metrics to a Supervisor address, `supervisor-management-proxy` on port 10093, and every send times out from inside these clusters. Other VKS clusters on the same Supervisor report real counts. The cause is not found yet.
 
-![VCF Operations, Inventory, VKS Cluster mesh-a, Summary tab. The CPU and Memory usage tiles show a question mark, the counts of DaemonSets, Deployments and Pods are 0, and the CPU, Memory and Storage charts say No data to display.](/images/istio-mesh-vks-build-step-by-step/shot-ops-mesh-a.png)
+![VCF Operations Summary tab for mesh-a, with counts at 0 and no chart data](/images/istio-mesh-vks-build-step-by-step/shot-ops-mesh-a.png)
 
 The page of `overlay-public`, another cluster on the same Supervisor, has the counts filled in. Its inventory tree also lists Kubernetes nodes, namespaces, DaemonSets and Deployments under the cluster, object types that do not exist for the two mesh clusters.
 
-![VCF Operations, Inventory, VKS Cluster overlay-public, Summary tab. The cluster counts 6 DaemonSets and 16 Deployments, and the inventory tree on the left lists Kubernetes DaemonSet, Kubernetes Node, Kubernetes Namespace and Kubernetes Deployment objects.](/images/istio-mesh-vks-build-step-by-step/shot-ops-overlay-public.png)
+![VCF Operations Summary tab for overlay-public, with counts and inventory objects filled in](/images/istio-mesh-vks-build-step-by-step/shot-ops-overlay-public.png)
 
 ## Problems met during the build
 

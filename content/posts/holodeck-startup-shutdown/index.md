@@ -42,7 +42,7 @@ Their code, read in module version 9.1.0.20, powers every VM off with PowerCLI's
 
 ## Quick start
 
-These steps take a downloaded copy of the tool through a full shutdown and start. The sections below explain each step; the same page is in the repository as [docs/quick-start.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/quick-start.md).
+These steps take a downloaded copy of the tool through a full shutdown and start. The sections below explain each step, and the same page is in the repository as [docs/quick-start.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/quick-start.md).
 
 | Step | Command | Changes the lab | Time on this lab |
 | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ These steps take a downloaded copy of the tool through a full shutdown and start
 | 4. [Shutdown](#shutdown) | `shutdown --execute` | yes | 50 to 80 min |
 | 5. [Start](#start) | `start --execute` | yes | about 2 h |
 
-On GitHub, **Code → Download ZIP** gives the tool without git; the file is then copied to the machine that runs it ([Prerequisites](#prerequisites) lists what it needs):
+On GitHub, **Code → Download ZIP** gives the tool without git. The file is then copied to the machine that runs it ([Prerequisites](#prerequisites) lists what it needs):
 
 ```sh
 unzip holodeck-startup-shutdown-main.zip
@@ -66,7 +66,7 @@ python3 -I ./holodeck-startup-shutdown shutdown --execute --require-healthy
 python3 -I ./holodeck-startup-shutdown start --execute
 ```
 
-- `init` asks for the SDDC Manager FQDN (default `sddcmanager-a.site-a.vcf.lab`), the API user (default `admin@local`) and its password, then writes the passwords SDDC Manager stores to `~/vcf-passwords.json`. After a password rotation, `passwords-export --force` asks the same three questions and writes the file again.
+- `init` asks for the SDDC Manager FQDN (default `sddcmanager-a.site-a.vcf.lab`), the API user (default `admin@local`) and its password, then writes the passwords SDDC Manager stores to `~/vcf-passwords.json`. After a password rotation, `passwords-export --force` asks the same questions and writes the file again.
 - `shutdown` and `start` without `--execute` only print their plan.
 - Over SSH, a run started at the prompt stops when the session drops. A long run goes in the background with `HSS_OUTER_PASSWORD` exported and `--yes`, which skips the confirmation: `nohup python3 -I ./holodeck-startup-shutdown shutdown --execute --yes --require-healthy > run.out 2>&1 &`. It can also be started from the [web page](#following-the-run-on-the-web-page).
 - After a power cut there is no shutdown record, so the start command is `start --execute --cold`.
@@ -132,8 +132,8 @@ The offline tests replay recorded API answers, so they need no lab. The setup ne
 
 - `./tools/check.sh`: the lint and the offline tests. It touches neither the network nor the lab.
 - `python3 -I`: Python's isolated mode. It ignores the `PYTHON*` environment variables and the user's own site-packages, so only the standard library and the clone are loaded.
-- `./holodeck-startup-shutdown`: the launcher at the root of the clone. A word after it (`plan`, `shutdown`, `start`, `web`) is a plain command; with none, the menu opens.
-- `HSS_OUTER_PASSWORD='...'`: the password of the outer target, the ESXi host or vCenter that runs the Holodeck VMs, in place of the dots. The plain commands read it from this variable, or ask for it at a terminal when it is unset; the tool never stores it.
+- `./holodeck-startup-shutdown`: the launcher at the root of the clone. A word after it (`plan`, `shutdown`, `start`, `web`) is a plain command. With none, the menu opens.
+- `HSS_OUTER_PASSWORD='...'`: the password of the outer target, the ESXi host or vCenter that runs the Holodeck VMs, in place of the dots. The plain commands read it from this variable, or ask for it at a terminal when it is unset. The tool never stores it.
 - `--execute`: without it, `shutdown` and `start` only print their plan. With it they ask for a typed confirmation, then run.
 
 ### Running the tool on the holorouter
@@ -195,7 +195,7 @@ The plain commands take the outer password from `HSS_OUTER_PASSWORD`, or from a 
 
 Every menu entry is also a plain command, for example `init`, `plan`, `status`, `health`, `services` and `web`. The steps and the Broadcom document or KB behind each one are in [docs/steps.md](https://github.com/sorinplaton/holodeck-startup-shutdown/blob/main/docs/steps.md).
 
-To update a clone, run `git pull` in it; a ZIP copy is updated by a new download. To remove it, delete the clone and the two directories above.
+To update a clone, run `git pull` in it. A ZIP copy is updated by a new download. To remove it, delete the clone and the two directories above.
 
 ## First run: the setup
 
@@ -203,7 +203,7 @@ Started with no arguments at a terminal, the tool shows a menu. On the first run
 
 The screenshots in this section come from [the recorded run](#the-recorded-run).
 
-**Entered on the jump host** (same command on the holorouter):
+The command is the same on the jump host and on the holorouter:
 
 ```sh
 python3 -I ./holodeck-startup-shutdown            # menu; the setup alone is the init command
@@ -211,17 +211,17 @@ python3 -I ./holodeck-startup-shutdown            # menu; the setup alone is the
 
 On the holorouter the setup skips its last question, because the router is always left alone there.
 
-![The first run of holodeck-startup-shutdown: a disclaimer, a note that the setup asks where the Holodeck VMs run and for SDDC Manager's admin@local password, and the question Run the setup now](/images/holodeck-power/first-run.webp)
+![The first run: a disclaimer and the question to run the setup](/images/holodeck-power/first-run.webp)
 
-The setup asks where the Holodeck VMs run (an ESXi host or a vCenter), its address, the user and the password. The password is typed at a hidden prompt and is not stored; the setup logs in once to check it. With a vCenter as the outer target, it also asks whether a start keeps each nested host on its physical host. Next come the holorouter address, the offer to get the passwords from SDDC Manager, the SDDC Manager FQDN, the API user (`admin@local` by default) and its password. What the setup does with that login is described [below](#how-the-setup-retrieves-the-passwords). An extra passwords file already listed in the config, holding a password changed since the export such as a vCenter root password, is kept and read first.
+The setup asks where the Holodeck VMs run (an ESXi host or a vCenter), its address, the user and the password. The password is typed at a hidden prompt and is not stored. The setup logs in once to check it. With a vCenter as the outer target, it also asks whether a start keeps each nested host on its physical host. Next come the holorouter address, the offer to get the passwords from SDDC Manager, the SDDC Manager FQDN, the API user (`admin@local` by default) and its password. What the setup does with that login is described [below](#how-the-setup-retrieves-the-passwords). An extra passwords file already listed in the config, holding a password changed since the export such as a vCenter root password, is kept and read first.
 
-The last four questions set the behaviour: whether to start VCF Automation at start, whether to allow automatic repairs (a vpxd, spherelet or Supervisor VM restart), whether to allow forced power-offs, and whether to leave the holorouter alone. This run answered yes, yes, no and no.
+The last questions set the behaviour: whether to start VCF Automation at start, whether to allow automatic repairs (a vpxd, spherelet or Supervisor VM restart), whether to allow forced power-offs, and whether to leave the holorouter alone. This run answered yes, yes, no and no.
 
-![The setup questions: outer target vcenter at 10.0.6.21, the administrator login checked, nested hosts kept on their DRS rule host, the holorouter address, the passwords fetched from SDDC Manager (42 credentials of 24 components written to ~/vcf-passwords.json), then VCF Automation yes, repairs yes, forced power-offs no, holorouter not left alone](/images/holodeck-power/setup.webp)
+![The setup questions and the answers given in this run](/images/holodeck-power/setup.webp)
 
 ### How the setup retrieves the passwords
 
-Besides the outer target's password, the setup needs one SDDC Manager login: the FQDN, the API user and the password asked above, the password typed at a hidden prompt. With that login it does four things:
+Besides the outer target's password, the setup needs one SDDC Manager login: the FQDN, the API user and the password asked above, the password typed at a hidden prompt. With that login it does the following:
 
 1. It resolves the SDDC Manager FQDN through the lab DNS on the holorouter.
 2. It asks SDDC Manager for a token as that user (`POST /v1/tokens`).
@@ -244,7 +244,7 @@ python3 -I ./holodeck-startup-shutdown init --yes --outer-url <address>
 
 ### The passwords file
 
-The setup writes the file. After a password rotation, `passwords-export` writes it again, and overwrites an existing file only with `--force`. At a terminal it asks for the SDDC Manager FQDN or address (the one in the config, else `sddcmanager-a.site-a.vcf.lab`), the API user (`admin@local`) and the password; Enter keeps a default:
+The setup writes the file. After a password rotation, `passwords-export` writes it again, and overwrites an existing file only with `--force`. At a terminal it asks for the SDDC Manager FQDN or address (the one in the config, else `sddcmanager-a.site-a.vcf.lab`), the API user (`admin@local`) and the password. Enter keeps a default:
 
 ```sh
 python3 -I ./holodeck-startup-shutdown passwords-export --force
@@ -267,7 +267,7 @@ TOKEN=$(curl -sk -X POST "https://$SDDC/v1/tokens" -H 'Content-Type: application
 
 On this lab the answer lists 60 accounts: the ESXi hosts, the vCenters (root and the SSO administrator), the NSX Managers and the NSX Edges. Service accounts come back without a password and are ignored. SDDC Manager does not store its own `root` and `vcf` accounts, VCF Operations `admin`, or `vmware-system-user` on the VCF runtime nodes. For those the tool uses the Holodeck default password, `VMware123!VMware123!`. If yours differ, they go in a second file with the same layout, which the tool reads first. On the command line: `init --passwords extra.json --passwords export.json`.
 
-In a browser, the VCF Installer shows each generated password during the deployment, with a copy button and a note that it cannot be seen again afterwards. After the deployment Broadcom documents no page that shows them: in VCF 9.0 the VCF Operations Fleet Management passwords page lists the accounts without their values (KB 410920), so the API is the way to rebuild the file. In a Holodeck lab every component starts with the password from the Holodeck configuration, `VMware123!VMware123!` by default.
+In a browser, the VCF Installer shows each generated password during the deployment, with a copy button and a notice that it cannot be seen again afterwards. After the deployment Broadcom documents no page that shows them: in VCF 9.0 the VCF Operations Fleet Management passwords page lists the accounts without their values (KB 410920), so the API is the way to rebuild the file. In a Holodeck lab every component starts with the password from the Holodeck configuration, `VMware123!VMware123!` by default.
 
 ### Leaving the holorouter alone
 
@@ -275,7 +275,7 @@ By default a shutdown from a jump host powers the holorouter off last and a star
 
 Without `--execute`, `shutdown` only prints its plan, and the end of that plan shows what happens to the router. The three cases below use the same lab and the same 22-step plan. Only the last lines differ.
 
-**Entered on the jump host**, the router included (the default):
+On the jump host, with the router included (the default):
 
 ```bash
 python3 -I ./holodeck-startup-shutdown shutdown
@@ -289,7 +289,7 @@ last: holorouter-9.1.0.0912
 
 The router VM is powered off after the last step, through the outer vCenter.
 
-**Entered on the jump host**, the router left alone:
+On the jump host, with the router left alone:
 
 ```bash
 python3 -I ./holodeck-startup-shutdown shutdown --leave-router
@@ -302,7 +302,7 @@ last: -
 The holorouter stays on: leave_router is set.
 ```
 
-**Entered on the holorouter**, with no option:
+On the holorouter, with no option:
 
 ```bash
 python3 -I ./holodeck-startup-shutdown shutdown
@@ -341,38 +341,36 @@ The nested hosts run on a vCenter with two Dell servers, and the tool runs on a 
 
 Discovery is read-only. It asks SDDC Manager for the domains, clusters, hosts and NSX Managers, each vCenter for its Supervisor and VKS clusters, and the outer vCenter for the Holodeck VMs. It also lists what it does not manage: nested hosts in no domain, which it leaves as they are, and NSX appliances that SDDC Manager does not know, such as an NSX Federation Global Manager, which it stops and starts as plain VMs. Discovery logs in to the outer target too, so the plain command needs the outer password, in `HSS_OUTER_PASSWORD` or in the `password_file` of the config.
 
-In this run the discovery was part of the setup. Later it is menu entry 8, or the plain command.
-
-**Entered on the jump host** (same command on the holorouter):
+In this run the discovery was part of the setup. Later it is menu entry 8, or the plain command, which is the same on the jump host and on the holorouter:
 
 ```sh
 python3 -I ./holodeck-startup-shutdown discover
 ```
 
-![The discovery result: the management domain with 4 hosts and a Supervisor RUNNING/READY with one VKS cluster, wld01-a with 3 hosts and two VKS clusters, wld03-a with its vCenter off, the VCF services runtime with 7 nodes, VCF Automation with 1 node, VCF Operations, the three nested hosts in no domain left as they are, and two NSX appliances not in SDDC Manager stopped and started as plain VMs](/images/holodeck-power/discovery.webp)
+![The discovery result: domains, Supervisors, VCF runtimes and the objects left unmanaged](/images/holodeck-power/discovery.webp)
 
 The result is saved as an inventory. The setup then prints the shutdown plan (read-only) and opens the menu.
 
-![The menu: plan, shut down, start, start after a power cut, status and health check, VCF runtime services, Supervisor check and fixes, VKS reactivation, discovery, setup, web page and quit](/images/holodeck-power/menu.webp)
+![The menu of holodeck-startup-shutdown](/images/holodeck-power/menu.webp)
 
 ## Health check before the shutdown
 
-**Entered on the jump host** (same command on the holorouter):
+Both commands run the same way from the jump host and from the holorouter:
 
 ```sh
 python3 -I ./holodeck-startup-shutdown status
 python3 -I ./holodeck-startup-shutdown health
 ```
 
-Menu entry 5, used in this run, runs both: `status`, then `health`, which sends each appliance a request it has to answer: a vCenter login, the Supervisor's config and Kubernetes status, the NSX cluster status, the VCF Operations cluster state and an SDDC Manager API call. For each VCF runtime it calls the runtime's own API and checks that the runtime has recovered from its last start: nodes Ready, none cordoned, no power-off marker. For each VKS cluster it checks the cluster and every node.
+Menu entry 5, used in this run, runs both, `status` then `health`. The second sends each appliance a request it has to answer: a vCenter login, the Supervisor's config and Kubernetes status, the NSX cluster status, the VCF Operations cluster state and an SDDC Manager API call. For each VCF runtime it calls the runtime's own API and checks that the runtime has recovered from its last start: nodes Ready, none cordoned, no power-off marker. For each VKS cluster it checks the cluster and every node.
 
-![The health check before the shutdown: the outer VMs on, then vCenter, Supervisor and NSX ok for both domains, VCF Operations ONLINE, SDDC Manager answering, both VCF runtimes recovered, the three VKS clusters Provisioned with every node Ready, and All answering](/images/holodeck-power/health-before.webp)
+![The health check before the shutdown, with everything answering](/images/holodeck-power/health-before.webp)
 
 ### The VCF runtime services
 
 `health` also lists every service inside the VCF management services runtime and VCF Automation, and the `services` command (menu entry `s`, or the Check services button on the web page) shows them in detail. It reads the runtime API on port 5480 with the same account as the runtime's shutdown, without SSH. For each service it reports the status and version, plus the result of the health checks the runtime runs on itself. It also lists the nodes with their conditions: Ready, disk, memory or PID pressure, I/O errors, XFS shutdown and kernel deadlock.
 
-**Entered on the jump host** (same command on the holorouter):
+From either machine:
 
 ```sh
 python3 -I ./holodeck-startup-shutdown services
@@ -397,17 +395,15 @@ VCF Automation (auto-platform-a): OFF  no node VM powered on
 
 ## Shutdown
 
-This run used menu entry 2. With the answers given here, it is the same as this command.
-
-**Entered on the jump host** (same command on the holorouter, where the router stays on at the end):
+This run used menu entry 2. With the answers given here, it is the same as the command below. On the holorouter the command does not change, and the router stays on at the end.
 
 ```sh
 python3 -I ./holodeck-startup-shutdown shutdown --execute --require-healthy
 ```
 
-The menu entry shows the plan first, then asks its questions: check health first and refuse if something is not healthy (default yes, `--require-healthy`), force a VM off when its clean shutdown does not finish (default no, `--allow-force-off`), and back up the NSX Managers and SDDC Manager first (default yes; a no adds `--no-backups`). On a jump host whose config does not already leave the router alone, a last question offers to leave the holorouter running (default no, `--leave-router`). A typed confirmation comes last.
+The menu entry shows the plan first, then asks its questions: check health first and refuse if something is not healthy (default yes, `--require-healthy`), force a VM off when its clean shutdown does not finish (default no, `--allow-force-off`), and back up the NSX Managers and SDDC Manager first (default yes, and a no adds `--no-backups`). On a jump host whose config does not already leave the router alone, a last question offers to leave the holorouter running (default no, `--leave-router`). A typed confirmation comes last.
 
-![The shutdown questions: health check first, no forced power-off, NSX and SDDC Manager backups, and the holorouter not left running](/images/holodeck-power/shutdown-questions.webp)
+![The shutdown questions and their answers](/images/holodeck-power/shutdown-questions.webp)
 
 The workload domain goes first, then the management domain, in the order of the VCF 9.1 documentation.
 
@@ -415,19 +411,19 @@ The workload domain goes first, then the management domain, in the order of the 
 
 Every VKS node is cordoned, the Supervisor service (wcp) stops on the vCenter, and every VKS cluster is paused. The vSAN object repair timer is raised to 1,440 minutes for the outage, so a host that comes back late does not trigger a rebuild.
 
-![The VKS preparation: the nodes of demo-vks-cluster, overlay-public and mon-mgmt cordoned, wcp stopped on both vCenters, the three clusters paused and the vSAN object repair timer raised from 60 to 1440 minutes](/images/holodeck-power/shutdown-vks.webp)
+![VKS nodes cordoned, wcp stopped, clusters paused and the vSAN repair timer raised](/images/holodeck-power/shutdown-vks.webp)
 
 ### The workload domain
 
 The Supervisor control plane, the VKS workers and control planes, the vSphere Pods (forced off: they have no guest OS), the NSX edges and the domain's NSX Manager stop in that order. For a workload domain with a Supervisor, the VCF 9.1 documentation parks vSAN with `reboot_helper.py prepare` and maintenance mode, and the tool uses that method. The hosts power off once the vSAN cache has destaged, and the domain's vCenter stops last.
 
-![The wld01-a shutdown: VKS workers and control planes, 21 vSphere Pods, the NSX edges and NSX Manager, vSAN prepared, the cache destaged, the hosts powered off, and the vCenter stopped last](/images/holodeck-power/shutdown-wld01.webp)
+![The wld01-a shutdown, from the VKS workers to the vCenter](/images/holodeck-power/shutdown-wld01.webp)
 
 ### VCF Automation
 
 VCF 9.1 documents the power-off of VCF Automation only in the VCF Operations UI. At a terminal, the tool shows the exact path in that UI and waits, then checks the VMs. Typing `tool` hands the step back to the tool, which asks the runtime to shut its services down through its own API (Broadcom KB 440874) before the node stops. This run used `tool`.
 
-![The VCF Automation step: the VCF Operations path Build, Lifecycle, VCF Management Components, Components, VCF Automation, Actions, State management, Power off; the answer tool; the runtime shutdown task submitted, running and succeeded; then the node shut down](/images/holodeck-power/shutdown-vcf-automation.webp)
+![The VCF Automation step handed to the tool and the runtime shutdown task](/images/holodeck-power/shutdown-vcf-automation.webp)
 
 ### The management domain
 
@@ -435,13 +431,11 @@ The management domain's own Supervisor control plane, its VKS cluster and its 9 
 
 Just before the vSAN shutdown, the tool stops any VM still running. In this run it found a runtime node that the runtime's Cluster API had created during the shutdown. The vSAN Shutdown Cluster wizard, called through its API, stops vSAN, the management vCenter and the hosts. The router stops last, and the tool checks that every lab VM is off.
 
-![The management domain shutdown: the VCF services runtime shutdown task succeeded, its nodes stopped, VCF Operations taken offline and stopped, edges, NSX Manager and SDDC Manager stopped, a stray runtime node stopped, the vSAN Shutdown Cluster with vc-mgmt-a, the router, and shutdown finished](/images/holodeck-power/shutdown-mgmt.webp)
+![The management domain shutdown, ending with vSAN, the router and shutdown finished](/images/holodeck-power/shutdown-mgmt.webp)
 
 ## Start
 
-This run used menu entry 3, which is this command.
-
-**Entered on the jump host** (same command on the holorouter, which is already running and is not powered on):
+This run used menu entry 3, which is the command below. The holorouter takes the same command and, being already on, is not powered on.
 
 ```sh
 python3 -I ./holodeck-startup-shutdown start --execute
@@ -451,15 +445,15 @@ The menu entry shows the plan, then asks whether to also start VCF Automation (`
 
 The start replays the shutdown record in reverse and starts only what was running at shutdown.
 
-![The start plan: the router, then mgmt-a with its hosts, the management vCenter starting on its own, the vSAN Restart Cluster and every recorded VM by tier, then wld01-a with reboot_helper recover, and the final checks](/images/holodeck-power/start-plan.webp)
+![The start plan, from the router to the final checks](/images/holodeck-power/start-plan.webp)
 
 ### The management domain
 
 The hosts power on, and each nested host stays on the physical server that its DRS VM-to-host rule names. The management vCenter starts by itself on its host, as the vSAN wizard arranged. Once the vCenter's vSAN health service answers, Restart Cluster brings vSAN back and turns HA on.
 
-SDDC Manager starts next, then NSX Manager (the tool waits for the cluster to be STABLE), the edges, VCF Operations (brought back ONLINE) and the VCF services runtime: its control plane node first, then its workers. A runtime node created after the shutdown record was taken is started too; left off, it would keep the runtime waiting forever (Broadcom KB 440862). VCF Automation gets the same VCF Operations UI step as at shutdown.
+SDDC Manager starts next, then NSX Manager (the tool waits for the cluster to be STABLE), the edges, VCF Operations (brought back ONLINE) and the VCF services runtime: its control plane node first, then its workers. A runtime node created after the shutdown record was taken is started too. Left off, it would keep the runtime waiting forever (Broadcom KB 440862). VCF Automation gets the same VCF Operations UI step as at shutdown.
 
-![The management domain start: hosts on, the management vCenter starting by itself, the vSAN Restart Cluster, SDDC Manager, NSX STABLE, edges, VCF Operations online, the runtime control plane then workers, and the VCF Automation UI step](/images/holodeck-power/start-mgmt.webp)
+![The management domain start, from the hosts to the VCF Automation step](/images/holodeck-power/start-mgmt.webp)
 
 ### The workload domain
 
@@ -467,30 +461,28 @@ The domain's vCenter starts first, then its hosts, each moved to the server its 
 
 Before the Supervisor starts, every powered-off VM on an NSX segment gets its NSX port on its host. Then wcp starts, and the Supervisor control plane is powered on from its host, as the VCF 9.1 documentation describes. The VKS clusters are unpaused and their nodes uncordoned.
 
-![The wld01-a start: vCenter, hosts moved by their DRS rule, reboot_helper recover, vpxd restarted for the boot tasks, HA, NSX STABLE, edges, NSX ports for 12 VMs, wcp, the Supervisor control plane powered on from its host, RUNNING/READY, and the VKS clusters unpaused and uncordoned](/images/holodeck-power/start-wld01.webp)
+![The wld01-a start, from the vCenter to the VKS clusters](/images/holodeck-power/start-wld01.webp)
 
 ### Checks
 
 The start ends with checks: clocks, vSAN (no congestion, cache destaged, nothing inaccessible), the repair timer back to 60 minutes, every appliance answering, both runtimes recovered, and a final health check of everything, VKS clusters included. The two warnings at the end come from a placement check: a Supervisor control plane VM on a busy nested host.
 
-![The checks at the end of the start: clock skew, vSAN after the start, the repair timer restored, every appliance answering, both VCF runtimes recovered, the final health check, two placement warnings and start finished](/images/holodeck-power/start-checks.webp)
+![The checks at the end of the start, with two placement warnings](/images/holodeck-power/start-checks.webp)
 
 ## Health check after the start
 
-Menu entry 5 again.
-
-**Entered on the jump host** (same command on the holorouter):
+Menu entry 5 again, or the same two commands as before the shutdown:
 
 ```sh
 python3 -I ./holodeck-startup-shutdown status
 python3 -I ./holodeck-startup-shutdown health
 ```
 
-![The health check after the start: every appliance, both VCF runtimes and the three VKS clusters ok, and All answering](/images/holodeck-power/health-after.webp)
+![The health check after the start, with everything answering](/images/holodeck-power/health-after.webp)
 
 ## Following the run on the web page
 
-**Entered on the jump host** (on the holorouter, the same command plus an SSH tunnel):
+The first command is for the jump host. The holorouter needs the same command plus an SSH tunnel:
 
 ```sh
 python3 -I ./holodeck-startup-shutdown web
@@ -503,11 +495,11 @@ Menu entry `w`, or the `web` command, serves a page on the machine where the too
 
 During the shutdown:
 
-![The web page during the shutdown: job shutdown running, the current step, the shutdown record part way, wld01-a hosts on 0 of 3, mgmt-a hosts on 4 of 4, and the live log](/images/holodeck-power/web-shutdown.webp)
+![The web page during the shutdown](/images/holodeck-power/web-shutdown.webp)
 
 During the start:
 
-![The web page during the start: job start running, waiting for the wld01-a Supervisor control plane, both domains' hosts on, and the live log of the start](/images/holodeck-power/web-start.webp)
+![The web page during the start](/images/holodeck-power/web-start.webp)
 
 ## Repairs: supervisor-fix
 

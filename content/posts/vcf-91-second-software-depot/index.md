@@ -12,7 +12,7 @@ params:
   seoDescription: "Runbook: give a remote VCF 9.1 instance its own secondary software depot, pointed at a local offline depot appliance, so binaries stop crossing the WAN."
 ---
 
-In a VCF 9.1 fleet, every instance pulls its binaries through one software depot on the first instance. Once a second instance sits in another region, each upgrade drags a 9.7 GB vCenter ISO and an 8.3 GB NSX appliance across the WAN ([sizes](https://blogs.vmware.com/cloud-foundation/2026/11/16/building-a-vcf-9-1-installer-depot-offline-without-a-download-token/)). The fix is a second software depot inside the remote instance, pointed at an offline depot in the same region.
+In a VCF 9.1 fleet, every instance pulls its binaries through one software depot on the first instance. With a second instance in another region, each upgrade then sends a 9.7 GB vCenter ISO and an 8.3 GB NSX appliance across the WAN ([sizes](https://blogs.vmware.com/cloud-foundation/2026/11/16/building-a-vcf-9-1-installer-depot-offline-without-a-download-token/)). The fix is a second software depot inside the remote instance, pointed at an offline depot in the same region.
 
 The first offline depot is assumed to work already ([ODA migration post](/posts/vcf-91-offline-depot-migration/)).
 
@@ -20,7 +20,7 @@ The first offline depot is assumed to work already ([ODA migration post](/posts/
 
 ## Two things are called a depot
 
-The offline depot is the web server you build: the Offline Depot Appliance (ODA) on Holodeck. The software depot is a VCF 9.1 service that proxies it for the instances assigned to it.
+The offline depot is the web server you build, the Offline Depot Appliance (ODA) on Holodeck. The software depot is a VCF 9.1 service that proxies it for the instances assigned to it.
 
 | | Offline depot (ODA) | Software depot |
 |---|---|---|
@@ -33,15 +33,15 @@ The offline depot is the web server you build: the Offline Depot Appliance (ODA)
 
 Instance B joins the fleet on software depot A, which pulls from ODA A. After the change it pulls from software depot B, which pulls from ODA B.
 
-![Two dashed zones side by side. On the left, region A in grey, already in place: ODA A, then software depot A, then VCF instance A, stacked top to bottom and joined by arrows. On the right, region B in blue, added in this post: ODA B, software depot B and VCF instance B in the same stack. A solid arrow from ODA A to ODA B carries badge 2, the fill. A dashed line from VCF instance A to software depot B carries badge 4, the deploy. Badge 1 is on ODA B, badge 3 on the link from ODA B to software depot B, badge 5 on software depot B and badge 6 on VCF instance B. A band under the drawing names the six steps.](/images/second-software-depot/fig-01-depot-b.svg)
+![Regions A and B, each with an ODA, a software depot and a VCF instance](/images/second-software-depot/fig-01-depot-b.svg)
 
-Grey parts already exist. The numbers are the steps below.
+Grey parts already exist, and the numbers are the steps below.
 
-Broadcom's trigger for a secondary depot is latency above 150 ms to the first instance's depot ([Deploy a Secondary Software Depot Instance](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/manual-adding-vcf-components-post-deployment/deploy-an-additional-software-depot.html)). If instance B is not deployed yet, bring it up with its VCF Installer pointed at ODA B, then follow the same steps.
+Broadcom recommends a secondary depot when latency to the first instance's depot is above 150 ms ([Deploy a Secondary Software Depot Instance](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/fleet-management/manual-adding-vcf-components-post-deployment/deploy-an-additional-software-depot.html)). If instance B is not deployed yet, bring it up with its VCF Installer pointed at ODA B, then follow the same steps.
 
 ## Step 1: Build ODA B
 
-Same build as ODA A, with four differences:
+Same build as ODA A, except for:
 
 - Network: reachable from instance B's VCF services runtime IP pool. The software depot pod opens the connection, so firewall rules for SDDC Manager do not cover it ([KB 449100](https://knowledge.broadcom.com/external/article/449100/vcf-91-component-installation-fails-with.html)).
 - DNS: forward and reverse records, for example `oda-b.site-b.vcf.lab`.
@@ -50,9 +50,9 @@ Same build as ODA A, with four differences:
 
 ## Step 2: Fill ODA B from ODA A
 
-Clone ODA A onto ODA B with the [ODA migration runbook](/posts/vcf-91-offline-depot-migration/), steps 0 to 5: the `scp` pull, the file rights and nginx on port 80. Nothing is downloaded from Broadcom again.
+Clone ODA A onto ODA B with the [ODA migration runbook](/posts/vcf-91-offline-depot-migration/), steps 0 to 5 (the `scp` pull, the file rights, nginx on port 80). Nothing is downloaded from Broadcom again.
 
-**From region B**, expect `200`:
+From region B, this should return `200`:
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" http://oda-b.site-b.vcf.lab/PROD/metadata/manifest/v1/vcfManifest.json
@@ -62,7 +62,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://oda-b.site-b.vcf.lab/PROD/metada
 
 Check that instance B's runtime IP pool reaches ODA B on port 80 or 443, that the name resolves, and that the VCF services runtime is running (**Build → Lifecycle → VCF Management → Components**).
 
-Plain HTTP needs no certificate work. For HTTPS, the certificate needs the FQDN and the IP as SANs ([KB 438066](https://knowledge.broadcom.com/external/article/438066)), and Broadcom's procedure imports it into SDDC Manager B first, as root:
+Plain HTTP needs no certificate work. With HTTPS the certificate needs the FQDN and the IP as SANs ([KB 438066](https://knowledge.broadcom.com/external/article/438066)), and Broadcom's procedure imports it into SDDC Manager B first, as root:
 
 ```bash
 openssl s_client -connect oda-b.site-b.vcf.lab:443 -showcerts </dev/null | openssl x509 -out /tmp/oda-b.crt
@@ -110,7 +110,7 @@ PUT  https://<software-depot-B-fqdn>/depot-service/api/depot/v1/connectivity
 
 ## Going back, and sharing the depot
 
-Both go through the **Components** tab: open an instance's **Software depot**, then **Actions → Assign to VCF Instance** ([Assign a Software Depot to VCF Instances](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/lifecycle-management/binary-management-for-vmware-cloud-foundation/add-the-fleet-depot-service-to-vcf-instances.html)). Assign depot A to instance B to go back. Assign depot B to another region B instance to share it.
+Both are done from the **Components** tab. Open an instance's **Software depot**, then **Actions → Assign to VCF Instance** ([Assign a Software Depot to VCF Instances](https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/lifecycle-management/binary-management-for-vmware-cloud-foundation/add-the-fleet-depot-service-to-vcf-instances.html)). Assign depot A to instance B to go back, or depot B to another region B instance to share it.
 
 For a new release or patch, repeat step 2.
 

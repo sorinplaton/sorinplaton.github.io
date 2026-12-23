@@ -34,7 +34,7 @@ dit qu'une configuration fonctionne, elle a d'abord tourné sur le Holodeck.
 Ce blog est personnel. Le contenu et les opinions sont ceux de l'auteur et ne
 représentent aucun employeur, passé ou présent.
 
-Claude, un assistant IA, aide à la rédaction, à la traduction, aux diagrammes et à une partie
+Des outils d'IA aident à la rédaction, à la traduction, aux diagrammes et à une partie
 du code d'automatisation. Le travail de lab, les tests et les conclusions sont ceux de l'auteur,
 et chaque article est relu avant sa mise en ligne.
 

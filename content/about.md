@@ -33,7 +33,7 @@ on the Holodeck first.
 This is a personal blog. The content and opinions are the author's own and do not
 represent any employer, past or present.
 
-Claude, an AI assistant, helps with drafting, translation, diagrams and some of the
+AI tools help with drafting, translation, diagrams and some of the
 automation code. The lab work, the tests and the conclusions are the author's, and every
 post is reviewed before it goes out.
 

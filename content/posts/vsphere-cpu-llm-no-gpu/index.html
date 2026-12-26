@@ -109,7 +109,7 @@ params:
 <p>A VM deployed this way must be powered on from vCenter the first time. Started from the ESXi host, these VMs never received their name, network or login settings.</p>
 
 <h2 id="the-test">The test: a real VMware question</h2>
-<p>The AVX2 problem made a good test question, because the lab already knew the answer. The question, as typed: "An Ubuntu VM deployed from an OVA on vSphere 8 does not see AVX2, although the host CPU supports it. Which virtual hardware version is needed, how do I upgrade it in the vSphere Client, and can EVC also hide AVX2?" It was typed into <a href="https://github.com/open-webui/open-webui">Open WebUI</a> and sent to a model named <code>vmware-team</code>. Behind that name is the router on the gateway, which runs three steps:</p>
+<p>The benchmark tables measure speed without web search, on a fixed prompt. Answer quality needs a different test: one question, asked with and without web search. The AVX2 problem made a good test question, because the lab already knew the answer. The question, as typed: "An Ubuntu VM deployed from an OVA on vSphere 8 does not see AVX2, although the host CPU supports it. Which virtual hardware version is needed, how do I upgrade it in the vSphere Client, and can EVC also hide AVX2?" It was typed into <a href="https://github.com/open-webui/open-webui">Open WebUI</a> and sent to a model named <code>vmware-team</code>. Behind that name is the router on the gateway, which runs three steps:</p>
 <ol>
 <li>gpt-oss-120b splits the question into sub-questions and writes a search for each.</li>
 <li>The workers (two at the time of the test) search through <a href="https://github.com/searxng/searxng">SearXNG</a>, read the pages, and write short notes with source numbers.</li>
@@ -192,7 +192,7 @@ params:
 </svg></div><figcaption><b>Why the GPU is faster, and where the servers win.</b> The Mac reads memory about twice as fast, and its small model reads almost four times less for each token. The servers hold a model about 36 times the size of the Mac's whole memory.</figcaption></figure>
 <p>Each answer was checked against the three pages, which were the same for both models. The Mac's answer is a short summary in five points: one control plane that manages both clusters, an east-west gateway for the traffic between them, service discovery, traffic rules, and mutual TLS. It never mentions the Istio add-on of VKS. One detail, the remote secrets used for service discovery, is not in the pages.</p>
 <p>Kimi K2 described the same design, a primary cluster that controls a remote one, and followed a request step by step from a pod in one cluster to a pod in the other. It quoted the VKS install command, described the CNI mode, and ended with five points the pages do not cover. Four details in the answer are in none of the pages and were not marked as unchecked, although the router's instructions ask for that: the secret that holds the access to the remote cluster, the gateway ports, a gateway that decrypts the traffic, and a control plane that is "elected".</p>
-<p>For a question that web pages answer, the small model on a GPU finished about 23 times faster. The large model on CPUs wrote the fuller explanation and added four details that nothing it read supports.</p>
+<p>For a question that web pages answer, the small model on a GPU finished about 23 times faster. The large model on CPUs wrote the fuller explanation and added four details that nothing it read supports. This comparison is one question and one run on each machine, both with web search. Ranking the two models would take a set of questions, with and without search, and repeated runs.</p>
 
 <h2 id="what-to-watch-for">What to watch for</h2>
 <ul>
@@ -203,6 +203,7 @@ params:
 <li><strong>A VM took the iDRAC's address.</strong> These VMs use DHCP and give up their address when they shut down. After the Kimi K2 test, the DHCP server gave one of them <code>10.0.4.41</code>, the fixed address of the R740's iDRAC, and the iDRAC stopped answering until the VM got its old address back. Reserve the VM addresses on the DHCP server, and keep fixed addresses out of its range.</li>
 <li><strong>Open WebUI can slow a short question down.</strong> It sends the descriptions of its built-in tools with each question asked directly to a model. The model reads everything it is sent, called its context, before it writes. For gpt-oss-20b the descriptions came to about 7,200 tokens: a one-line question took 67 seconds, and 10 with the tools off. Step 7 of the appendix shows the setting.</li>
 <li><strong>Reservations are exclusive.</strong> These VMs hold most of the CPU reservation on both servers, so they and a nested VCF lab take turns.</li>
+<li><strong>One run is an example.</strong> The answer comparisons in this post are single runs on one question each. Web search does not return the same pages every time: asked the same question twice, the Mac was given a different third page. A measurement of answer quality needs a fixed set of questions, an answer key, and several runs.</li>
 </ul>
 
 <h2 id="verdict">Verdict</h2>

@@ -68,8 +68,7 @@ params:
 <div class="pair"><figure><img src="/images/cpu-llm/vm-latency.webp" alt="VM Options, Advanced: Latency Sensitivity set to High" loading="lazy"><figcaption><b>Latency Sensitivity</b> set to High.</figcaption></figure><figure><img src="/images/cpu-llm/vm-numa.webp" alt="Advanced Parameters filtered on numa, showing numa.nodeAffinity set to 1" loading="lazy"><figcaption><b>numa.nodeAffinity = 1</b> selects the second CPU.</figcaption></figure></div>
 
 <h2 id="check-the-heat">Check the heat before trusting a number</h2>
-<p>A CPU that gets too hot slows itself down, and a speed measured on it means little. The first run, a smoke test with gpt-oss-20b, landed on CPU 1 of the R740 and went from 44 to 97 °C in under a minute, so it was stopped. On CPU 2, with fans at full speed, the same test peaked at 58 °C, which is why the main model runs there. CPU 1 probably has a heatsink problem and is limited to 6 threads in the rest of the post. For the benchmarks, fans ran at full speed, set under <strong>Configuration &gt; System Settings &gt; Hardware Settings &gt; Cooling Configuration</strong>, then returned to automatic. On automatic fans, a 10-minute run of gpt-oss-120b on llama.cpp levelled off at 87 °C on CPU 2 and held 14.6 tok/s.</p>
-<figure><img src="/images/cpu-llm/idrac-fan.webp" alt="iDRAC Cooling Configuration with Minimum Fan Speed set to Custom, 100 percent" loading="lazy"><figcaption><b>Minimum Fan Speed in PWM</b>, set to Custom, 100. Set it back to Default after the tests.</figcaption></figure>
+<p>A CPU that gets too hot slows itself down, and a speed measured on it means little. The first run, a smoke test with gpt-oss-20b, landed on CPU 1 of the R740 and went from 44 to 97 °C in under a minute, so it was stopped. CPU 1 probably has a heatsink problem: the main model runs on CPU 2, and CPU 1 is limited to 6 threads in the rest of the post. On CPU 2, a 10-minute run of gpt-oss-120b on llama.cpp levelled off at 87 °C and held 14.6 tok/s.</p>
 
 <h2 id="what-changed-the-speed">What changed the speed, and what did not</h2>
 <p>The first table is gpt-oss-120b on one socket. "Prompt" is the speed at which the model reads its prompt, the text it is given, measured on 512 tokens. "Generation" is writing speed for 128 tokens. MXFP4 and Q4_K_M, in the tables, name the compression of the model files: each parameter is stored on about 4 to 5 bits instead of 16. The files are in GGUF, the format that llama.cpp loads.</p>
@@ -153,7 +152,7 @@ params:
 <li><strong>Sharing every token helps inside one server.</strong> Two CPUs were 21% faster than one. In the four-CPU row, CPU 1 of the R740 ran 8 threads. With 16, writing was no faster (22.1 tok/s). With four CPUs across two servers, waiting for the network cancelled any further gain.</li>
 <li><strong>One CPU with faster software still won:</strong> 25.8 tok/s with ik_llama.cpp, against 23.3 on two CPUs.</li>
 </ul>
-<p>The useful way to use every CPU is one model on each. With all four writing at once for 10 minutes, on automatic fans, they produced <strong>86.7 tok/s in total</strong>: 18.4 from the 120B model and 20.5 to 26.5 from each of the smaller ones. On the VMware question, adding the third worker changed little: 77 s instead of 79 s, because writing the final answer takes about half the time.</p>
+<p>The useful way to use every CPU is one model on each. With all four writing at once for 10 minutes, they produced <strong>86.7 tok/s in total</strong>: 18.4 from the 120B model and 20.5 to 26.5 from each of the smaller ones. On the VMware question, adding the third worker changed little: 77 s instead of 79 s, because writing the final answer takes about half the time.</p>
 
 <h2 id="kimi">A trillion parameters at 2.3 tokens per second</h2>
 <p>The next test split the layers again, this time to pool memory. Kimi K2 has about a trillion parameters, and its Q4_K_M files take 621 GB. Neither server can hold it alone, with 512 GB each. The four model VMs were shut down, and their memory was raised from 352 to 800 GB in total. llama.cpp then spread the 61 layers over all four CPUs: the VM on CPU 2 of the R740 runs the main server and keeps 20 layers, and the three other VMs each run a remote server, which computes its share of the layers on request from the main one.</p>
@@ -166,7 +165,7 @@ params:
 <tr><td>Memory in use, four VMs</td><td>585 GiB (628 GB)</td></tr>
 <tr><td>Prompt</td><td>10.0 tok/s</td></tr>
 <tr><td>Generation</td><td><strong>2.3 tok/s</strong></td></tr>
-<tr><td>Hottest reading, R740, automatic fans</td><td>74 °C</td></tr>
+<tr><td>Hottest reading, R740</td><td>74 °C</td></tr>
 </tbody></table></div>
 <p>It works, at about one eighth of the speed of gpt-oss-120b on one CPU. The VMware question took 7 minutes 44 seconds, without web search. The answer was well written and wrong where it mattered: it said hardware version 9 is enough, although version 10 hides AVX2 in this lab. It also gave the wrong menu for the upgrade. It was right that EVC needs Haswell or later.</p>
 <figure><img src="/images/cpu-llm/kimi-answer.webp" alt="End of the Kimi K2 answer in Open WebUI, repeating that version 9 is the absolute minimum" loading="lazy"><figcaption><b>The end of the Kimi K2 answer.</b> "Version 9 is the absolute minimum" is the mistake.</figcaption></figure>

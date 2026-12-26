@@ -1,0 +1,406 @@
+---
+title: "A 120B model on a CPU: private AI on vSphere without a GPU"
+date: 2026-12-26
+draft: false
+description: "gpt-oss-120b at 18.6 tokens per second on one Xeon socket, smaller models that search the web, and the vSphere settings that made the difference."
+summary: "Open models on two older Dell servers, one per CPU socket, answering VMware questions with sources. What sped them up, what did not, and what web sources added to the large model's answers."
+tags: ["vSphere 8", "LLM", "gpt-oss", "NUMA", "Open WebUI", "Homelab"]
+categories: ["Field notes"]
+images: ["/images/cpu-llm/avx2-working.webp"]
+showToc: false
+params:
+  seoDescription: "Run gpt-oss-120b on vSphere without a GPU: 18.6 tok/s on one Xeon socket, NUMA and AVX2 settings, and web search workers."
+---
+<details class="toc"><summary accesskey="c" title="(Alt + C)"><span class="title">Table of Contents</span></summary><div class="inner"><nav><ul><li><a href="#what-was-built" aria-label="The setup: one model per CPU socket">The setup: one model per CPU socket</a></li><li><a href="#size-the-vm" aria-label="Size the VM to one CPU socket">Size the VM to one CPU socket</a></li><li><a href="#check-the-heat" aria-label="Check the heat before trusting a number">Check the heat before trusting a number</a></li><li><a href="#what-changed-the-speed" aria-label="What changed the speed, and what did not">What changed the speed, and what did not</a></li><li><a href="#the-hidden-instruction-set" aria-label="Virtual hardware version 10 hid AVX2">Virtual hardware version 10 hid AVX2</a></li><li><a href="#the-test" aria-label="The test: a real VMware question">The test: a real VMware question</a></li><li><a href="#one-answer" aria-label="Can all the CPUs write one answer together?">Can all the CPUs write one answer together?</a></li><li><a href="#kimi" aria-label="A trillion parameters at 2.3 tokens per second">A trillion parameters at 2.3 tokens per second</a></li><li><a href="#mac" aria-label="One question, a Mac mini GPU and four Xeon CPUs">One question, a Mac mini GPU and four Xeon CPUs</a></li><li><a href="#what-to-watch-for" aria-label="What to watch for">What to watch for</a></li><li><a href="#verdict" aria-label="Verdict">Verdict</a></li><li><a href="#steps" aria-label="Appendix: the steps, in order">Appendix: the steps, in order</a></li></ul></nav></div></details>
+<div class="tepless">
+<style>.tepless .scroll{overflow-x:auto}.tepless pre{max-width:100%;overflow-x:auto}.tepless :where(figure,div,ol,ul,li,p){min-width:0}</style>
+<p class="lead">This post tests whether two older Dell servers with no GPU, running vSphere 8, are enough for private AI: open language models that run on local hardware.</p>
+
+<div class="stats">
+  <div class="stat"><b>18.6 tok/s</b><span>gpt-oss-120b on one Xeon socket, up from 14.2 with llama.cpp on all 24 cores</span></div>
+  <div class="stat"><b>97 → 58 °C</b><span>gpt-oss-20b with 24 threads, before and after moving the VM to the other CPU with fans at full speed</span></div>
+  <div class="stat"><b>79 s</b><span>for an answer with 8 sources. The large model alone took 124 s and named hardware version 14, where the sources say 11</span></div>
+</div>
+
+<p><strong>The result.</strong> A 120-billion-parameter model writes at 18.6 tokens per second (a token is a word or a piece of a word) on one Xeon socket, against a target of 8. The target was set before the first test, as the rule for deciding what the server would be used for: at 8 tokens per second or more, it becomes the lab's always-on model server; between 5 and 8, it first gets more memory modules to fill empty memory channels; under 5, it stays a test machine. With smaller models reading the web for it, it answers a real vSphere question in 79 seconds and lists its sources.</p>
+<p><strong>The method.</strong> Each model runs in its own VM, sized to one CPU socket and the memory attached to it. The post follows the work in order:</p>
+<ul>
+<li>the VM settings in the vSphere Client that put one model on one socket, and a temperature check before the first benchmark;</li>
+<li>what changed the speed and what did not, including a default virtual hardware version that hid a CPU feature from two VMs;</li>
+<li>a real vSphere question, answered with and without web sources;</li>
+<li>three further tests: several CPUs writing one answer together, a model of about a trillion parameters spread over both servers, and a small model on a Mac mini GPU as a comparison.</li>
+</ul>
+<p>Holodeck, the nested VCF lab that normally runs on these servers, is taking a break for Christmas, shut down cleanly with the <a href="https://github.com/sorinplaton/holodeck-startup-shutdown">holodeck-startup-shutdown</a> script. The Dells are not.</p>
+
+<h2 id="what-was-built">The setup: one model per CPU socket</h2>
+<p>The size of a language model (an LLM, for large language model) is counted in parameters, the numbers it learned during training, also called weights. Its speed is counted in tokens per second (tok/s). On a CPU, memory bandwidth largely sets writing speed, so each model gets one CPU socket and the memory attached to it. The large model, gpt-oss-120b, plans and writes. Three smaller ones, the workers, search the web and read pages in parallel. They all run on llama.cpp, an open-source program that runs language models on CPUs, or on its fork ik_llama.cpp. A fifth, smaller VM, the gateway (ai-gateway), holds Open WebUI (the chat page), the router (a program that sends each step of a question to the right model) and SearXNG (a search engine that runs in the lab and passes its queries to public search engines).</p>
+<figure><div class="diagram"><svg style="min-width:640px" viewBox="0 0 760 430" role="img" aria-label="A browser reaches the ai-gateway VM at 10.0.4.23, which calls gpt-oss-120b on the R740 and three worker models on both servers, and searches the web" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="currentColor">
+<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--muted)"/></marker>
+<g id="srv"><rect width="44" height="34" rx="3" fill="var(--soft)" stroke="var(--muted)"/><path d="M0 11.5H44M0 23H44" stroke="var(--muted)"/><g style="fill:var(--muted)"><circle cx="37" cy="6" r="1.8"/><circle cx="37" cy="17.500" r="1.8"/><circle cx="37" cy="28.500" r="1.8"/></g></g></defs>
+<rect x="20" y="24" width="150" height="70" rx="4" fill="var(--paper)" stroke="var(--rule)"/><rect x="34" y="40" width="40" height="27" rx="2" fill="var(--soft)" stroke="var(--muted)"/><path d="M28 72H80" stroke="var(--muted)" stroke-width="2"/><text class="l" x="90" y="55" font-weight="600">Browser</text><text class="l" x="90" y="73" style="fill:var(--muted)">port 3000</text>
+<rect x="250" y="14" width="280" height="96" rx="4" fill="var(--paper)" stroke="var(--rule)"/><use href="#srv" x="264" y="30"/><text class="l" x="320" y="38" font-weight="600">ai-gateway</text><text class="l" x="320" y="56">10.0.4.23, 4 vCPU, 8 GB</text><text class="l" x="320" y="76" style="fill:var(--muted)">Open WebUI, router, SearXNG</text><text class="l" x="320" y="94" style="fill:var(--muted)">VM on the R730xd</text>
+<path d="M610 74a16 16 0 0 1 2-32a24 24 0 0 1 45-8a19 19 0 0 1 32 14a13 13 0 0 1 0 26z" fill="var(--soft)" stroke="var(--muted)"/><text x="651" y="62" font-weight="600">Internet</text><text x="651" y="95" style="fill:var(--muted)">public web pages</text>
+<g stroke="var(--muted)" stroke-width="1.500" fill="none" marker-end="url(#ar)"><path d="M170 59H248"/><path d="M530 55H598"/><path d="M330 110V150H132V196"/><path d="M370 110V166H290V196"/><path d="M400 110V150H470V196"/><path d="M430 110V135H640V196"/></g>
+<text class="l" x="200" y="144" style="fill:var(--muted)">plan, final answer</text><text class="l" x="505" y="154" style="fill:var(--muted)">search and read</text>
+<rect x="20" y="200" width="330" height="200" rx="4" fill="none" stroke="var(--rule)"/><text class="l" x="34" y="388" font-weight="600">Dell R740, ESXi 10.0.6.5</text>
+<rect x="374" y="200" width="366" height="200" rx="4" fill="none" stroke="var(--rule)"/><text class="l" x="388" y="388" font-weight="600">Dell R730xd, ESXi 10.0.6.6</text>
+<g><rect x="34" y="214" width="196" height="150" rx="4" fill="var(--vlan-soft)" stroke="var(--vlan)"/><use href="#srv" x="46" y="228"/><text class="l" x="100" y="242" font-weight="600">CPU 2</text><text class="l" x="100" y="260">r740-llm</text><text class="l" x="46" y="288">10.0.4.22</text><text class="l" x="46" y="308" font-weight="600">gpt-oss-120b</text><text class="l" x="46" y="328">24 vCPU, 160 GB</text><text class="l" x="46" y="348" style="fill:var(--muted)">Xeon Platinum 8168</text></g>
+<g><rect x="242" y="214" width="96" height="150" rx="4" fill="var(--overlay-soft)" stroke="var(--overlay)"/><text class="l" x="250" y="242" font-weight="600">CPU 1</text><text class="l" x="250" y="260">r740-llm-2</text><text class="l" x="250" y="288">10.0.4.32</text><text class="l" x="250" y="308" font-weight="600">Qwen3-30B</text><text class="l" x="250" y="328">18 vCPU</text><text class="l" x="250" y="348">64 GB</text></g>
+<g><rect x="386" y="214" width="165" height="150" rx="4" fill="var(--overlay-soft)" stroke="var(--overlay)"/><use href="#srv" x="398" y="228"/><text class="l" x="450" y="242" font-weight="600">CPU 1</text><text class="l" x="450" y="260">r730-llm-1</text><text class="l" x="398" y="288">10.0.4.31</text><text class="l" x="398" y="308" font-weight="600">Qwen3-30B</text><text class="l" x="398" y="328">18 vCPU, 64 GB</text><text class="l" x="398" y="348" style="fill:var(--muted)">Xeon E5-2699 v4</text></g>
+<g><rect x="563" y="214" width="165" height="150" rx="4" fill="var(--overlay-soft)" stroke="var(--overlay)"/><use href="#srv" x="575" y="228"/><text class="l" x="627" y="242" font-weight="600">CPU 2</text><text class="l" x="627" y="260">r730-llm-2</text><text class="l" x="575" y="288">10.0.4.28</text><text class="l" x="575" y="308" font-weight="600">gpt-oss-20b</text><text class="l" x="575" y="328">18 vCPU, 64 GB</text><text class="l" x="575" y="348" style="fill:var(--muted)">Xeon E5-2699 v4</text></g>
+</svg></div><figcaption><b>One model per CPU socket.</b> All VMs sit on VLAN 11. CPU 1 of the R740 runs only 6 threads because of its cooling.</figcaption></figure>
+<figure id="d-stack"><div class="diagram"><svg style="min-width:640px" viewBox="0 0 760 494" role="img" aria-label="The eight layers of the lab, from the chat page down to the servers: chat page, router, tools, API, inference engine, model, VM, server">
+<text x="24" y="22" class="l s">Layer</text><text x="200" y="22" class="l s">In this lab</text><text x="486" y="22" class="l s">What it does</text><rect x="10" y="30" width="740" height="50" rx="4" class="card"/><text x="24" y="60" class="l h">Chat page</text><text x="200" y="52" class="l">Open WebUI</text><text x="200" y="70" class="l m">ai-gateway, 10.0.4.23:3000</text><text x="486" y="52" class="l s">Where the question is typed</text><text x="486" y="70" class="l s">and the answer appears</text><path d="M110 80V86" class="ln" marker-end="url(#ar)"/><rect x="10" y="88" width="740" height="50" rx="4" class="card"/><text x="24" y="118" class="l h">Router</text><text x="200" y="110" class="l">team.py, a Python program</text><text x="200" y="128" class="l m">ai-gateway, 10.0.4.23:8000</text><text x="486" y="110" class="l s">Picks the model, runs the steps,</text><text x="486" y="128" class="l s">calls the tools</text><path d="M110 138V144" class="ln" marker-end="url(#ar)"/><rect x="10" y="146" width="740" height="50" rx="4" class="card"/><text x="24" y="176" class="l h">Tools</text><text x="200" y="168" class="l">SearXNG search, page reader</text><text x="200" y="186" class="l m">ai-gateway, 10.0.4.23</text><text x="486" y="168" class="l s">Bring in facts the model</text><text x="486" y="186" class="l s">was not trained on</text><path d="M110 196V202" class="ln" marker-end="url(#ar)"/><rect x="10" y="204" width="740" height="50" rx="4" class="card"/><text x="24" y="234" class="l h">API</text><text x="200" y="226" class="l">OpenAI-compatible, /v1</text><text x="200" y="244" class="l m">port 8080 on each model VM</text><text x="486" y="226" class="l s">The common language between</text><text x="486" y="244" class="l s">the router and every model</text><path d="M110 254V260" class="ln" marker-end="url(#ar)"/><rect x="10" y="262" width="740" height="50" rx="4" class="v"/><text x="24" y="292" class="l h">Inference engine</text><text x="200" y="284" class="l">llama.cpp, ik_llama.cpp</text><text x="200" y="302" class="l m">llama-server on each model VM</text><text x="486" y="284" class="l s">Reads the prompt and writes tokens,</text><text x="486" y="302" class="l s">using AVX2 on the CPU</text><path d="M110 312V318" class="ln" marker-end="url(#ar)"/><rect x="10" y="320" width="740" height="50" rx="4" class="v"/><text x="24" y="350" class="l h">Model (LLM)</text><text x="200" y="342" class="l">gpt-oss-120b, Qwen3-30B, gpt-oss-20b</text><text x="200" y="360" class="l m">GGUF files, mixture of experts, 4 to 5 bits</text><text x="486" y="342" class="l s">The weights. Size in memory and</text><text x="486" y="360" class="l s">speed depend on the model</text><path d="M110 370V376" class="ln" marker-end="url(#ar)"/><rect x="10" y="378" width="740" height="50" rx="4" class="card"/><text x="24" y="408" class="l h">VM</text><text x="200" y="400" class="l">r740-llm 10.0.4.22 and three more</text><text x="200" y="418" class="l m">one per CPU socket, NUMA pinned</text><text x="486" y="400" class="l s">Gives one model its own cores</text><text x="486" y="418" class="l s">and its own memory</text><path d="M110 428V434" class="ln" marker-end="url(#ar)"/><rect x="10" y="436" width="740" height="50" rx="4" class="card"/><text x="24" y="466" class="l h">Server</text><text x="200" y="458" class="l">Dell R740 10.0.6.5, R730xd 10.0.6.6</text><text x="200" y="476" class="l m">ESXi 8, four Xeon CPUs, no GPU</text><text x="486" y="458" class="l s">Cores and memory channels</text><text x="486" y="476" class="l s">set the speed</text>
+</svg></div><figcaption><b>The lab in eight layers.</b> A question goes down from the chat page to the CPU, and the answer comes back up, token by token.</figcaption></figure>
+
+<h2 id="size-the-vm">Size the VM to one CPU socket</h2>
+<p>The goal is one VM on one socket, so the model never reads memory that sits behind the other CPU. ESXi calls each socket, with its memory, a NUMA node, and numbers them from 0. These settings are for <code>r740-llm</code>, the VM of the large model. All of them are in the vSphere Client, with the VM powered off: right-click the VM, then <strong>Edit Settings</strong>.</p>
+<figure id="d-socket"><div class="diagram"><svg style="min-width:640px" viewBox="0 0 760 256" role="img" aria-label="The R740 with its two CPUs: the VM r740-llm takes the 24 cores of CPU 2 and 160 GB of the memory attached to it">
+<rect x="10" y="10" width="740" height="236" rx="4" class="dash"/><text x="24" y="232" class="l h">Dell R740, ESXi 10.0.6.5</text><rect x="24" y="24" width="344" height="180" rx="4" class="card"/><use href="#srv" x="36" y="34"/><text x="92" y="48" class="l h">CPU 1</text><text x="92" y="66" class="l m">NUMA node 0</text><rect x="36" y="82" width="320" height="50" rx="4" class="sub"/><text x="196" y="104" class="">24 cores</text><text x="196" y="122" class="s">left to other VMs</text><rect x="36" y="142" width="320" height="50" rx="4" class="sub"/><text x="196" y="164" class="">Memory attached to CPU 1</text><text x="196" y="182" class="s">not used by r740-llm</text><rect x="392" y="24" width="344" height="180" rx="4" class="card"/><use href="#srv" x="404" y="34"/><text x="460" y="48" class="l h">CPU 2</text><text x="460" y="66" class="l m">NUMA node 1</text><rect x="404" y="82" width="320" height="50" rx="4" class="v"/><text x="564" y="104" class="">r740-llm: 24 vCPU on the 24 cores</text><text x="564" y="122" class="s">64,656 MHz reserved</text><rect x="404" y="142" width="320" height="50" rx="4" class="v"/><text x="564" y="164" class="">r740-llm: 160 GB, fully reserved</text><text x="564" y="182" class="s">from the memory attached to CPU 2</text>
+</svg></div><figcaption><b>One VM, one socket:</b> <code>numa.nodeAffinity = 1</code> keeps the vCPUs and the memory on CPU 2.</figcaption></figure>
+<ol>
+<li><strong>Virtual Hardware &gt; CPU.</strong> 24 vCPU with 24 cores per socket, the same as one physical CPU. Reservation: 64,656 MHz, which is 24 cores at 2,694 MHz.</li>
+<li><strong>Virtual Hardware &gt; Memory.</strong> 160 GB, with the reservation set to the same value.</li>
+<li><strong>VM Options &gt; Advanced.</strong> Latency Sensitivity: High. It needs both reservations.</li>
+<li><strong>Advanced Parameters.</strong> Add <code>numa.nodeAffinity</code> with the value <code>1</code> to keep the VM on NUMA node 1, the second CPU and its memory.</li>
+</ol>
+<div class="pair"><figure><img src="/images/cpu-llm/vm-cpu.webp" alt="Edit Settings, CPU section: 24 cores per socket and a 64656 MHz reservation" loading="lazy"><figcaption><b>CPU.</b> One socket, fully reserved.</figcaption></figure><figure><img src="/images/cpu-llm/vm-mem.webp" alt="Edit Settings, Memory section: 160 GB with a 160 GB reservation" loading="lazy"><figcaption><b>Memory.</b> Reservation equal to size.</figcaption></figure></div>
+<div class="pair"><figure><img src="/images/cpu-llm/vm-latency.webp" alt="VM Options, Advanced: Latency Sensitivity set to High" loading="lazy"><figcaption><b>Latency Sensitivity</b> set to High.</figcaption></figure><figure><img src="/images/cpu-llm/vm-numa.webp" alt="Advanced Parameters filtered on numa, showing numa.nodeAffinity set to 1" loading="lazy"><figcaption><b>numa.nodeAffinity = 1</b> selects the second CPU.</figcaption></figure></div>
+
+<h2 id="check-the-heat">Check the heat before trusting a number</h2>
+<p>A CPU that gets too hot slows itself down, and a speed measured on it means little. The first run, a smoke test with gpt-oss-20b, landed on CPU 1 of the R740. It went from 44 to 97 °C in under a minute, and the run was stopped. Moved to CPU 2, with fans at full speed, the same test peaked at 58 °C. The iDRAC log showed CPU 1 crossing its critical threshold several times that week.</p>
+<figure><img src="/images/cpu-llm/idrac-cpu1-log.webp" alt="iDRAC Recent Logs with repeated CPU 1 temperature critical alerts" loading="lazy"><figcaption><b>iDRAC &gt; Dashboard &gt; Recent Logs.</b> Only CPU 1 appears, which suggests a heatsink problem.</figcaption></figure>
+<p>For the benchmarks, fans ran at full speed, set under <strong>Configuration &gt; System Settings &gt; Hardware Settings &gt; Cooling Configuration</strong>, then returned to automatic. A 10-minute run on automatic fans, with gpt-oss-120b on llama.cpp, levelled off at 87 °C on CPU 2 and held 14.6 tok/s.</p>
+<figure><img src="/images/cpu-llm/idrac-fan.webp" alt="iDRAC Cooling Configuration with Minimum Fan Speed set to Custom, 100 percent" loading="lazy"><figcaption><b>Minimum Fan Speed in PWM</b>, set to Custom, 100. Set it back to Default after the tests.</figcaption></figure>
+<p>CPU 1 needed a lower thread count. With all four CPUs busy, it reached 100 °C after about 8 minutes at 12 threads, and the test stopped itself. At 6 threads it completed 10 minutes with a peak of 92 °C.</p>
+
+<h2 id="what-changed-the-speed">What changed the speed, and what did not</h2>
+<p>The first table is gpt-oss-120b on one socket. "Prompt" is the speed at which the model reads its prompt, the text it is given, measured on 512 tokens. "Generation" is writing speed for 128 tokens. MXFP4 and Q4_K_M, in the tables, name the compression of the model files: each parameter is stored on about 4 to 5 bits instead of 16. The files are in GGUF, the format that llama.cpp loads.</p>
+<figure id="d-tech"><div class="diagram"><svg style="min-width:640px" viewBox="0 0 760 342" role="img" aria-label="Six techniques: mixture of experts reads 1 part in 24 per token, files compressed to about 4 bits per weight, AVX2 works on 8 numbers at once, ik_llama.cpp at 18.6 against 14.2 tokens per second, one model per socket, and a draft model that was slower">
+<rect x="10" y="10" width="240" height="156" rx="4" class="card"/><text x="130" y="34" class="h">Mixture of experts</text><text x="130" y="134" class="s">1 part in 24 is read for each token</text><text x="130" y="152" class="s">gpt-oss-120b: about 5 of 120 billion</text><rect x="22" y="54" width="14" height="20" rx="2" class="sub"/><rect x="40" y="54" width="14" height="20" rx="2" class="sub"/><rect x="58" y="54" width="14" height="20" rx="2" class="sub"/><rect x="76" y="54" width="14" height="20" rx="2" class="sub"/><rect x="94" y="54" width="14" height="20" rx="2" class="sub"/><rect x="112" y="54" width="14" height="20" rx="2" class="sub"/><rect x="130" y="54" width="14" height="20" rx="2" class="sub"/><rect x="148" y="54" width="14" height="20" rx="2" class="v"/><rect x="166" y="54" width="14" height="20" rx="2" class="sub"/><rect x="184" y="54" width="14" height="20" rx="2" class="sub"/><rect x="202" y="54" width="14" height="20" rx="2" class="sub"/><rect x="220" y="54" width="14" height="20" rx="2" class="sub"/><rect x="22" y="80" width="14" height="20" rx="2" class="sub"/><rect x="40" y="80" width="14" height="20" rx="2" class="sub"/><rect x="58" y="80" width="14" height="20" rx="2" class="sub"/><rect x="76" y="80" width="14" height="20" rx="2" class="sub"/><rect x="94" y="80" width="14" height="20" rx="2" class="sub"/><rect x="112" y="80" width="14" height="20" rx="2" class="sub"/><rect x="130" y="80" width="14" height="20" rx="2" class="sub"/><rect x="148" y="80" width="14" height="20" rx="2" class="sub"/><rect x="166" y="80" width="14" height="20" rx="2" class="sub"/><rect x="184" y="80" width="14" height="20" rx="2" class="sub"/><rect x="202" y="80" width="14" height="20" rx="2" class="sub"/><rect x="220" y="80" width="14" height="20" rx="2" class="sub"/><rect x="260" y="10" width="240" height="156" rx="4" class="card"/><text x="380" y="34" class="h">Compressed weights</text><text x="380" y="134" class="s">Smaller files, less memory to read</text><text x="380" y="152" class="s">Kimi K2: 621 GB, not about 2,000</text><rect x="272" y="52" width="216" height="22" rx="3" class="sub"/><text x="280" y="67" class="l s">16 bits per weight</text><rect x="272" y="82" width="62" height="22" rx="3" class="v"/><text x="280" y="97" class="l s">4 to 5</text><rect x="510" y="10" width="240" height="156" rx="4" class="card"/><text x="630" y="34" class="h">AVX2</text><text x="630" y="134" class="s">One instruction, 8 numbers</text><text x="630" y="152" class="s">hidden by virtual hardware version 10</text><rect x="522" y="54" width="14" height="20" rx="2" class="v"/><text x="544" y="69" class="l s">one at a time</text><rect x="522" y="82" width="14" height="20" rx="2" class="v"/><rect x="540" y="82" width="14" height="20" rx="2" class="v"/><rect x="558" y="82" width="14" height="20" rx="2" class="v"/><rect x="576" y="82" width="14" height="20" rx="2" class="v"/><rect x="594" y="82" width="14" height="20" rx="2" class="v"/><rect x="612" y="82" width="14" height="20" rx="2" class="v"/><rect x="630" y="82" width="14" height="20" rx="2" class="v"/><rect x="648" y="82" width="14" height="20" rx="2" class="v"/><text x="672" y="97" class="l s">8 at once</text><rect x="10" y="176" width="240" height="156" rx="4" class="card"/><text x="130" y="200" class="h">ik_llama.cpp</text><text x="130" y="300" class="s">A version of llama.cpp tuned for CPUs</text><text x="130" y="318" class="s">gpt-oss-120b, tokens per second</text><rect x="22" y="218" width="165" height="22" rx="3" class="sub"/><text x="30" y="233" class="l s">llama.cpp, 14.2</text><rect x="22" y="248" width="216" height="22" rx="3" class="v"/><text x="30" y="263" class="l s">ik_llama.cpp, 18.6</text><rect x="260" y="176" width="240" height="156" rx="4" class="card"/><text x="380" y="200" class="h">One model per socket</text><text x="380" y="300" class="s">The memory read is next to its CPU</text><text x="380" y="318" class="s">NUMA pinning in the VM settings</text><rect x="272" y="218" width="104" height="52" rx="4" class="v"/><text x="324" y="240" class="">CPU 2</text><text x="324" y="258" class="s">and its memory</text><rect x="384" y="218" width="104" height="52" rx="4" class="card"/><text x="436" y="240" class="">CPU 1</text><text x="436" y="258" class="s">other VMs</text><rect x="510" y="176" width="240" height="156" rx="4" class="dash"/><text x="630" y="200" class="h">Draft model: slower</text><text x="630" y="300" class="s">A small model guesses 3 tokens ahead</text><text x="630" y="318" class="s">37 to 52% of the guesses were kept</text><rect x="522" y="218" width="216" height="22" rx="3" class="sub"/><text x="530" y="233" class="l s">without, 15.2 tok/s</text><rect x="522" y="248" width="190" height="22" rx="3" class="o"/><text x="530" y="263" class="l s">with, 11.0 to 13.4</text>
+</svg></div><figcaption><b>What makes a CPU fast enough.</b> Five techniques the lab uses, and one that was tested and dropped (dashed).</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Setup</th><th>Threads</th><th>Prompt (tok/s)</th><th>Generation (tok/s)</th></tr></thead><tbody>
+<tr><td>llama.cpp</td><td>24</td><td>87.9</td><td>14.2</td></tr>
+<tr><td>llama.cpp</td><td>18</td><td>79.1</td><td>15.8</td></tr>
+<tr><td>llama.cpp</td><td>12</td><td>55.7</td><td>15.9</td></tr>
+<tr><td><strong>ik_llama.cpp</strong></td><td><strong>18</strong></td><td><strong>124.9</strong></td><td><strong>18.6</strong></td></tr>
+<tr><td>ik_llama.cpp</td><td>24</td><td>161.0</td><td>18.3</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>More threads did not write faster.</strong> 12 threads matched 18, which suggests that memory bandwidth is the limit: each token means reading billions of parameters from memory (about 5 billion for this model), and extra cores only wait for the same memory. Each CPU of the R740 has 4 of 6 memory channels filled.</li>
+<li><strong>The software made the largest difference.</strong> <a href="https://github.com/ikawrakow/ik_llama.cpp">ik_llama.cpp</a>, a fork of <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a>, wrote 17% faster and read 58% faster at 18 threads. The final service uses 18 threads to write and 24 to read.</li>
+<li><strong>AVX-512 did not help:</strong> 15.7 tok/s against 15.8 on llama.cpp, 17.9 against 18.6 on ik_llama.cpp. It is a wider version of AVX2, which the next section describes. Exposing it meant turning EVC off for the whole cluster, and with no gain EVC was turned back on.</li>
+<li><strong>A draft model made it slower.</strong> A draft model is a small model that guesses the next tokens; the large model checks the guesses and keeps the ones it agrees with. With an EAGLE-3 draft guessing three tokens ahead on llama.cpp, generation in a chat session fell from 15.2 to between 11.0 and 13.4 tok/s. Between 37 and 52% of the guesses were accepted.</li>
+</ul>
+<p>Other models on the same socket, with llama.cpp:</p>
+<div class="scroll"><table><thead><tr><th>Model</th><th>Threads</th><th>Prompt (tok/s)</th><th>Generation (tok/s)</th></tr></thead><tbody>
+<tr><td>Qwen3-30B-A3B, Q4_K_M</td><td>18</td><td>127.3</td><td>26.8</td></tr>
+<tr><td>gpt-oss-20b, MXFP4</td><td>18</td><td>122.4</td><td>22.5</td></tr>
+<tr><td>Qwen3-235B-A22B, Q4_K_M</td><td>24</td><td>22.8</td><td>4.7</td></tr>
+<tr><td>Llama 3.3 70B, Q4_K_M</td><td>24</td><td>11.6</td><td>1.7</td></tr>
+</tbody></table></div>
+<p>The 120B model is faster than the 70B one because it is a mixture of experts: it is built from many sub-networks called experts and uses only a few of them for each token. It reads about 5 billion parameters per token, where Llama 3.3 70B reads all 70 billion.</p>
+
+<h2 id="the-hidden-instruction-set">Virtual hardware version 10 hid AVX2</h2>
+<p>The first two worker VMs (a third was added later) came from the Ubuntu 24.04 cloud image, the OVA that <strong>Deploy OVF Template</strong> takes. They were slow, and ik_llama.cpp would not compile. The image creates VMs with virtual hardware version 10, and at that version the guest did not see AVX2, although the CPU has it. AVX2 is a set of instructions built into the CPU. With it, one instruction applies the same calculation to eight numbers at a time. Running a language model is mostly multiplying long lists of numbers, so llama.cpp relies on AVX2 for its speed. Nothing has to be installed: the virtual hardware version decides which CPU features the VM is shown.</p>
+<p>The fix, with the VM powered off: <strong>Actions &gt; Compatibility &gt; Upgrade VM Compatibility</strong>. The workers went to version 19, and the software was rebuilt.</p>
+<figure class="narrow"><img src="/images/cpu-llm/vm-compat.webp" alt="vSphere Client Actions menu, Compatibility, Upgrade VM Compatibility" loading="lazy"><figcaption><b>Upgrade VM Compatibility.</b> The upgrade cannot be undone, so take a snapshot or a copy first if the VM matters.</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Worker, 18 threads</th><th>Prompt before</th><th>Prompt after</th><th>Generation before</th><th>Generation after</th></tr></thead><tbody>
+<tr><td>Qwen3-30B</td><td>58.9</td><td><strong>166.6</strong></td><td>18.5</td><td><strong>25.8</strong></td></tr>
+<tr><td>gpt-oss-20b</td><td>52.6</td><td><strong>154.4</strong></td><td>17.8</td><td><strong>21.8</strong></td></tr>
+</tbody></table></div>
+<p>"After" combines AVX2 and the move to ik_llama.cpp. With AVX2 alone, on llama.cpp, the prompt speeds were 95.3 and 83.5 tok/s.</p>
+<p>A VM deployed this way must be powered on from vCenter the first time. Started from the ESXi host, these VMs never received their name, network or login settings.</p>
+
+<h2 id="the-test">The test: a real VMware question</h2>
+<p>The AVX2 problem made a good test question, because the lab already knew the answer. The question, as typed: "An Ubuntu VM deployed from an OVA on vSphere 8 does not see AVX2, although the host CPU supports it. Which virtual hardware version is needed, how do I upgrade it in the vSphere Client, and can EVC also hide AVX2?" It was typed into <a href="https://github.com/open-webui/open-webui">Open WebUI</a> and sent to a model named <code>vmware-team</code>. Behind that name is the router on the gateway, which runs three steps:</p>
+<ol>
+<li>gpt-oss-120b splits the question into sub-questions and writes a search for each.</li>
+<li>The workers (two at the time of the test) search through <a href="https://github.com/searxng/searxng">SearXNG</a>, read the pages, and write short notes with source numbers.</li>
+<li>gpt-oss-120b writes the final answer from the notes.</li>
+</ol>
+<figure id="d-flow"><div class="diagram"><svg style="min-width:640px" viewBox="0 0 760 300" role="img" aria-label="A question goes from the browser to the router on ai-gateway, then through three steps: gpt-oss-120b plans, two workers search the web and read pages, gpt-oss-120b writes the final answer">
+<rect x="10" y="16" width="150" height="60" rx="4" class="card"/><text x="85" y="42" class="h">Browser</text><text x="85" y="62" class="s">Open WebUI</text><rect x="230" y="16" width="230" height="60" rx="4" class="card"/><use href="#srv" x="242" y="29"/><text x="298" y="42" class="l h">Router, ai-gateway</text><text x="298" y="62" class="l m">R730xd, 10.0.4.23</text><path d="M620 70a14 14 0 0 1 2-28a21 21 0 0 1 39-7a17 17 0 0 1 28 12a11 11 0 0 1 0 23z" class="sub"/><text x="656" y="60" class="s">Internet</text><path d="M160 46H228" class="ln" marker-end="url(#ar)"/><path d="M300 76V104H125V128" class="ln" marker-end="url(#ar)"/><path d="M385 130V104H640V74" class="ln" marker-end="url(#ar)"/><rect x="10" y="130" width="230" height="132" rx="4" class="v"/><text x="24" y="154" class="l h">1. Plan</text><text x="24" y="176" class="l">gpt-oss-120b</text><text x="24" y="196" class="l">r740-llm, Dell R740</text><text x="24" y="214" class="l m">10.0.4.22</text><text x="24" y="234" class="l s">splits the question,</text><text x="24" y="251" class="l s">one search per part</text><rect x="265" y="130" width="230" height="132" rx="4" class="o"/><text x="279" y="154" class="l h">2. Search and read</text><text x="279" y="176" class="l">Qwen3-30B, gpt-oss-20b</text><text x="279" y="196" class="l">r730-llm-1, r730-llm-2, R730xd</text><text x="279" y="214" class="l m">10.0.4.31, 10.0.4.28</text><text x="279" y="234" class="l s">SearXNG, then the pages,</text><text x="279" y="251" class="l s">notes with source numbers</text><rect x="520" y="130" width="230" height="132" rx="4" class="v"/><text x="534" y="154" class="l h">3. Final answer</text><text x="534" y="176" class="l">gpt-oss-120b</text><text x="534" y="196" class="l">r740-llm, Dell R740</text><text x="534" y="214" class="l m">10.0.4.22</text><text x="534" y="234" class="l s">written from the notes,</text><text x="534" y="251" class="l s">with 8 links</text><path d="M240 196H263" class="ln" marker-end="url(#ar)"/><path d="M495 196H518" class="ln" marker-end="url(#ar)"/><text x="380" y="288" class="s">79 s from the question to the end of the answer</text>
+</svg></div><figcaption><b>One question, three steps.</b> Only step 2 runs in parallel, on the two CPUs of the R730xd.</figcaption></figure>
+<figure id="d-tools"><div class="diagram"><svg style="min-width:640px" viewBox="0 0 760 320" role="img" aria-label="Two ways to give a model tools: in this lab the router runs the search and puts the pages in the prompt; with MCP, not used here, the model asks for a tool through an MCP client and an MCP server">
+<rect x="10" y="10" width="360" height="300" rx="4" class="sub"/><text x="190" y="34" class="h">This lab: the router runs the tools</text><text x="190" y="52" class="s">the model only reads and writes</text><rect x="30" y="66" width="320" height="46" rx="4" class="card"/><text x="190" y="86" class="">Router, ai-gateway</text><text x="190" y="103" class="s">10.0.4.23:8000</text><path d="M190 112V124" class="ln" marker-end="url(#ar)"/><rect x="30" y="126" width="320" height="46" rx="4" class="card"/><text x="190" y="146" class="">SearXNG search, then the pages</text><text x="190" y="163" class="s">on ai-gateway</text><path d="M190 172V184" class="ln" marker-end="url(#ar)"/><rect x="30" y="186" width="320" height="46" rx="4" class="card"/><text x="190" y="206" class="">Prompt: the question and the page text</text><text x="190" y="223" class="s">built by the router</text><path d="M190 232V244" class="ln" marker-end="url(#ar)"/><rect x="30" y="246" width="320" height="46" rx="4" class="v"/><text x="190" y="266" class="">LLM writes the answer</text><text x="190" y="283" class="s">gpt-oss-120b, 10.0.4.22</text><rect x="390" y="10" width="360" height="300" rx="4" class="dash"/><text x="570" y="34" class="h">With MCP: the model asks for the tools</text><text x="570" y="52" class="s">not used in this lab</text><rect x="410" y="66" width="320" height="46" rx="4" class="v"/><text x="570" y="86" class="">LLM decides it needs a tool</text><text x="570" y="103" class="s">and names it</text><path d="M570 112V124" class="ln" marker-end="url(#ar)"/><rect x="410" y="126" width="320" height="46" rx="4" class="card"/><text x="570" y="146" class="">MCP client</text><text x="570" y="163" class="s">inside the chat program</text><path d="M570 172V184" class="ln" marker-end="url(#ar)"/><rect x="410" y="186" width="320" height="46" rx="4" class="card"/><text x="570" y="206" class="">MCP server</text><text x="570" y="223" class="s">one per tool or data source</text><path d="M570 232V244" class="ln" marker-end="url(#ar)"/><rect x="410" y="246" width="320" height="46" rx="4" class="card"/><text x="570" y="266" class="">Tool or data</text><text x="570" y="283" class="s">search, files, an API</text>
+</svg></div><figcaption><b>Two ways to give a model tools.</b> The lab uses the first. MCP, the Model Context Protocol, is a standard way to do the second: the model asks for a tool, gets the result back, and decides what to do next.</figcaption></figure>
+<figure><img src="/images/cpu-llm/avx2-working.webp" alt="Open WebUI showing the plan, the three searches and which worker handled each task" loading="lazy"><figcaption><b>The work is visible while it happens:</b> the plan, each search, and the CPU that handled it.</figcaption></figure>
+<figure><img src="/images/cpu-llm/avx2-end.webp" alt="End of the answer in Open WebUI, with points not covered and eight sources" loading="lazy"><figcaption><b>The end of the answer</b> lists what the sources did not cover, and links to all eight.</figcaption></figure>
+<p>The same question then went twice to gpt-oss-120b alone, without web search. The first answer was cut off by a 1,600-token limit, so the second ran with a higher one.</p>
+<div class="scroll"><table><thead><tr><th>Point</th><th>Team with web search</th><th>120B alone, two runs</th><th>What the lab showed</th></tr></thead><tbody>
+<tr><td>Hardware version for AVX2</td><td>11 or newer</td><td>15 or newer, then 14 or newer</td><td>10 hides it, 19 shows it. Versions between were not tested; 11 comes from a VMware community thread</td></tr>
+<tr><td>EVC and AVX2</td><td>EVC can hide it. Sources named no mode; it suggested Haswell</td><td>EVC can hide it. Named Skylake as the mode to use; the first run said Broadwell hides it</td><td>AVX2 is visible with Broadwell EVC</td></tr>
+<tr><td>Upgrade menu</td><td>Right menu, wrong label</td><td>Wrong in the first run, exact in the second</td><td>Actions &gt; Compatibility &gt; Upgrade VM Compatibility</td></tr>
+<tr><td>Sources</td><td>8 links</td><td>None</td><td></td></tr>
+<tr><td>Time</td><td>79 s</td><td>124 s, for a longer answer</td><td></td></tr>
+</tbody></table></div>
+<p>Alone, the large model was confident both times and gave two hardware versions. In its second run it described the menu better than the team did. One question is not a benchmark. Here, the extra CPUs added checkable sources and a list of what they did not say.</p>
+
+<h2 id="one-answer">Can all the CPUs write one answer together?</h2>
+<p>In the team, each model writes on its own CPU. The lab then tried two methods to make several CPUs write the same answer. A model is a stack of layers. In the first method, llama.cpp puts some of those layers on another server. In the second, <a href="https://github.com/b4rtaz/distributed-llama">distributed-llama</a> makes every CPU compute a share of every token.</p>
+<figure id="d-methods"><div class="diagram"><svg style="min-width:640px" viewBox="0 0 760 246" role="img" aria-label="Three ways to use several CPUs: split the layers, share every token, or run one model per CPU, with the measured speeds">
+<rect x="10" y="10" width="240" height="226" rx="4" class="card"/><text x="130" y="36" class="h">Split layers</text><text x="130" y="56" class="m">llama.cpp, gpt-oss-120b</text><rect x="24" y="72" width="96" height="64" rx="4" class="o"/><text x="72" y="98" class="">CPU A</text><text x="72" y="118" class="s">first layers</text><rect x="140" y="72" width="96" height="64" rx="4" class="o"/><text x="188" y="98" class="">CPU B</text><text x="188" y="118" class="s">last layers</text><path d="M120 104H138" class="ln" marker-end="url(#ar)"/><text x="130" y="164" class="s">the CPUs take turns</text><text x="130" y="196" class="h">15.8 to 12.2 tok/s</text><text x="130" y="216" class="s">from 1 CPU to 3</text><rect x="260" y="10" width="240" height="226" rx="4" class="card"/><text x="380" y="36" class="h">Shared tokens</text><text x="380" y="56" class="m">distributed-llama, Qwen3-30B</text><rect x="274" y="72" width="96" height="64" rx="4" class="o"/><text x="322" y="98" class="">CPU A</text><text x="322" y="118" class="s">part of each</text><rect x="390" y="72" width="96" height="64" rx="4" class="o"/><text x="438" y="98" class="">CPU B</text><text x="438" y="118" class="s">part of each</text><path d="M370 96H390M370 112H390" class="ln"/><text x="380" y="164" class="s">every CPU works on every token</text><text x="380" y="196" class="h">19.2 to 23.3 tok/s</text><text x="380" y="216" class="s">from 1 CPU to 2</text><rect x="510" y="10" width="240" height="226" rx="4" class="card"/><text x="630" y="36" class="h">One model per CPU</text><text x="630" y="56" class="m">four models at once</text><rect x="524" y="72" width="96" height="64" rx="4" class="v"/><text x="572" y="98" class="">CPU A</text><text x="572" y="118" class="s">model 1</text><rect x="640" y="72" width="96" height="64" rx="4" class="v"/><text x="688" y="98" class="">CPU B</text><text x="688" y="118" class="s">model 2</text><text x="630" y="164" class="s">each one answers on its own</text><text x="630" y="196" class="h">86.7 tok/s in total</text><text x="630" y="216" class="s">on 4 CPUs</text>
+</svg></div><figcaption><b>Three ways to use several CPUs.</b> Only in the third do the speeds add up.</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Method and model</th><th>CPUs</th><th>Prompt (tok/s)</th><th>Generation (tok/s)</th></tr></thead><tbody>
+<tr><td>Split layers, gpt-oss-120b</td><td>1</td><td>79.1</td><td>15.8</td></tr>
+<tr><td></td><td>2, one per server</td><td>56.7</td><td>12.9</td></tr>
+<tr><td></td><td>3, both servers</td><td>50.9</td><td>12.2</td></tr>
+<tr><td>Shared tokens, Qwen3-30B</td><td>1</td><td>42.9</td><td>19.2</td></tr>
+<tr><td></td><td>2, same server</td><td>53.3</td><td>23.3</td></tr>
+<tr><td></td><td>4, both servers</td><td>36.5</td><td>22.6</td></tr>
+<tr><td><strong>ik_llama.cpp, Qwen3-30B</strong></td><td><strong>1</strong></td><td><strong>166.6</strong></td><td><strong>25.8</strong></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Splitting layers adds memory and costs speed.</strong> A token passes through the layers in order, so the CPUs take turns: one works while the others wait. The 10 Gbps link carried only about 88 Mbps while writing.</li>
+<li><strong>Sharing every token helps inside one server.</strong> Two CPUs were 21% faster than one. In the four-CPU row, CPU 1 of the R740 ran 8 threads. With 16, writing was no faster (22.1 tok/s). With four CPUs across two servers, waiting for the network cancelled any further gain.</li>
+<li><strong>One CPU with faster software still won:</strong> 25.8 tok/s with ik_llama.cpp, against 23.3 on two CPUs.</li>
+</ul>
+<p>The useful way to use every CPU is one model on each. With all four writing at once for 10 minutes, on automatic fans, they produced <strong>86.7 tok/s in total</strong>: 18.4 from the 120B model and 20.5 to 26.5 from each of the smaller ones. On the VMware question, adding the third worker changed little: 77 s instead of 79 s, because writing the final answer takes about half the time.</p>
+
+<h2 id="kimi">A trillion parameters at 2.3 tokens per second</h2>
+<p>The next test split the layers again, this time to pool memory. Kimi K2 has about a trillion parameters, and its Q4_K_M files take 621 GB. Neither server can hold it alone, with 512 GB each. The four model VMs were shut down, and their memory was raised from 352 to 800 GB in total. llama.cpp then spread the 61 layers over all four CPUs: the VM on CPU 2 of the R740 runs the main server and keeps 20 layers, and the three other VMs each run a remote server, which computes its share of the layers on request from the main one.</p>
+<figure id="d-kimi"><div class="diagram"><svg style="min-width:640px" viewBox="0 0 760 204" role="img" aria-label="The layers of Kimi K2 spread over four VMs: 20 stay on r740-llm, 6 go to r740-llm-2, 18 to r730-llm-1 and 18 to r730-llm-2">
+<text x="10" y="24" class="l h">Dell R740, ESXi 10.0.6.5</text><text x="390" y="24" class="l h">Dell R730xd, ESXi 10.0.6.6</text><path d="M10 34H370M390 34H750" class="ln"/><rect x="10" y="46" width="230" height="56" rx="4" class="v"/><text x="125.0" y="70" class="h">20 layers</text><text x="125.0" y="90" class="s">main server</text><text x="125.0" y="124" class="">r740-llm</text><text x="125.0" y="142" class="m">10.0.4.22</text><text x="125.0" y="160" class="s">CPU 2</text><rect x="250" y="46" width="120" height="56" rx="4" class="o"/><text x="310.0" y="70" class="h">6 parts</text><text x="310.0" y="90" class="s">remote server</text><text x="310.0" y="124" class="">r740-llm-2</text><text x="310.0" y="142" class="m">10.0.4.32</text><text x="310.0" y="160" class="s">CPU 1</text><rect x="390" y="46" width="175" height="56" rx="4" class="o"/><text x="477.5" y="70" class="h">18 parts</text><text x="477.5" y="90" class="s">remote server</text><text x="477.5" y="124" class="">r730-llm-1</text><text x="477.5" y="142" class="m">10.0.4.31</text><text x="477.5" y="160" class="s">CPU 1</text><rect x="575" y="46" width="175" height="56" rx="4" class="o"/><text x="662.5" y="70" class="h">18 parts</text><text x="662.5" y="90" class="s">remote server</text><text x="662.5" y="124" class="">r730-llm-2</text><text x="662.5" y="142" class="m">10.0.4.28</text><text x="662.5" y="160" class="s">CPU 2</text><text x="380" y="192" class="s">621 GB of files, 585 GiB in memory, 2.3 tok/s</text>
+</svg></div><figcaption><b>One model over four CPUs.</b> The three remote servers share 42 parts: 41 layers and the output layer. CPU 1 of the R740, the slow one, gets the smallest share.</figcaption></figure>
+<figure class="narrow"><img src="/images/cpu-llm/kimi-memory.webp" alt="vSphere Client, Capacity and Usage for host 10.0.6.6: 475 GB of 512 GB of memory used" loading="lazy"><figcaption><b>The R730xd while the model was loading:</b> 475 of 512 GB in use. The two model VMs reserve 460 GB of it.</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Kimi K2, four CPUs</th><th>Result</th></tr></thead><tbody>
+<tr><td>Loading from the NAS</td><td>50 minutes</td></tr>
+<tr><td>Memory in use, four VMs</td><td>585 GiB (628 GB)</td></tr>
+<tr><td>Prompt</td><td>10.0 tok/s</td></tr>
+<tr><td>Generation</td><td><strong>2.3 tok/s</strong></td></tr>
+<tr><td>Hottest reading, R740, automatic fans</td><td>74 °C</td></tr>
+</tbody></table></div>
+<p>It works, at about one eighth of the speed of gpt-oss-120b on one CPU. The VMware question took 7 minutes 44 seconds, without web search. The answer was well written and wrong where it mattered: it said hardware version 9 is enough, although version 10 hides AVX2 in this lab. It also gave the wrong menu for the upgrade. It was right that EVC needs Haswell or later.</p>
+<figure><img src="/images/cpu-llm/kimi-answer.webp" alt="End of the Kimi K2 answer in Open WebUI, repeating that version 9 is the absolute minimum" loading="lazy"><figcaption><b>The end of the Kimi K2 answer.</b> "Version 9 is the absolute minimum" is the mistake.</figcaption></figure>
+<p>On this question, gpt-oss-120b and its smaller helpers, with web pages to read, gave a better version number about six times faster.</p>
+<p>Kimi K2 was then given web pages. For this, the router has a model named <code>kimi-web</code>: the gateway searches and reads up to three pages itself, and Kimi K2 writes the answer from them. Asked for the maximum number of vCPUs per VM in vSphere 8, it answered 768, with its source, in 48 seconds. The team had answered 2 or 8 to the same question (see What to watch for). Asked how to upgrade the virtual hardware version, it gave the right menu and three sources in 325 seconds.</p>
+<figure><img src="/images/cpu-llm/kimi-monitor.webp" alt="Monitoring page while Kimi K2 writes: about 2 tokens per second, about 20 percent CPU, 590 of 786 GiB of memory, and one card per VM on both servers" loading="lazy"><figcaption><b>The lab's monitoring page during the second answer.</b> CPU use stays near 20% because the four CPUs take turns. Speed varies from run to run: 2.3 tok/s in the benchmark, 2.1 to 2.4 here. "Memory read" is an estimate, not a measurement.</figcaption></figure>
+<p>The page shows writing speed, CPU, memory and network for each VM, every 2 seconds. Its writing speed was checked on one answer: 2.40 tok/s on the page, 2.41 by stopwatch and 2.42 from llama.cpp. Step 10 of the appendix installs it.</p>
+<p>The VMs go back to their normal size when Kimi K2 is unloaded.</p>
+
+<h2 id="mac">One question, a Mac mini GPU and four Xeon CPUs</h2>
+<p>The last test compares the CPUs with a GPU. A Mac mini M4 with 16 GB of memory sits on the same network and runs Ollama, a program that serves language models on a local machine. It cannot hold Kimi K2 or gpt-oss-120b, so it ran qwen3:8b, a model of 8 billion parameters, entirely on its GPU. The question was "Explain how Istio works between 2 VKS clusters." Istio is a service mesh, software that connects and secures the services running in Kubernetes clusters, and VKS is vSphere Kubernetes Service. Kimi K2 on the four CPUs and qwen3:8b on the Mac received the question the same way: the gateway searches, reads three pages, and the model writes the answer.</p>
+<figure><video controls muted playsinline preload="metadata" poster="/images/cpu-llm/cpu-vs-gpu.webp" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--rule)" aria-label="Sped-up recording of two chats side by side: Kimi K2 on four Xeon CPUs on the left, qwen3:8b on a Mac mini M4 on the right, answering the same question"><source src="/images/cpu-llm/cpu-vs-gpu.mp4" type="video/mp4"></video><figcaption><b>Both answers, played at 12 times the speed.</b> The two runs were recorded one after the other and start together in the video.</figcaption></figure>
+<div class="scroll"><table><thead><tr><th></th><th>Kimi K2, four Xeon CPUs</th><th>qwen3:8b, Mac mini M4 GPU</th></tr></thead><tbody>
+<tr><td>Parameters</td><td>about 1,000 billion</td><td>8 billion</td></tr>
+<tr><td>Wait before the first word</td><td>133 s</td><td>7 s</td></tr>
+<tr><td>Writing speed, counted at the gateway</td><td>2.1 tok/s</td><td>16.7 tok/s</td></tr>
+<tr><td>Length of the answer</td><td>746 tokens</td><td>455 tokens</td></tr>
+<tr><td>Total</td><td>493 s</td><td>36 s</td></tr>
+<tr><td>Statements that its pages do not support</td><td>3</td><td>1</td></tr>
+</tbody></table></div>
+<p>The gap comes from memory. To write one token, a model reads from memory the weights it uses for that token. The Mac's GPU read about 87 GB per second and the four Xeon CPUs about 41: a GPU works on thousands of numbers at once and its memory is built to feed it, while the four Xeons took turns and each CPU of the R740 has 4 of 6 memory channels filled. Kimi K2 also reads 19.4 GB for each token, where qwen3:8b reads 5.2 GB. The servers win on size: the four model VMs have 786 GiB of memory and the Mac 16 GB, and Kimi K2 takes 585 GiB.</p><!--cpugpu-->
+<figure id="d-cpugpu"><div class="diagram"><svg style="min-width:640px" viewBox="0 0 760 300" role="img" aria-label="Writing speed is the memory read per second divided by the memory read per token. The Mac GPU reads about 87 GB per second and 5.2 GB per token, 16.7 tokens per second; the four Xeon CPUs read about 41 GB per second and 19.4 GB per token, 2.1 tokens per second. The servers have 786 GiB of memory, the Mac 16 GB, and Kimi K2 takes 585 GiB">
+<rect x="10" y="10" width="740" height="36" rx="4" class="sub"/><text x="380" y="33" class="h">Writing speed = memory read per second ÷ memory read per token</text><rect x="10" y="56" width="360" height="214" rx="4" class="card"/><text x="190" y="80" class="h">Speed: the GPU reads memory faster</text><text x="30" y="110" class="l">Mac mini M4 GPU, qwen3:8b</text><rect x="30" y="118" width="320" height="22" rx="3" class="v"/><text x="38" y="133" class="l s">about 87 GB read per second</text><text x="30" y="156" class="l s">÷ 5.2 GB per token = 16.7 tok/s</text><text x="30" y="186" class="l">Four Xeon CPUs, Kimi K2</text><rect x="30" y="194" width="151" height="22" rx="3" class="o"/><text x="38" y="209" class="l s">about 41 GB/s</text><text x="30" y="232" class="l s">÷ 19.4 GB per token = 2.1 tok/s</text><rect x="390" y="56" width="360" height="214" rx="4" class="card"/><text x="570" y="80" class="h">Size: the servers hold far more</text><text x="410" y="110" class="l">Mac mini M4</text><rect x="410" y="118" width="7" height="22" rx="3" class="o"/><text x="425" y="133" class="l s">16 GB</text><text x="410" y="164" class="l">Two Dell servers, four model VMs</text><rect x="410" y="172" width="320" height="22" rx="3" class="v"/><text x="418" y="187" class="l s">786 GiB</text><text x="410" y="218" class="l">Kimi K2, loaded</text><rect x="410" y="226" width="238" height="22" rx="3" class="sub"/><text x="418" y="241" class="l s">585 GiB</text><text x="380" y="290" class="s">Read rates are estimates: tokens per second × GB read per token.</text>
+</svg></div><figcaption><b>Why the GPU is faster, and where the servers win.</b> The Mac reads memory about twice as fast, and its small model reads almost four times less for each token. The servers hold a model about 36 times the size of the Mac's whole memory.</figcaption></figure>
+<p>Each answer was checked against the pages its model was given. Two of the three pages were the same for both models. The third differed, and so did the design each model described. The Mac's page covered two clusters that each run their own control plane, and its answer listed what that needs: a shared root certificate, access to each other's API server, and an east-west gateway when the networks differ. It never mentioned the Istio add-on of VKS, and one statement, that the two control planes talk to each other, is not in its pages.</p>
+<p>Kimi K2's page covered one primary cluster that controls a remote one, and its answer followed a request step by step from a pod in one cluster to a pod in the other. It quoted the VKS install command, described the CNI mode, and ended with five points its pages do not cover. Three details in the answer are in none of the pages and were not marked as unchecked, although the router's instructions ask for that: the gateway ports, a gateway that decrypts the traffic, and a control plane that is "elected".</p>
+<p>For a question that web pages answer, the small model on a GPU finished about 14 times faster. The large model on CPUs wrote the fuller explanation and added three details that nothing it read supports.</p>
+
+<h2 id="what-to-watch-for">What to watch for</h2>
+<ul>
+<li><strong>Small models still make mistakes.</strong> Asked what DRS stands for, Qwen3-30B got the name right, then described DRS as part of High Availability, which it is not. Web sources do not prevent every mistake: asked for the maximum number of vCPUs per VM in vSphere 8, the team answered 2 or 8, depending on the edition. Those are the limits for Fault Tolerance, from the first page it cited. The documented maximum is 768.</li>
+<li><strong>Searches leave the lab.</strong> The planner is told to keep addresses, host names and personal names out of its queries, but nothing filters them afterwards. Keep secrets out of the questions.</li>
+<li><strong>The page reader should not reach the lab.</strong> It refuses any address that is not public, to keep a web page from sending it to an internal system.</li>
+<li><strong>The model servers have no password here.</strong> That is acceptable on an isolated lab VLAN only.</li>
+<li><strong>A VM took the iDRAC's address.</strong> These VMs use DHCP and give up their address when they shut down. After the Kimi K2 test, the DHCP server gave one of them <code>10.0.4.41</code>, the fixed address of the R740's iDRAC, and the iDRAC stopped answering until the VM got its old address back. Reserve the VM addresses on the DHCP server, and keep fixed addresses out of its range.</li>
+<li><strong>Open WebUI can slow a short question down.</strong> It sends the descriptions of its built-in tools with each question asked directly to a model. The model reads everything it is sent, called its context, before it writes. For gpt-oss-20b the descriptions came to about 7,200 tokens: a one-line question took 67 seconds, and 10 with the tools off. Step 7 of the appendix shows the setting.</li>
+<li><strong>Reservations are exclusive.</strong> These VMs hold most of the CPU reservation on both servers, so they and a nested VCF lab take turns.</li>
+</ul>
+
+<h2 id="verdict">Verdict</h2>
+<figure id="summary-diagram"><div class="diagram" style="display:flex;flex-wrap:wrap;gap:10px"><svg viewBox="0 0 375 436" style="min-width:280px;width:auto;flex:1 1 300px" role="img" aria-label="Summary in two columns: six things that worked for the language models on the two servers, and six limits that were found" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="currentColor"><text class="l" x="5" y="36" font-size="16" font-weight="700">What worked</text>
+<rect x="5" y="58" width="365" height="52" rx="4" fill="var(--vlan-soft)" stroke="var(--vlan)"/><path d="M18 84L23 89L32 78" stroke="var(--vlan)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="80" font-weight="600">One model per CPU socket</text><text class="l" x="45" y="99">gpt-oss-120b writes 18.6 tok/s; the target was 8</text>
+<rect x="5" y="120" width="365" height="52" rx="4" fill="var(--vlan-soft)" stroke="var(--vlan)"/><path d="M18 146L23 151L32 140" stroke="var(--vlan)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="142" font-weight="600">ik_llama.cpp instead of llama.cpp</text><text class="l" x="45" y="161">writing 17% faster, reading 58% faster</text>
+<rect x="5" y="182" width="365" height="52" rx="4" fill="var(--vlan-soft)" stroke="var(--vlan)"/><path d="M18 208L23 213L32 202" stroke="var(--vlan)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="204" font-weight="600">Virtual hardware version 19</text><text class="l" x="45" y="223">the worker VMs see AVX2</text>
+<rect x="5" y="244" width="365" height="52" rx="4" fill="var(--vlan-soft)" stroke="var(--vlan)"/><path d="M18 270L23 275L32 264" stroke="var(--vlan)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="266" font-weight="600">Four models at once, one per socket</text><text class="l" x="45" y="285">86.7 tok/s in total for 10 minutes</text>
+<rect x="5" y="306" width="365" height="52" rx="4" fill="var(--vlan-soft)" stroke="var(--vlan)"/><path d="M18 332L23 337L32 326" stroke="var(--vlan)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="328" font-weight="600">Small models read the web in parallel</text><text class="l" x="45" y="347">VMware question answered in 79 s, with sources</text>
+<rect x="5" y="368" width="365" height="52" rx="4" fill="var(--vlan-soft)" stroke="var(--vlan)"/><path d="M18 394L23 399L32 388" stroke="var(--vlan)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="390" font-weight="600">Memory pooled over both servers</text><text class="l" x="45" y="409">a 621 GB model loads; neither holds it alone</text>
+</svg>
+<svg viewBox="0 0 375 436" style="min-width:280px;width:auto;flex:1 1 300px" role="img" aria-label="Where the limits were" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="currentColor"><text class="l" x="5" y="36" font-size="16" font-weight="700">Where the limits were</text>
+<rect x="5" y="58" width="365" height="52" rx="4" fill="var(--overlay-soft)" stroke="var(--overlay)"/><path d="M18 84H32" stroke="var(--overlay)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="80" font-weight="600">More threads</text><text class="l" x="45" y="99">12 write as fast as 18: memory bandwidth</text>
+<rect x="5" y="120" width="365" height="52" rx="4" fill="var(--overlay-soft)" stroke="var(--overlay)"/><path d="M18 146H32" stroke="var(--overlay)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="142" font-weight="600">AVX-512 and a draft model</text><text class="l" x="45" y="161">no gain; with the draft, 15.2 fell to 11.0-13.4</text>
+<rect x="5" y="182" width="365" height="52" rx="4" fill="var(--overlay-soft)" stroke="var(--overlay)"/><path d="M18 208H32" stroke="var(--overlay)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="204" font-weight="600">One answer split over several CPUs</text><text class="l" x="45" y="223">split layers: 15.8 down to 12.2 tok/s on 3 CPUs</text>
+<rect x="5" y="244" width="365" height="52" rx="4" fill="var(--overlay-soft)" stroke="var(--overlay)"/><path d="M18 270H32" stroke="var(--overlay)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="266" font-weight="600">Cooling of CPU 1 on the R740</text><text class="l" x="45" y="285">6 threads only, peak 92 °C</text>
+<rect x="5" y="306" width="365" height="52" rx="4" fill="var(--overlay-soft)" stroke="var(--overlay)"/><path d="M18 332H32" stroke="var(--overlay)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="328" font-weight="600">Very large models</text><text class="l" x="45" y="347">Kimi K2: 2.3 tok/s, 50 minutes to load</text>
+<rect x="5" y="368" width="365" height="52" rx="4" fill="var(--overlay-soft)" stroke="var(--overlay)"/><path d="M18 394H32" stroke="var(--overlay)" stroke-width="2.500" fill="none" stroke-linecap="round"/><text class="l" x="45" y="390" font-weight="600">Accuracy</text><text class="l" x="45" y="409">answers need checking, even with web sources</text>
+</svg></div></figure>
+<p>The target was 8 tok/s on a 120B model. One 2017-generation socket reached 18.6, so this R740 can serve the model whenever the nested lab is off. The free gains came from the software, the thread count and the virtual hardware version. The other three sockets do not make one answer write faster, but they now read the web for it. On the one VMware question tested, that counted for more than size: Kimi K2 alone said version 9, gpt-oss-120b alone said 15 then 14, and only the team's 11 came with a source. CPU 1 runs at a quarter of its cores until its cooling is fixed. Both servers together can also run a model neither could hold alone, at 2.3 tok/s. On a question that web pages answer, qwen3:8b on the Mac mini GPU finished about 14 times faster than Kimi K2, whose longer answer added details that its pages do not contain.</p>
+
+<h2 id="steps">Appendix: the steps, in order</h2>
+<p>These are the steps to repeat the final setup. The lab created its VMs with <code>govc</code>. The steps below use the matching vSphere Client screens.</p>
+<h3>1. Deploy the VMs</h3>
+<ol>
+<li>Download the Ubuntu 24.04 cloud image, <a href="https://cloud-images.ubuntu.com/noble/current/">noble-server-cloudimg-amd64.ova</a>.</li>
+<li>Right-click the host, then <strong>Deploy OVF Template</strong>. Choose <strong>Local file</strong>, name the VM, and pick the host, datastore and network. Leave <strong>Automatically power on deployed VM</strong> clear.</li>
+<li>On <strong>Customize template</strong>, set a unique instance ID, the host name and an SSH public key. The user-data field takes a cloud-init file encoded in base64.</li>
+</ol>
+<figure><img src="/images/cpu-llm/ovf-customize.webp" alt="Deploy OVF Template wizard, step 7, Customize template, with the instance ID and hostname fields" loading="lazy"><figcaption><b>Customize template.</b> These values are read on the first boot only.</figcaption></figure>
+<h3>2. Set the hardware before the first boot</h3>
+<ol>
+<li><strong>Actions &gt; Compatibility &gt; Upgrade VM Compatibility</strong>, version 19 (ESXi 7.0 U2 and later).</li>
+<li><strong>Edit Settings</strong>: CPU, memory, reservations, Latency Sensitivity, <code>numa.nodeAffinity</code> and disk size, from the table. On the model VMs, set cores per socket to the number of vCPUs.</li>
+<li>Power on from vCenter, then reserve each VM's address on the DHCP server. Ubuntu does not identify itself by its MAC address by default, so a reservation by MAC may also need <code>dhcp-identifier: mac</code> in the VM's netplan file.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>VM</th><th>Host, CPU</th><th>vCPU</th><th>Memory</th><th>Disk</th><th>CPU reservation</th><th>Latency Sensitivity</th><th>NUMA node</th><th>Threads</th></tr></thead><tbody>
+<tr><td>r740-llm</td><td>R740, CPU 2</td><td>24</td><td>160 GB</td><td>300 GB</td><td>64,656 MHz</td><td>High</td><td>1</td><td>18</td></tr>
+<tr><td>r740-llm-2</td><td>R740, CPU 1</td><td>18</td><td>64 GB</td><td>60 GB</td><td>30,000 MHz</td><td>Normal</td><td>0</td><td>6</td></tr>
+<tr><td>r730-llm-1</td><td>R730xd, CPU 1</td><td>18</td><td>64 GB</td><td>120 GB</td><td>39,582 MHz</td><td>High</td><td>0</td><td>18</td></tr>
+<tr><td>r730-llm-2</td><td>R730xd, CPU 2</td><td>18</td><td>64 GB</td><td>120 GB</td><td>39,582 MHz</td><td>High</td><td>1</td><td>18</td></tr>
+<tr><td>ai-gateway</td><td>R730xd</td><td>4</td><td>8 GB</td><td>60 GB</td><td>None</td><td>Normal</td><td>None</td><td></td></tr>
+</tbody></table></div>
+<p>Memory is fully reserved on the four model VMs. <code>r740-llm-2</code> would not power on with High and its CPU fully reserved, so it runs with Normal and a smaller reservation.</p>
+<h3>3. Build the software</h3>
+<p>On each model VM. <code>GGML_NATIVE</code> compiles for the CPU features the VM can see, so this comes after the compatibility upgrade.</p>
+<pre><code>sudo apt update
+sudo apt install -y build-essential cmake git libcurl4-openssl-dev numactl
+mkdir -p ~/src ~/models &amp;&amp; cd ~/src
+git clone https://github.com/ikawrakow/ik_llama.cpp &amp;&amp; cd ik_llama.cpp
+git checkout 0d5aaa82
+cmake -B build -DGGML_NATIVE=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j18 --target llama-bench llama-server</code></pre>
+<h3>4. Download a model and measure it</h3>
+<p>Each VM needs one model file. The commands below fetch the Qwen3-30B one. For the others, change <code>R</code> and <code>F</code>.</p>
+<div class="scroll"><table><thead><tr><th>VM</th><th><code>R</code>, the repository</th><th><code>F</code>, the file</th><th>Alias in step 5</th></tr></thead><tbody>
+<tr><td>r740-llm</td><td><a href="https://huggingface.co/ggml-org/gpt-oss-120b-GGUF">ggml-org/gpt-oss-120b-GGUF</a></td><td><code>gpt-oss-120b-MXFP4.gguf</code></td><td><code>gpt-oss-120b</code></td></tr>
+<tr><td>r740-llm-2</td><td><a href="https://huggingface.co/unsloth/Qwen3-30B-A3B-GGUF">unsloth/Qwen3-30B-A3B-GGUF</a></td><td><code>Qwen3-30B-A3B-Q4_K_M.gguf</code></td><td><code>qwen3-30b-b</code></td></tr>
+<tr><td>r730-llm-1</td><td><a href="https://huggingface.co/unsloth/Qwen3-30B-A3B-GGUF">unsloth/Qwen3-30B-A3B-GGUF</a></td><td><code>Qwen3-30B-A3B-Q4_K_M.gguf</code></td><td><code>qwen3-30b</code></td></tr>
+<tr><td>r730-llm-2</td><td><a href="https://huggingface.co/ggml-org/gpt-oss-20b-GGUF">ggml-org/gpt-oss-20b-GGUF</a></td><td><code>gpt-oss-20b-MXFP4.gguf</code></td><td><code>gpt-oss-20b</code></td></tr>
+</tbody></table></div>
+<p>Compare the checksum with the one shown on the file's Hugging Face page. Run the benchmark in the same session, with <code>-t</code> set to the thread count from step 2, and keep the iDRAC temperature page open.</p>
+<pre><code>cd ~/models
+R=unsloth/Qwen3-30B-A3B-GGUF
+F=Qwen3-30B-A3B-Q4_K_M.gguf
+curl -L -C - -o $F https://huggingface.co/$R/resolve/main/$F
+sha256sum $F</code></pre>
+<pre><code>~/src/ik_llama.cpp/build/bin/llama-bench -m ~/models/$F -t 18 -p 512 -n 128</code></pre>
+<h3>5. Run it as a service</h3>
+<p>Save this as <code>/etc/systemd/system/llama-server.service</code>. It is the file for <code>r730-llm-1</code>. On the other VMs, change the model file, the alias and the thread count. The router asks for each model by its alias, so the names must match the table in step 4. For gpt-oss-120b the lab used <code>-t 18 -tb 24 -c 65536</code>.</p>
+<pre><code>[Unit]
+Description=ik_llama.cpp server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+ExecStart=/home/ubuntu/src/ik_llama.cpp/build/bin/llama-server \
+  -m /home/ubuntu/models/Qwen3-30B-A3B-Q4_K_M.gguf --alias qwen3-30b \
+  -t 18 -c 32768 -np 1 --no-mmap --jinja --metrics --host 0.0.0.0 --port 8080
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+<pre><code>sudo systemctl daemon-reload
+sudo systemctl enable --now llama-server
+curl http://127.0.0.1:8080/health</code></pre>
+<p>The last command returns <code>ok</code> once the model is loaded.</p>
+<p>Then ask one question from any machine on the same network. <a href="https://github.com/sorinplaton/vsphere-cpu-llm/blob/main/smoke.py">smoke.py</a> sends it and prints the answer and the speed. It needs Python 3 and nothing else. Change the address and the model name at the top first.</p>
+<pre><code>$ python3 smoke.py
+vSphere DRS automatically balances virtual machine workloads across a cluster's hosts by continuously monitoring resource usage and migrating VMs as needed to meet performance and policy requirements.
+104 tokens in 6.1 s | 18.7 tok/s</code></pre>
+<h3>6. Start the gateway</h3>
+<p>On <code>ai-gateway</code>, with these two files: <a href="https://github.com/sorinplaton/vsphere-cpu-llm/blob/main/compose.yaml">compose.yaml</a> and <a href="https://github.com/sorinplaton/vsphere-cpu-llm/blob/main/team.py">team.py</a>, the router. Change the addresses in <code>compose.yaml</code> first. The search settings keep the four engines that returned usable results in the lab.</p>
+<pre><code>sudo apt update
+sudo apt install -y docker.io docker-compose-v2
+mkdir -p ~/gw/searxng &amp;&amp; cd ~/gw
+# copy compose.yaml and team.py here before going on
+cat &gt; searxng/settings.yml &lt;&lt;EOF
+use_default_settings:
+  engines:
+    keep_only: [duckduckgo, mojeek, startpage, yahoo]
+server: {secret_key: "$(openssl rand -hex 32)"}
+search: {safe_search: 0, formats: [html, json]}
+outgoing: {request_timeout: 10.0, max_request_timeout: 15.0}
+engines:
+  - {name: mojeek, disabled: false}
+  - {name: startpage, disabled: false}
+  - {name: yahoo, disabled: false}
+  - {name: duckduckgo, disabled: false}
+EOF
+sudo docker compose up -d</code></pre>
+<p>Open WebUI then answers on port 3000. The first account created becomes the administrator, so create it right away.</p>
+<h3>7. Add a model server later</h3>
+<p>Open WebUI reads its server list from <code>compose.yaml</code> on the first start only. After that, the list is kept in its database. In the lab, the third worker was added to the file and never appeared in the list of models. The fix is in the web interface: <strong>Settings &gt; Connections &gt; + &gt; OpenAI-Compatible (Chat Completions)</strong>, then enter the address and save.</p>
+<figure class="narrow"><img src="/images/cpu-llm/webui-addconn.webp" alt="Add Connection dialog in Open WebUI with the address http://10.0.4.32:8080/v1" loading="lazy"><figcaption><b>Add Connection.</b> No API key, because the model servers have none.</figcaption></figure>
+<figure><img src="/images/cpu-llm/webui-connections.webp" alt="Open WebUI Connections page listing the router and four model servers" loading="lazy"><figcaption><b>Connections</b> after the change: the router first, then the four model servers.</figcaption></figure>
+<p>For each model that Open WebUI calls directly (all except <code>auto</code> and <code>vmware-team</code>), also turn off <strong>Builtin Tools</strong>: <strong>Settings &gt; Models</strong>, the pencil next to the model, <strong>Features</strong>, then <strong>Save &amp; Update</strong>. Otherwise Open WebUI adds thousands of tokens to each question.</p>
+<figure><img src="/images/cpu-llm/webui-tools.webp" alt="Features of the model gpt-oss-20b in Open WebUI, with Builtin Tools turned off" loading="lazy"><figcaption><b>Builtin Tools</b> turned off for gpt-oss-20b.</figcaption></figure>
+<h3>8. Repeat the split-model tests</h3>
+<p>Stop <code>llama-server</code> on the VMs involved first, and start it again afterwards. Start the worker program before the main one and leave it running in its own session. Neither <code>ggml-rpc-server</code> nor <code>dllama worker</code> asks for a password, so run them on an isolated network only.</p>
+<p><strong>Split layers.</strong> <code>-ngl</code> sets how many layers go to the other server. The lab used 18 with one worker and 24 with two, listing both addresses after <code>--rpc</code>, separated by a comma. Each run took about 6 minutes, most of it spent loading the model. <code>-c</code> keeps a copy of the received layers on the worker's disk: 38 GB on one worker and 17 GB on the other in the lab, to delete after the tests.</p>
+<pre><code># on every VM: a llama.cpp build with RPC
+cd ~/src &amp;&amp; git clone https://github.com/ggml-org/llama.cpp &amp;&amp; cd llama.cpp
+git checkout 6c01da627
+cmake -B build-rpc -DGGML_NATIVE=ON -DGGML_RPC=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build-rpc -j16 --target ggml-rpc-server llama-bench
+
+# on 10.0.4.31
+./build-rpc/bin/ggml-rpc-server -H 10.0.4.31 -p 50052 -t 18 -c
+
+# on 10.0.4.22
+./build-rpc/bin/llama-bench -m ~/models/gpt-oss-120b-MXFP4.gguf \
+  -t 18 -p 512 -n 128 -r 2 --rpc 10.0.4.31:50052 -ngl 18</code></pre>
+<p><strong>Shared tokens.</strong> The model comes from <a href="https://huggingface.co/b4rtaz/Qwen3-30B-A3B-Q40-Distributed-Llama">b4rtaz on Hugging Face</a>, in five parts to join with <code>cat</code>. The number of CPUs must be a power of two. <code>--steps</code> counts the prompt and the answer together: the lab used a 300-token prompt, which left 160 tokens for the answer.</p>
+<pre><code># on every VM
+cd ~/src
+git clone --depth 1 -b v0.17.3 https://github.com/b4rtaz/distributed-llama
+cd distributed-llama &amp;&amp; make -j16 dllama
+
+# on 10.0.4.28, the second CPU
+./dllama worker --host 10.0.4.28 --port 9999 --nthreads 18
+
+# on 10.0.4.31, which holds the model
+mkdir -p ~/models/dl &amp;&amp; cd ~/models/dl
+U=https://huggingface.co/b4rtaz/Qwen3-30B-A3B-Q40-Distributed-Llama/resolve/main
+for f in dllama_model_qwen3_30b_a3b_a{a,b,c,d,e} dllama_tokenizer_qwen3_30b_a3b.t; do
+  curl -fL -C - -o $f $U/$f
+done
+cat dllama_model_qwen3_30b_a3b_a? &gt; qwen30b.m
+~/src/distributed-llama/dllama inference --model qwen30b.m \
+  --tokenizer dllama_tokenizer_qwen3_30b_a3b.t \
+  --buffer-float-type q80 --nthreads 18 --max-seq-len 2048 --steps 460 \
+  --temperature 0 --seed 1 --prompt "..." --workers 10.0.4.28:9999</code></pre>
+<h3>9. Pool the memory for Kimi K2</h3>
+<ol>
+<li>Add a 700 GB disk to <code>r740-llm</code>, format it and mount it on <code>/mnt/big</code>. Download the 13 files of the <code>Q4_K_M</code> folder of <a href="https://huggingface.co/unsloth/Kimi-K2-Instruct-0905-GGUF">unsloth/Kimi-K2-Instruct-0905-GGUF</a> into <code>/mnt/big/kimi</code>.</li>
+<li>Stop and disable <code>llama-server</code> on the four model VMs, then shut the VMs down.</li>
+<li>Set the memory and its reservation: 210 GB for <code>r740-llm</code>, 130 GB for <code>r740-llm-2</code>, 230 GB for each R730xd VM. With <code>govc</code>, the change was refused while Latency Sensitivity was High. Set it to Normal, resize, then set it back to High. <code>r740-llm-2</code> stays on Normal.</li>
+<li>Power on the two R730xd VMs first. With their memory reserved, DRS has no room to place an R740 VM on that server. Build llama.cpp with RPC as in step 8 on any of the four VMs that does not have it yet.</li>
+<li>Start the three remote servers, each in its own session, then the main server. Loading took 50 minutes in the lab.</li>
+<li>In Open WebUI, turn off <strong>Builtin Tools</strong> for <code>kimi-k2</code>, as in step 7. With them on, the first question came to 10,780 tokens, more than the 8,192 the server accepts, and it failed.</li>
+</ol>
+<pre><code># run everything from ~/src/llama.cpp
+# on 10.0.4.31 and 10.0.4.28; on 10.0.4.32, the same with its own address and -t 6
+./build-rpc/bin/ggml-rpc-server -H 10.0.4.31 -p 50052 -t 18
+
+# on 10.0.4.22; step 8 did not build llama-server
+cmake --build build-rpc -j16 --target llama-server
+./build-rpc/bin/llama-server --alias kimi-k2 \
+  -m /mnt/big/kimi/Kimi-K2-Instruct-0905-Q4_K_M-00001-of-00013.gguf \
+  -t 18 -tb 24 -c 8192 -np 1 --fit off --load-mode none \
+  --rpc 10.0.4.31:50052,10.0.4.28:50052,10.0.4.32:50052 -ngl 42 -ts 18,18,6 \
+  --jinja --metrics --host 0.0.0.0 --port 8080</code></pre>
+<p><code>-ngl 42</code> sends 41 of the 61 layers and the output layer to the remote servers, and <code>-ts</code> divides them 18, 18 and 6. The slow CPU 1 of the R740 gets the smallest share. To go back, stop the server and the workers, shut down the VMs, and restore the sizes from step 2 the same way. Power on, then run <code>sudo systemctl enable --now llama-server</code> on each one.</p>
+<h3>10. Watch it live</h3>
+<p>The monitor is two small programs with no dependencies: <a href="https://github.com/sorinplaton/vsphere-cpu-llm/blob/main/stat_agent.py">stat_agent.py</a> on each model VM, and <a href="https://github.com/sorinplaton/vsphere-cpu-llm/blob/main/monitor.py">monitor.py</a> with its page <a href="https://github.com/sorinplaton/vsphere-cpu-llm/blob/main/monitor.html">monitor.html</a> on the gateway. The <code>monitor</code> service is already in <code>compose.yaml</code>; change the VM names and addresses in its <code>NODES</code> line. The page is then on port 8001 of the gateway. The agent has no password, like the model servers.</p>
+<pre><code># on each model VM, with stat_agent.py in the home directory
+sudo tee /etc/systemd/system/llm-stat.service &lt;&lt;EOF
+[Unit]
+Description=LLM status agent
+After=network-online.target
+[Service]
+User=ubuntu
+ExecStart=/usr/bin/python3 /home/ubuntu/stat_agent.py
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now llm-stat
+curl http://127.0.0.1:9101
+
+# on ai-gateway, with monitor.py and monitor.html in ~/gw
+cd ~/gw &amp;&amp; sudo docker compose up -d monitor</code></pre>
+</div>

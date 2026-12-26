@@ -23,6 +23,10 @@ layers:
     fr: { m: "Operations", name: "VCF Operations", sub: "métriques, AI Assistant" }
 
 posts:
+  vsphere-cpu-llm-no-gpu:
+    layer: vsphere
+    en: "Run a 120B open model at 18.6 tokens per second on one Xeon socket, with no GPU."
+    fr: "Faire tourner un modèle ouvert 120B à 18,6 tokens par seconde sur un socket Xeon, sans GPU."
   vcf-91-offline-depot-migration:
     layer: vsphere
     en: "Clone an offline depot appliance with scp and serve it over plain HTTP."

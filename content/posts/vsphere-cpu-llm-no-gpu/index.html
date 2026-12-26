@@ -18,14 +18,14 @@ params:
 
 <div class="stats">
   <div class="stat"><b>18.6 tok/s</b><span>gpt-oss-120b on one Xeon socket, up from 14.2 with llama.cpp on all 24 cores</span></div>
-  <div class="stat"><b>97 → 58 °C</b><span>gpt-oss-20b with 24 threads, before and after moving the VM to the other CPU with fans at full speed</span></div>
+  <div class="stat"><b>2.3 tok/s</b><span>Kimi K2, about a trillion parameters, spread over the four CPUs of both servers</span></div>
   <div class="stat"><b>79 s</b><span>for an answer with 8 sources. The large model alone took 124 s and named hardware version 14, where the sources say 11</span></div>
 </div>
 
 <p><strong>The result.</strong> A 120-billion-parameter model writes at 18.6 tokens per second (a token is a word or a piece of a word) on one Xeon socket, against a target of 8. The target was set before the first test, as the rule for deciding what the server would be used for: at 8 tokens per second or more, it becomes the lab's always-on model server; between 5 and 8, it first gets more memory modules to fill empty memory channels; under 5, it stays a test machine. With smaller models reading the web for it, it answers a real vSphere question in 79 seconds and lists its sources.</p>
 <p><strong>The method.</strong> Each model runs in its own VM, sized to one CPU socket and the memory attached to it. The post follows the work in order:</p>
 <ul>
-<li>the VM settings in the vSphere Client that put one model on one socket, and a temperature check before the first benchmark;</li>
+<li>the VM settings in the vSphere Client that put one model on one socket;</li>
 <li>what changed the speed and what did not, including a default virtual hardware version that hid a CPU feature from two VMs;</li>
 <li>a real vSphere question, answered with and without web sources;</li>
 <li>three further tests: several CPUs writing one answer together, a model of about a trillion parameters spread over both servers, and a small model on a Mac mini GPU as a comparison.</li>
@@ -68,11 +68,8 @@ params:
 <div class="pair"><figure><img src="/images/cpu-llm/vm-latency.webp" alt="VM Options, Advanced: Latency Sensitivity set to High" loading="lazy"><figcaption><b>Latency Sensitivity</b> set to High.</figcaption></figure><figure><img src="/images/cpu-llm/vm-numa.webp" alt="Advanced Parameters filtered on numa, showing numa.nodeAffinity set to 1" loading="lazy"><figcaption><b>numa.nodeAffinity = 1</b> selects the second CPU.</figcaption></figure></div>
 
 <h2 id="check-the-heat">Check the heat before trusting a number</h2>
-<p>A CPU that gets too hot slows itself down, and a speed measured on it means little. The first run, a smoke test with gpt-oss-20b, landed on CPU 1 of the R740. It went from 44 to 97 °C in under a minute, and the run was stopped. Moved to CPU 2, with fans at full speed, the same test peaked at 58 °C. The iDRAC log showed CPU 1 crossing its critical threshold several times that week.</p>
-<figure><img src="/images/cpu-llm/idrac-cpu1-log.webp" alt="iDRAC Recent Logs with repeated CPU 1 temperature critical alerts" loading="lazy"><figcaption><b>iDRAC &gt; Dashboard &gt; Recent Logs.</b> Only CPU 1 appears, which suggests a heatsink problem.</figcaption></figure>
-<p>For the benchmarks, fans ran at full speed, set under <strong>Configuration &gt; System Settings &gt; Hardware Settings &gt; Cooling Configuration</strong>, then returned to automatic. A 10-minute run on automatic fans, with gpt-oss-120b on llama.cpp, levelled off at 87 °C on CPU 2 and held 14.6 tok/s.</p>
+<p>A CPU that gets too hot slows itself down, and a speed measured on it means little. The first run, a smoke test with gpt-oss-20b, landed on CPU 1 of the R740 and went from 44 to 97 °C in under a minute, so it was stopped. On CPU 2, with fans at full speed, the same test peaked at 58 °C, which is why the main model runs there. CPU 1 probably has a heatsink problem and is limited to 6 threads in the rest of the post. For the benchmarks, fans ran at full speed, set under <strong>Configuration &gt; System Settings &gt; Hardware Settings &gt; Cooling Configuration</strong>, then returned to automatic. On automatic fans, a 10-minute run of gpt-oss-120b on llama.cpp levelled off at 87 °C on CPU 2 and held 14.6 tok/s.</p>
 <figure><img src="/images/cpu-llm/idrac-fan.webp" alt="iDRAC Cooling Configuration with Minimum Fan Speed set to Custom, 100 percent" loading="lazy"><figcaption><b>Minimum Fan Speed in PWM</b>, set to Custom, 100. Set it back to Default after the tests.</figcaption></figure>
-<p>CPU 1 needed a lower thread count. With all four CPUs busy, it reached 100 °C after about 8 minutes at 12 threads, and the test stopped itself. At 6 threads it completed 10 minutes with a peak of 92 °C.</p>
 
 <h2 id="what-changed-the-speed">What changed the speed, and what did not</h2>
 <p>The first table is gpt-oss-120b on one socket. "Prompt" is the speed at which the model reads its prompt, the text it is given, measured on 512 tokens. "Generation" is writing speed for 128 tokens. MXFP4 and Q4_K_M, in the tables, name the compression of the model files: each parameter is stored on about 4 to 5 bits instead of 16. The files are in GGUF, the format that llama.cpp loads.</p>

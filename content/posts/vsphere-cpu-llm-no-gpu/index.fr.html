@@ -18,14 +18,14 @@ params:
 
 <div class="stats">
   <div class="stat"><b>18,6 tok/s</b><span>gpt-oss-120b sur un seul socket Xeon, contre 14,2 avec llama.cpp sur les 24 cœurs</span></div>
-  <div class="stat"><b>97 → 58 °C</b><span>gpt-oss-20b avec 24 threads, avant et après le passage de la VM sur l'autre CPU, ventilateurs à pleine vitesse</span></div>
+  <div class="stat"><b>2,3 tok/s</b><span>Kimi K2, environ mille milliards de paramètres, réparti sur les quatre CPU des deux serveurs</span></div>
   <div class="stat"><b>79 s</b><span>pour une réponse avec 8 sources. Le grand modèle seul a pris 124 s et a indiqué la version matérielle 14, alors que les sources disent 11</span></div>
 </div>
 
 <p><strong>Le résultat.</strong> Un modèle de 120 milliards de paramètres écrit à 18,6 tokens par seconde (un token est un mot ou un morceau de mot) sur un seul socket Xeon, pour un objectif de 8. Cet objectif a été fixé avant le premier test, comme règle pour décider de l'usage du serveur : à 8 tokens par seconde ou plus, il devient le serveur de modèles permanent du lab ; entre 5 et 8, il reçoit d'abord des barrettes de mémoire supplémentaires pour remplir les canaux mémoire vides ; en dessous de 5, il reste une machine de test. Avec des modèles plus petits qui lisent le web pour lui, il répond à une vraie question vSphere en 79 secondes et cite ses sources.</p>
 <p><strong>La méthode.</strong> Chaque modèle tourne dans sa propre VM, dimensionnée pour un socket et la mémoire qui y est rattachée. L'article suit le travail dans l'ordre :</p>
 <ul>
-<li>les réglages de VM, dans le vSphere Client, qui placent un modèle sur un socket, puis un contrôle de la température avant les premières mesures ;</li>
+<li>les réglages de VM, dans le vSphere Client, qui placent un modèle sur un socket ;</li>
 <li>ce qui a changé la vitesse et ce qui n'a rien changé, dont une version matérielle virtuelle par défaut qui cachait une fonction du CPU à deux VM ;</li>
 <li>une vraie question vSphere, avec et sans sources web ;</li>
 <li>trois autres essais : plusieurs CPU qui rédigent ensemble une seule réponse, un modèle d'environ mille milliards de paramètres réparti sur les deux serveurs, et un petit modèle sur le GPU d'un Mac mini, pour comparer.</li>
@@ -68,11 +68,8 @@ params:
 <div class="pair"><figure><img src="/images/cpu-llm/vm-latency.webp" alt="VM Options, Advanced : Latency Sensitivity réglé sur High" loading="lazy"><figcaption><b>Latency Sensitivity</b> réglé sur High.</figcaption></figure><figure><img src="/images/cpu-llm/vm-numa.webp" alt="Advanced Parameters filtré sur numa, avec numa.nodeAffinity à 1" loading="lazy"><figcaption><b>numa.nodeAffinity = 1</b> choisit le deuxième CPU.</figcaption></figure></div>
 
 <h2 id="check-the-heat">Vérifier la température avant de se fier à un chiffre</h2>
-<p>Un CPU trop chaud se ralentit lui-même, et une vitesse mesurée dans cet état ne veut pas dire grand-chose. Le premier essai, un test rapide avec gpt-oss-20b, s'est exécuté sur le CPU 1 du R740. Celui-ci est passé de 44 à 97 °C en moins d'une minute, et l'essai a été arrêté. Déplacé sur le CPU 2, ventilateurs à pleine vitesse, le même test a atteint 58 °C au maximum. Le journal de l'iDRAC montrait que le CPU 1 avait franchi son seuil critique plusieurs fois cette semaine-là.</p>
-<figure><img src="/images/cpu-llm/idrac-cpu1-log.webp" alt="Recent Logs de l'iDRAC avec des alertes critiques répétées de température du CPU 1" loading="lazy"><figcaption><b>iDRAC &gt; Dashboard &gt; Recent Logs.</b> Seul le CPU 1 apparaît, ce qui fait penser à un problème de dissipateur.</figcaption></figure>
-<p>Pour les mesures, les ventilateurs ont tourné à pleine vitesse, un réglage fait sous <strong>Configuration &gt; System Settings &gt; Hardware Settings &gt; Cooling Configuration</strong>, puis ils ont été remis en automatique. Un essai de 10 minutes en mode automatique, avec gpt-oss-120b sur llama.cpp, s'est stabilisé à 87 °C sur le CPU 2 et a tenu 14,6 tok/s.</p>
+<p>Un CPU trop chaud se ralentit lui-même, et une vitesse mesurée dans cet état ne veut pas dire grand-chose. Le premier essai, un test rapide avec gpt-oss-20b, s'est exécuté sur le CPU 1 du R740 et est passé de 44 à 97 °C en moins d'une minute. Il a donc été arrêté. Sur le CPU 2, ventilateurs à pleine vitesse, le même test a atteint 58 °C au maximum, et c'est pourquoi le modèle principal y tourne. Le CPU 1 a probablement un problème de dissipateur et reste limité à 6 threads dans la suite de l'article. Pour les mesures, les ventilateurs ont tourné à pleine vitesse, un réglage fait sous <strong>Configuration &gt; System Settings &gt; Hardware Settings &gt; Cooling Configuration</strong>, puis ils ont été remis en automatique. En mode automatique, un essai de 10 minutes avec gpt-oss-120b sur llama.cpp s'est stabilisé à 87 °C sur le CPU 2 et a tenu 14,6 tok/s.</p>
 <figure><img src="/images/cpu-llm/idrac-fan.webp" alt="Cooling Configuration de l'iDRAC avec Minimum Fan Speed réglé sur Custom, 100 %" loading="lazy"><figcaption><b>Minimum Fan Speed in PWM</b>, réglé sur Custom, 100. Le remettre à Default après les tests.</figcaption></figure>
-<p>Il a fallu réduire le nombre de threads sur le CPU 1. Avec les quatre CPU occupés, il a atteint 100 °C après environ 8 minutes à 12 threads, et l'essai s'est arrêté de lui-même. À 6 threads, il a terminé les 10 minutes avec un maximum de 92 °C.</p>
 
 <h2 id="what-changed-the-speed">Ce qui a changé la vitesse, et ce qui n'a rien changé</h2>
 <p>Le premier tableau porte sur gpt-oss-120b sur un socket. « Prompt » est la vitesse à laquelle le modèle lit son prompt, le texte qu'il reçoit, mesurée sur 512 tokens. « Génération » est la vitesse d'écriture pour 128 tokens. MXFP4 et Q4_K_M, dans les tableaux, désignent la compression des fichiers du modèle : chaque paramètre est stocké sur environ 4 à 5 bits au lieu de 16. Les fichiers sont au format GGUF, celui que charge llama.cpp.</p>

@@ -1,4 +1,4 @@
-/* Page-local code for the home page. The ScrollCraft engine (scrollcraft.js) is untouched.
+/* Page-local code for the home page. The scroll engine (engine.js) is untouched.
    One bespoke behaviour: the stack drawing beside the post list is the index. It lights the
    layer of the post under the eye as you scroll, and a tap on a layer filters the list. */
 (function () {
@@ -19,7 +19,7 @@
     swap(function () { document.documentElement.setAttribute("data-theme", next); });
   });
 
-  if (window.ScrollCraft) window.ScrollCraft.mount(document.body);
+  if (window.ScrollEngine) window.ScrollEngine.mount(document.body);
 
   var list = document.querySelector(".list");
   if (!list) return;

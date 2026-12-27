@@ -1,4 +1,4 @@
-# Data for the ScrollCraft home page (layouts/home.html).
+# Data for the home page (layouts/home.html).
 # Layers are listed bottom-up, the order the stack is drawn in.
 # Each post bundle (folder name under content/posts) is mapped to one layer.
 
@@ -174,7 +174,7 @@ strings:
     plate_creds: "CCIE Service Provider, CCIE Routing & Switching, Nokia NRS II, VCIX-NV"
     plate_lang: "Writes in English, answers in French too."
     plate_more: "More about me"
-    small: "Posts built with Hugo and PaperMod. This page uses ScrollCraft (MIT)."
+    small: "Posts built with Hugo and PaperMod."
     small_posts: "Built with <a href=\"https://gohugo.io/\" rel=\"noopener\">Hugo</a> and <a href=\"https://github.com/adityatelange/hugo-PaperMod/\" rel=\"noopener\">PaperMod</a>."
     list_title: "The posts, newest first"
     more_on: "More on %s"
@@ -232,7 +232,7 @@ strings:
     plate_creds: "CCIE Service Provider, CCIE Routing & Switching, Nokia NRS II, VCIX-NV"
     plate_lang: "Écrit en anglais, répond aussi en français."
     plate_more: "En savoir plus"
-    small: "Articles générés avec Hugo et PaperMod. Cette page utilise ScrollCraft (MIT)."
+    small: "Articles générés avec Hugo et PaperMod."
     small_posts: "Généré avec <a href=\"https://gohugo.io/\" rel=\"noopener\">Hugo</a> et <a href=\"https://github.com/adityatelange/hugo-PaperMod/\" rel=\"noopener\">PaperMod</a>."
     list_title: "Les articles, du plus récent au plus ancien"
     more_on: "Autres articles : %s"

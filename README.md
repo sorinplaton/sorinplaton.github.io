@@ -19,4 +19,4 @@ hugo server
 | `data/home.yaml` | One entry per post for the home page |
 | `layouts/`, `assets/css/extended/` | Home page and styles on top of PaperMod |
 
-The home page uses [ScrollCraft](https://github.com/nateherkai/scroll-craft) (MIT).
+The home page scroll code is third-party, under the MIT license (`static/hp/LICENSE.txt`).

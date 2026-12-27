@@ -1,5 +1,5 @@
 /* Email subscription box (layouts/_partials/subscribe.html), on posts (PaperMod variables) and on the
-   ScrollCraft home page (--sc-* variables). Each value falls back from one set to the other. */
+   home page (--sc-* variables). Each value falls back from one set to the other. */
 .subscribe {
   --s-surface: var(--entry, var(--sc-surface, #fff));
   --s-ink: var(--primary, var(--sc-ink, #161b22));

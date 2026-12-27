@@ -1,5 +1,5 @@
 {{- /*
-  Home page built with ScrollCraft (static/scrollcraft, MIT, github.com/nateherkai/scroll-craft).
+  Home page. Scroll engine in static/hp (third-party, MIT, see LICENSE.txt there).
   A complete document: it does not use PaperMod's baseof, so post pages keep the theme
   and only the home page changes. Grammar: gallery. The posts are the objects; the VCF
   stack drawing is their index. Strings, layers and the post-to-layer map: data/home.yaml.
@@ -44,9 +44,9 @@
     document.documentElement.setAttribute("data-theme", t);
   })();
 </script>
-<link rel="stylesheet" href="{{ "scrollcraft/scrollcraft.css" | relURL }}">
+<link rel="stylesheet" href="{{ "hp/engine.css" | relURL }}">
 <link rel="stylesheet" href="{{ "css/bar.css" | relURL }}">
-<link rel="stylesheet" href="{{ "scrollcraft/home.css" | relURL }}">
+<link rel="stylesheet" href="{{ "hp/home.css" | relURL }}">
 </head>
 <body class="home">
 
@@ -190,7 +190,7 @@
 
 </main>
 
-<script src="{{ "scrollcraft/scrollcraft.js" | relURL }}"></script>
-<script src="{{ "scrollcraft/home.js" | relURL }}"></script>
+<script src="{{ "hp/engine.js" | relURL }}"></script>
+<script src="{{ "hp/home.js" | relURL }}"></script>
 </body>
 </html>

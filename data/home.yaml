@@ -64,6 +64,12 @@ posts:
     photo: true
     en: "Read-only kubectl on the Supervisor from one service and one SSO group."
     fr: "kubectl en lecture seule sur le Supervisor avec un service et un groupe SSO."
+  install-vcf-cli-one-command:
+    layer: vks
+    img: "install-vcf-cli-one-command/fig-02-file-path.svg"
+    imgDark: "install-vcf-cli-one-command/fig-02-file-path.dark.svg"
+    en: "The Supervisor's own build of the VCF CLI, installed and checked by one script."
+    fr: "Le build de la CLI VCF fourni par le Supervisor, installé et vérifié par un script."
   gitops-argocd-vcf-91:
     layer: vcfa
     img: "gitops/diagram-gitops-loop.svg"
